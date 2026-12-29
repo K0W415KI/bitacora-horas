@@ -17,6 +17,8 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 | `nucleo/`: vínculo, cifrado, firma, buzón, red local, conexión directa, registro, resumen, paquete del encuentro y calendario de rondas | Compila. **Pasan sus 13 pruebas** en computadora |
 | Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Compila. Lint: 0 errores. **Pasan 4 pruebas** en un Android simulado (Robolectric): primer uso de cada papel, resumen y compartir, aviso fijo de la jornada |
 | `calculo/`: cálculo del mes, controles de la escala y libro de registros (etapa 2 del plan) | Compila. **Pasan sus 7 pruebas**. Da lo mismo que el prototipo, al centavo, en 300 meses inventados y 27 controles de escala |
+| `calculo/Cuaderno.kt`: lo que puede hacer quien trabaja (llegar, irse, volver, corregir, día olvidado, «no me acuerdo», deshacer) | **Pasan 7 pruebas más** (14 en el módulo) |
+| `app/`: la app, por ahora solo la pantalla de quien trabaja (etapa 3). Guarda en el teléfono, no se conecta con nada | Compila. Lint: 0 errores. **Pasan 10 pruebas** en Android simulado: las siete tareas tocando la pantalla, y una que guarda imágenes en `docs/pantallas/` |
 | APK de prueba | Se genera: `prueba/build/outputs/apk/debug/prueba-debug.apk` (1,5 MB) |
 | `docs/PRUEBA.md`: pasos para instalar y hacer la prueba | Escrito |
 
@@ -25,8 +27,8 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 ## Comandos
 
 ```
-sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest   # 13 + 7 + 4 pruebas
-sh gradlew :prueba:assembleDebug                    # deja prueba/build/outputs/apk/debug/prueba-debug.apk
+sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 13 + 14 + 4 + 10 pruebas
+sh gradlew :prueba:assembleDebug :app:assembleDebug  # deja prueba/build/outputs/apk/debug/prueba-debug.apk y app/build/outputs/apk/debug/app-debug.apk
 sh gradlew :prueba:lintDebug
 node docs/prueba-calculo.js
 node docs/casos-calculo.js                           # rehace calculo/src/test/resources/casos.json desde el prototipo
@@ -85,11 +87,26 @@ Pendiente de esta etapa, para cuando se junten las piezas:
 - Una escala repetida (la del mes anterior presentada como la nueva) pasa los controles si el mes declarado coincide. El control del mes depende de leer bien el mes del PDF.
 - Cada envío tiene que llevar completos el mes en curso y el anterior: falta definir cómo la copia verifica un tramo del libro sin tener el principio.
 
+## Qué hay en `app/`
+
+Paquete `bitacora.app`, sin permisos y sin bibliotecas de interfaz. El identificador `bitacora.horas` es provisorio: no se puede cambiar después de publicar, así que el dueño lo tiene que confirmar antes.
+
+- `MainActivity.kt`: la puerta («Llegué» / «Me voy»), «Llegué antes», «Volví a entrar», la pregunta amarilla de a una, «Mi mes» con «Corregir», «Me olvidé de anotar un día» y «Ayuda y ajustes». Las hojas ocupan toda la pantalla y siempre tienen «Volver».
+- `PuertaView.kt`: el dibujo de la puerta, con las formas del prototipo.
+- `Datos.kt`: nombres (ninguno viene puesto) y el libro, en un archivo del teléfono. `Reloj` se puede reemplazar en las pruebas.
+
+Lo que esta pantalla todavía no tiene, porque depende de etapas siguientes:
+
+- El aviso fijo «Estás trabajando» y el envío: van con la etapa 4. Hoy el texto dice «Cuando los dos teléfonos estén vinculados, le va a llegar solo».
+- El monto estimado, los feriados, los días habituales y la pregunta «no anotaste nada, ¿trabajaste?»: dependen de lo que configura quien paga (etapa 5). «Fue feriado» se ofrece siempre.
+- Varias casas.
+- El criterio del plan, «resuelve sola seis de siete tareas», es con una persona real. Las pruebas automáticas solo confirman que cada tarea se puede hacer.
+
 ## Qué falta
 
-1. La prueba en los dos teléfonos reales, con [docs/PRUEBA.md](docs/PRUEBA.md). La hace el dueño.
-2. Etapa 3 del plan: la pantalla de quien trabaja, sobre `calculo/`.
-3. Etapas 4 y 5: vinculación y envío con los caminos que pasen la prueba; pantalla de quien paga, ajustes y actualización automática.
+1. La prueba de conexión en los dos teléfonos reales, con [docs/PRUEBA.md](docs/PRUEBA.md). La hace el dueño. **La etapa 4 espera ese resultado**: se programa con los caminos que pasen.
+2. La prueba de la pantalla de quien trabaja con una persona, con `app-debug.apk`.
+3. Etapa 4: vinculación con QR, firma y cifrado definitivos, y envío. Etapa 5: pantalla de quien paga, ajustes y actualización automática.
 
 ## Riesgos que la prueba tiene que contestar
 
