@@ -106,7 +106,7 @@ class MainActivity : Activity() {
         l.drop(desde).take(6).forEachIndexed { i, x ->
             val valor = if (x.rol == Rol.RECIBE) x.cuentas?.let { Textos.plata(it.total(mes)) } ?: "" else Textos.horas(x.horasDelMes(mes))
             col.addView(k.renglon(k.texto(x.titulo, 17f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) },
-                if (x.rol == Rol.RECIBE) "le pago" else "trabajo ahí", valor) { Datos.elegir(this, x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(14) })
+                if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { Datos.elegir(this, x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(14) })
         }
         val pago = l.filter { it.rol == Rol.RECIBE }
         if (pago.size > 1) col.addView(k.dato("Entre todas las personas", Textos.plata(pago.sumOf { it.cuentas?.total(mes) ?: 0.0 }), true))

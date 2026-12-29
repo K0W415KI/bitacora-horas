@@ -41,7 +41,7 @@ class Ajustes(private val a: MainActivity) {
             k.ajuste("Días habituales", if (casa.habituales.isEmpty()) "sin definir" else casa.habituales.keys.sorted().joinToString(" ") { Textos.dia(it).take(3).lowercase() }) { habituales() },
             k.ajuste("Feriados", casa.feriados.keys.count { it.startsWith(mes) }.let { if (it == 0) "ninguno este mes" else "$it este mes" }) { feriados(mes) },
             k.ajuste("Cómo se calcula", "recargos, viáticos…") { calculo() },
-            k.ajuste("Cómo pasan los datos", caminosEnUso().let { "$it de 4 caminos" }) { caminos() },
+            k.ajuste("Cómo pasan los datos", "${caminosEnUso()} de 4") { caminos() },
             k.ajuste("Qué ve ${v.otro}", if (casa.veMonto) "horas y monto" else "solo horas") { v.configurar { c -> c.con(if (c.veMonto) "${c.trabaja} ve solo las horas." else "${c.trabaja} ve las horas y el monto.") { copy(veMonto = !veMonto) } }; menu() },
             k.ajuste("Más", "nombres, historial…") { mas() },
         ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
@@ -126,11 +126,11 @@ class Ajustes(private val a: MainActivity) {
     fun valor() {
         val c = casa; val ac = c.acuerdo; val m = c.minimo(); val col = a.hoja("Valor hora", "", ::menu)
         col.addView(k.dato("Hoy vale", Textos.plata(c.valorEn(Reloj.hoy()), 2), true)); if (m != null) col.addView(k.dato("Mínimo de ARCA, ${nombre(c.ultimaEscala)}", Textos.plata(m, 2)))
-        col.addView(k.opcion("Cómo se actualiza", MODOS.getValue(ac.modo)) { elegir("Cómo se actualiza", "", MODOS.toList(), ac.modo, ::valor) { acuerdo(ac.copy(modo = it), "Valor hora: ${MODOS.getValue(it).lowercase()}") } }.apply { layoutParams = k.ancho(14) })
-        a.grilla(col, listOf(k.opcion("Categoría", ac.categoria.nombre) { elegir("Categoría", "", Categoria.values().map { it to it.nombre }, ac.categoria, ::valor) { acuerdo(ac.copy(categoria = it, conRetiro = ac.conRetiro && it != Categoria.CASEROS), "Categoría: ${it.nombre}") } },
-            k.opcion("Modalidad", if (ac.conRetiro) "con retiro" else "sin retiro") { elegir("Modalidad", "Con retiro: vuelve a su casa. Sin retiro: vive en la casa.", listOf(true to "Con retiro", false to "Sin retiro"), ac.conRetiro, ::valor) { acuerdo(ac.copy(conRetiro = it), "Modalidad: ${if (it) "con" else "sin"} retiro") } },
-            k.opcion("Sobre la escala", "+${n(ac.plus)}%") { numero("Porcentaje sobre la escala", "Se usa en el modo «Igual a la escala».", ac.plus, "%", 300.0, volver = ::valor) { acuerdo(ac.copy(plus = it), "Sobre la escala: ${n(it)}%") } },
-            k.opcion("Zona desfavorable", "+${n(ac.zona)}%") { numero("Zona desfavorable", "Sube el mínimo de la escala.", ac.zona, "%", 100.0, volver = ::valor) { acuerdo(ac.copy(zona = it), "Zona desfavorable: ${n(it)}%") } }), 8)
+        listOf(k.ajuste("Se actualiza", when (ac.modo) { Modo.AUMENTOS -> "con los aumentos"; Modo.ESCALA -> "igual a la escala"; Modo.MANUAL -> "solo a mano" }) { elegir("Cómo se actualiza", "", MODOS.toList(), ac.modo, ::valor) { acuerdo(ac.copy(modo = it), "Valor hora: ${MODOS.getValue(it).lowercase()}") } },
+            k.ajuste("Categoría", ac.categoria.nombre.lowercase()) { elegir("Categoría", "", Categoria.values().map { it to it.nombre }, ac.categoria, ::valor) { acuerdo(ac.copy(categoria = it, conRetiro = ac.conRetiro && it != Categoria.CASEROS), "Categoría: ${it.nombre}") } },
+            k.ajuste("Modalidad", if (ac.conRetiro) "con retiro" else "sin retiro") { elegir("Modalidad", "Con retiro: vuelve a su casa. Sin retiro: vive en la casa.", listOf(true to "Con retiro", false to "Sin retiro"), ac.conRetiro, ::valor) { acuerdo(ac.copy(conRetiro = it), "Modalidad: ${if (it) "con" else "sin"} retiro") } },
+            k.ajuste("Sobre la escala", "+${n(ac.plus)}%") { numero("Porcentaje sobre la escala", "Se usa en el modo «Igual a la escala».", ac.plus, "%", 300.0, volver = ::valor) { acuerdo(ac.copy(plus = it), "Sobre la escala: ${n(it)}%") } },
+            k.ajuste("Zona desfavorable", "+${n(ac.zona)}%") { numero("Zona desfavorable", "Sube el mínimo de la escala.", ac.zona, "%", 100.0, volver = ::valor) { acuerdo(ac.copy(zona = it), "Zona desfavorable: ${n(it)}%") } }).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
         a.pie(col, k.boton("Cargar un valor a mano", Estilo.TONAL) { valorAMano() })
     }
     /** Al cambiar lo acordado en modo «Igual a la escala», el valor de este mes se recalcula. */

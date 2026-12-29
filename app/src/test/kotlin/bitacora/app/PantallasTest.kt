@@ -32,7 +32,9 @@ class PantallasTest : Base() {
     @Test @Config(qualifiers = "w360dp-h760dp-night-xhdpi") fun `guarda las pantallas de noche`() { carpeta = "build/pantallas-noche"; `guarda las pantallas`() }
 
     @Test fun `guarda las pantallas`() {
-        File(carpeta).deleteRecursively(); conPermisos(); val (t, p) = par()
+        File(carpeta).deleteRecursively(); conPermisos()
+        abrir(); foto("a1-inicio"); tocar("Para saber cuánto pagar"); foto("a2-nombres"); escribir("Pablo", "Ana"); tocar("Seguir"); foto("a3-antes"); tocar("No, es la primera vez"); foto("a4-trabajo")
+        val (t, p) = par()
         t.cuaderno.apply { llegar("2026-12-09", "08:00", ms("2026-12-09", 8)); anotarDia("2026-12-02", "08:00", "12:30", hoy, "08:00", ms("2026-12-02")); anotarDia("2026-12-04", "08:10", "12:40", hoy, "08:00", ms("2026-12-04")); anotarDia("2026-12-07", "08:00", "12:30", hoy, "08:00", ms("2026-12-07")); anotarDia("2026-12-11", "08:10", "12:40", hoy, "08:00", ms("2026-12-12")) }
         pasar(p, t); pasar(t, p); pasar(p, t)
         abrir(t); foto("t1-afuera"); tocar("Contestar"); foto("t2-pregunta"); tocar("Otra hora"); foto("t3-hora"); tocar("Volver", "Llegué"); foto("t4-adentro"); son("12:30"); tocar("Me voy"); foto("t5-listo")
