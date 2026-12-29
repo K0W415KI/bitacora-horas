@@ -3,4 +3,6 @@ build/
 local.properties
 .idea/
 *.apk
-entrega/
+entrega/*
+!entrega/bitacora-horas.apk
+!entrega/prueba-bitacora.apk

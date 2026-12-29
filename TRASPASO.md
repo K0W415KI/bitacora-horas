@@ -61,11 +61,11 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Actualización** (`Actualizador.kt`). Una vez por día. La escala se aplica solo si pasa los controles; si no, pregunta. Nunca baja el valor sola, avisa a los dos y se puede volver atrás. Si pasaron varios meses sin leerla, el tope de aumento vale por cada mes. A los feriados trasladables se les aplica la regla de la Ley 27.399, porque la lista de un año futuro los trae en su fecha original.
 
-**Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. Imágenes en `docs/pantallas/`.
+**Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. Imágenes en `docs/pantallas/`. Los APK listos para instalar están en `entrega/`; hay que reemplazarlos cuando cambie la app.
 
 ## Qué falta
 
-1. La prueba en los dos teléfonos reales: [docs/PRUEBA.md](docs/PRUEBA.md) para los caminos, y la app misma. Si internet directo conecta menos de la mitad de las veces, el plan dice sacarlo.
+1. La prueba en los dos teléfonos reales. Conectados a una PC: [docs/PRUEBA-CON-PC.md](docs/PRUEBA-CON-PC.md). A mano: [docs/PRUEBA.md](docs/PRUEBA.md) para los caminos, y la app misma. Si internet directo conecta menos de la mitad de las veces, el plan dice sacarlo.
 2. Un mes en paralelo con el papel (etapa 6).
 3. Avisar si aparece una norma que modifica la ley del sector: está en el plan y **no está hecho**. No hay una fuente que una app pueda interpretar; habría que elegir cuál mirar.
 4. Contraste con recibos reales de octubre y noviembre: no van al repo. Se puede hacer cargando los valores en la app.
