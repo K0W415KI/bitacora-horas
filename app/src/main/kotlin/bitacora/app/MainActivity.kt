@@ -91,6 +91,12 @@ class MainActivity : Activity() {
         if (volver) col.addView(k.boton("Volver", Estilo.TONAL) { atras?.invoke() ?: inicio() })
     }
 
+    /** El engranaje, arriba a la derecha en las dos pantallas principales. */
+    fun engranaje(color: Int, abrir: () -> Unit): View = android.widget.ImageButton(this).apply {
+        setImageResource(R.drawable.ic_ajustes); setColorFilter(color); scaleType = android.widget.ImageView.ScaleType.CENTER; setPadding(0, 0, 0, 0); contentDescription = "Ajustes"
+        background = k.fondo(android.graphics.Color.TRANSPARENT, 26, onda = if (color == android.graphics.Color.WHITE) 0x55FFFFFF else 0x33000000); layoutParams = LinearLayout.LayoutParams(k.dp(52), k.dp(52)); setOnClickListener { abrir() }
+    }
+
     /** Un menú de opciones, de a dos por renglón. */
     fun grilla(col: LinearLayout, opciones: List<View>, arriba: Int = 14) = opciones.chunked(2).forEachIndexed { i, par -> col.addView(k.fila(*par.toTypedArray(), arriba = if (i == 0) arriba else 8)) }
 

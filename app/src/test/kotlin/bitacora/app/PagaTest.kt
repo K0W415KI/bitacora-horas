@@ -93,7 +93,7 @@ class PagaTest : Base() {
 
     @Test fun `varias casas y personas - no se mezclan y no se esta en dos a la vez`() {
         val (t, p) = par(); val eva = Datos.nuevo(ctx, Rol.ENVIA, "Ana", "Eva"); abrir(t); tocar("Llegué"); hay("Casa de Pablo"); tocar("Casa de Pablo"); hay("¿Cuál querés ver?", "Casa de Eva"); tocar("Casa de Eva"); hay("Son las 08:00")
-        son("09:00"); tocar("Llegué"); hay("Todavía figurás en Casa de Pablo"); tocar("Marcar la salida y entrar acá"); hay("Llegaste a las 09:00"); assertEquals("09:00", t.nodo.libro.vigente(hoy)!!.tramos.single().sale); assertTrue(eva.trabajando)
+        son("09:00"); tocar("Llegué"); hay("Todavía figurás en Casa de Pablo"); tocar("Marcar la salida y entrar acá"); hay("Desde las 09:00"); assertEquals("09:00", t.nodo.libro.vigente(hoy)!!.tramos.single().sale); assertTrue(eva.trabajando)
         pasar(t, p); val otro = Datos.nuevo(ctx, Rol.RECIBE, "Pablo", "Luz", casa().copy(trabaja = "Luz")); abrir(otro); tocar("Luz  ▾"); hay("Entre todas las personas", "le pago"); assertEquals(4, Datos.vinculos(ctx).size)
         tocar("Agregar otra"); hay("Otra casa donde trabajo"); tocar("Volver", "Ajustes", "Más", "Dejar de usar"); hay("¿Dejar de usar la app con Luz?"); tocar("Borrar de este teléfono"); assertEquals(3, Datos.vinculos(ctx).size)
     }

@@ -65,14 +65,15 @@ class Trabaja(private val a: MainActivity) {
         val arriba = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.dp(14), 0, k.dp(6)) }
         fun conMargen(x: View): View = x.apply { (layoutParams as LinearLayout.LayoutParams).apply { leftMargin = k.dp(20); rightMargin = k.dp(20) } }
         val feriado = v.casa?.feriados?.get(hoy)
-        val estado = when { adentro -> "Llegaste a las ${dia!!.tramos.last().entra}"; hecho -> "Listo por hoy"; feriado != null && !feriado.puente -> "Hoy es feriado: ${feriado.nombre}"; else -> "Son las ${hora()}" }
-        arriba.addView(LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL; layoutParams = k.ancho(0)
-            addView(k.texto("${Textos.largo(hoy)} de ${Textos.mes(hoy)}", 25f, 600, sobre, 0).apply { gravity = Gravity.CENTER })
+        val estado = when { adentro -> (if (varias) "Desde las " else "Llegaste a las ") + dia!!.tramos.last().entra; hecho -> "Listo por hoy"; feriado != null && !feriado.puente -> "Hoy es feriado: ${feriado.nombre}"; else -> "Son las ${hora()}" }
+        val titulo = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; layoutParams = k.parte()
+            addView(k.texto("${Textos.largo(hoy)} de ${Textos.mes(hoy)}", 22f, 600, sobre, 0))
             // Con más de una casa, el nombre va en el mismo renglón: así la pantalla no crece.
-            addView(k.texto(if (varias) "${v.titulo.take(20)} ▾  ·  $estado" else estado, if (varias) 16f else 17f, if (varias) 500 else 400, sobre, 4).apply { gravity = Gravity.CENTER; alpha = 0.9f; setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(k.dp(12), 0, k.dp(12), 0) })
+            addView(k.texto(if (varias) "$estado  ·  ${v.titulo.take(20)} ▾" else estado, if (varias) 16f else 17f, if (varias) 500 else 400, sobre, 2).apply { alpha = 0.9f; setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END })
             if (varias) { contentDescription = "${v.titulo}. $estado. Tocá para cambiar de casa"; background = k.fondo(Color.TRANSPARENT, 12, onda = 0x22000000); setOnClickListener { a.elegir() } }
-        })
+        }
+        arriba.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; layoutParams = k.ancho(0); setPadding(k.dp(20), 0, k.dp(10), 0); addView(titulo); addView(a.engranaje(sobre) { ajustes() }) })
         if (hecho) {
             arriba.addView(k.resorte())
             arriba.addView(conMargen(k.tarjeta(Paleta.fondo, 22, 18).apply {
@@ -114,9 +115,8 @@ class Trabaja(private val a: MainActivity) {
             if (!n.vinculado) base.addView(corto(k.enlace("Vincular con el teléfono de ${v.otro}") { a.alta.buzon { a.alta.vincular() } }.apply { maxLines = 1 }))
         }
         amarillo(base, faltas(hoy))
-        base.addView(k.fila(
-            k.boton(k.dosRenglones("Mi ${Textos.mes(hoy)}", resumenDelMes(hoy.take(7))), Estilo.TONAL) { miMes(hoy) }.apply { layoutParams = k.parte(peso = 2.4f); textSize = 15f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; contentDescription = "Mi ${Textos.mes(hoy)}: ${resumenDelMes(hoy.take(7))}" },
-            k.boton("Ajustes", Estilo.TONAL) { ajustes() }, arriba = 12))
+        base.addView(
+            k.boton(k.dosRenglones("Mi ${Textos.mes(hoy)}", resumenDelMes(hoy.take(7))), Estilo.TONAL) { miMes(hoy) }.apply { textSize = 15f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; layoutParams = k.ancho(12); contentDescription = "Mi ${Textos.mes(hoy)}: ${resumenDelMes(hoy.take(7))}" })
         col.addView(base)
     }
 

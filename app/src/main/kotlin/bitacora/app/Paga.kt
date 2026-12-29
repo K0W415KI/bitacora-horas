@@ -29,7 +29,8 @@ class Paga(private val a: MainActivity) {
         val col = k.pantalla(arriba = Paleta.profundo, abajo = Paleta.fondo, relleno = false, animar = animar).apply { setBackgroundColor(Paleta.profundo) }
         val arriba = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(10), k.dp(20), k.dp(14)) }
         fun blanco(s: String, sp: Float, peso: Int = 400, arriba: Int = 4) = k.texto(s, sp, peso, Color.WHITE, arriba).apply { gravity = Gravity.CENTER }
-        arriba.addView(k.enlace(v.otro + if (Datos.vinculos(a).size > 1) "  ▾" else "", Color.WHITE) { if (Datos.vinculos(a).size > 1) a.elegir() else a.ajustes.menu() }.apply { paintFlags = 0; textSize = 19f; typeface = k.letra(600); setSingleLine() })
+        val nombre = k.enlace(v.otro + if (Datos.vinculos(a).size > 1) "  ▾" else "", Color.WHITE) { if (Datos.vinculos(a).size > 1) a.elegir() else a.ajustes.menu() }.apply { paintFlags = 0; textSize = 19f; typeface = k.letra(600); setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; layoutParams = k.parte() }
+        arriba.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; layoutParams = k.ancho(0); addView(View(a), LinearLayout.LayoutParams(k.dp(52), 1)); addView(nombre); addView(a.engranaje(Color.WHITE) { a.ajustes.menu() }) })
         // El mes, con flechas para mirar los anteriores.
         val primero = minOf(casa.desde.take(7), v.nodo.libro.dias().firstOrNull()?.fecha?.take(7) ?: "9999")
         fun flecha(s: String, que: String, a0: String, si: Boolean) = k.boton(s) { mesVisto = if (a0 == Reloj.mes()) "" else a0; a.inicio(false) }.apply {
@@ -56,7 +57,7 @@ class Paga(private val a: MainActivity) {
         }, 16f, color = if (a.aviso.isNotEmpty()) Paleta.tinta else Paleta.suave, arriba = 0).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
         a.trabaja.amarillo(base, faltas(casa, q, hoy))
         base.addView(k.fila(k.opcion("De dónde sale", "") { detalle() }, k.opcion("Día por día", "") { dias(if (actual) hoy else Cuentas.fin(m)) }, arriba = 12))
-        base.addView(k.fila(k.opcion("Ajustes", "") { a.ajustes.menu() }, k.opcion(if (cierre == null) "Cerrar ${nombre(m)}" else "Guardar en PDF", "") { if (cierre == null) cerrar() else pdf() }, arriba = 8))
+        base.addView(k.fila(k.opcion(if (cierre == null) "Cerrar ${nombre(m)}" else "Guardar en PDF", "") { if (cierre == null) cerrar() else pdf() }, arriba = 8))
         col.addView(base)
     }
 

@@ -71,6 +71,8 @@ abstract class Base {
     protected fun tocar(texto: String, veces: Int) = repeat(veces) { tocarUno(texto) }
     /** Busca el texto y toca lo primero que se pueda tocar: el botón mismo o el renglón que lo contiene. */
     private fun tocarUno(texto: String) {
+        // Los íconos no tienen texto: se encuentran por lo que dice el lector de pantalla.
+        vistas(a.window.decorView).firstOrNull { it is android.widget.ImageButton && it.contentDescription == texto }?.let { it.performClick(); shadowOf(a.mainLooper).idle(); sinScroll(); return }
         val t = vistas(a.window.decorView).filterIsInstance<TextView>().filter { it !is EditText }.let { l -> l.firstOrNull { it.text.toString() == texto && it.hasOnClickListeners() } ?: l.firstOrNull { it.text.toString() == texto } ?: l.firstOrNull { texto in it.text } } ?: error("No hay nada que diga «$texto». Hay: ${textos()}")
         var v: View = t; while (!v.hasOnClickListeners()) v = v.parent as? View ?: error("«$texto» no se puede tocar")
         v.performClick(); shadowOf(a.mainLooper).idle(); sinScroll()
