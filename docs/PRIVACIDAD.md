@@ -23,11 +23,14 @@ Los nombres que escriben las personas, los días y horas anotados, el valor de l
 
 El teléfono de quien paga baja una vez por día la escala de salarios de arca.gob.ar y los feriados de api.argentinadatos.com. Son páginas públicas; no se les manda ningún dato de las personas. Como cualquier página, ven la dirección de internet del teléfono.
 
+Mientras la app no esté en Google Play, los dos teléfonos consultan varias veces por día en github.com si hay una versión nueva, y la bajan de ahí. Tampoco se manda ningún dato: GitHub ve la dirección de internet del teléfono.
+
 ## Permisos
 
 - **Dispositivos cercanos** (Android 12 o posterior): encontrar al otro teléfono por Bluetooth.
 - **Ubicación** (Android 11 o anterior): ese Android la exige para usar el Bluetooth. La app no consulta la ubicación.
 - **Cámara:** leer el código del otro teléfono. No guarda imágenes.
+- **Instalar apps:** solo para actualizarse a sí misma. Android acepta la versión nueva únicamente si está firmada por quien hizo la instalada.
 - **Notificaciones:** el aviso «Estás trabajando» y las novedades.
 
 ## Cómo se borra

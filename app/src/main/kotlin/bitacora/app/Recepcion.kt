@@ -104,6 +104,7 @@ class Receptor : BroadcastReceiver() {
                         if (v != null && r.timestampNanos > Encuentro.fin && Encuentro.ocupado.compareAndSet(false, true)) try { Encuentro.porBluetooth(ap, v, r.device) } finally { Encuentro.ocupado.set(false) }
                     }
                     Escaneo.REARMAR -> Escaneo.armar(ap)
+                    Version.RESULTADO -> Version.resultado(ap, i)
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                         Escaneo.armar(ap); Tarea.programar(ap); Datos.vinculos(ap).find { it.trabajando }?.let { Jornada.actualizar(ap, it) }
                     }
@@ -191,10 +192,11 @@ class Tarea : JobService() {
                 if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(c, v)
             }
             if (l.any { it.rol == Rol.RECIBE } ) Red.refrescar()
-            Actualizador.revisar(c)
+            Actualizador.revisar(c); Version.revisar(c)
             // Lo directo va al final porque puede esperar su turno hasta tres minutos.
             l.firstOrNull { it.rol == Rol.RECIBE && seEspera(it) && ahora - it.nodo.estado.recibido > 60 * 60_000L && ahora - it.p.getLong("directoT", 0) > 55 * 60_000L }
                 ?.let { it.p.edit().putLong("directoT", ahora).apply(); Internet.probar(c, it) }
+            Version.sola(c) // lo último: si se instala, la app se cierra
         }
     }
 }

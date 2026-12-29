@@ -91,6 +91,20 @@ class MainActivity : Activity() {
     /** Un menú de opciones, de a dos por renglón. */
     fun grilla(col: LinearLayout, opciones: List<View>, arriba: Int = 14) = opciones.chunked(2).forEachIndexed { i, par -> col.addView(k.fila(*par.toTypedArray(), arriba = if (i == 0) arriba else 8)) }
 
+    /** Hay una versión nueva de la app. Una sola pantalla: si falta el permiso, el mismo botón lleva a darlo. */
+    fun versionNueva() {
+        val col = hoja("Hay una versión nueva de la app", "Tus horas y tus ajustes quedan como están."); val nota = k.texto("", 16f, 500, arriba = 16); var bajando = false
+        fun permitida() = packageManager.canRequestPackageInstalls()
+        if (!permitida()) nota.text = "La primera vez, Android pide un permiso: prendé «Permitir», volvé acá y tocá «Actualizar» otra vez."
+        col.addView(nota)
+        pie(col, k.boton("Actualizar") {
+            if (bajando) return@boton
+            if (!permitida()) try { startActivity(Version.permiso(this)) } catch (e: android.content.ActivityNotFoundException) { ajustesDelTelefono() }
+            else { bajando = true; nota.text = "Bajando…"; Version.actualizar(this, { x -> nota.text = if (x < 100) "Bajando… $x%" else "Lista. Si Android pregunta, tocá «Actualizar»." }) { x -> bajando = false; nota.text = x } }
+        })
+    }
+    fun faltaVersion(): Falta? = Version.disponible(this)?.let { Falta("Hay una versión nueva de la app", "Ver") { versionNueva() } }
+
     fun listo(texto: String, comoDeshacer: String = "") { aviso = texto; deshacer = comoDeshacer; inicio() }
     /** Hace algo en el cuaderno y vuelve a la principal con el resultado, o con el motivo por el que no se pudo. */
     fun hacer(f: () -> Hecho) { try { f().let { listo(it.aviso, it.deshacer) }; Jornada.actualizar(this, v) } catch (e: NoSePuede) { listo(e.message ?: "") } }

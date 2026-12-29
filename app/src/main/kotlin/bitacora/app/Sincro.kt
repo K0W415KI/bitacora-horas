@@ -80,6 +80,11 @@ object Sincro {
                 Tarea.programar(ap); Actualizador.revisar(ap)
             } catch (e: RuntimeException) { }
         }
+        // Aparte, para que no espere a los caminos.
+        thread(name = "version") {
+            try { Version.revisar(ap)
+            } catch (e: RuntimeException) { }
+        }
     }
 
     private val mirando = java.util.concurrent.atomic.AtomicBoolean(false)

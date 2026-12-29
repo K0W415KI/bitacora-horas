@@ -93,6 +93,7 @@ class Paga(private val a: MainActivity) {
         if (casa.acuerdo.modo != Modo.MANUAL && casa.confirmado < m) add(Falta("Falta el valor hora de ${nombre(m)}", "Ver") { faltaEscala() })
         Cuentas.proponer(n.libro, casa.habituales, hoy)?.takeIf { it.toString() != v.p.getString("noHab", "") }?.let { p -> add(Falta("¿Cambiaron los días habituales?", "Ver") { proponer(p) }) }
         if (n.vinculado && (Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a))) add(Falta("Falta un permiso para recibir los datos", "Dar") { a.permisos { a.inicio(); if (Permisos.faltan(a).isNotEmpty()) a.ajustesDelTelefono() } })
+        a.faltaVersion()?.let { add(it) }
     }
 
     private fun conflicto() {

@@ -156,6 +156,17 @@ class PagaTest : Base() {
         son("16:00"); abrir(t); tocar("Mi diciembre", "Lunes 14"); hay("Entradas 5 a 8, de 8", "15:30"); tocar("Ver las anteriores"); hay("Entradas 1 a 4, de 8", "08:30"); tocar("Ver las últimas", "Volver")
     }
 
+    @Test fun `la version nueva se reconoce y avisa en los dos papeles`() {
+        assertEquals("0.4", Version.deDireccion("https://github.com/K0W415KI/bitacora-horas/releases/tag/v0.4")); assertNull(Version.deDireccion("https://github.com/K0W415KI/bitacora-horas/releases")); assertNull(Version.deDireccion(null)); assertNull(Version.deDireccion("https://github.com/x/releases/tag/v1/../../mal"))
+        assertTrue(Version.esNueva("0.10", "0.9")); assertTrue(Version.esNueva("1.0", "0.9.9")); assertFalse(Version.esNueva("0.4", "0.4.0")); assertFalse(Version.esNueva("0.3", "0.4"))
+        val (t, p) = par(); 
+        Version.fuente = object : Version.Fuente { override fun ultima() = "99.0"; override fun bajar(version: String, destino: java.io.File, avance: (Int) -> Unit) = false }
+        abrir(p); noHay("versión nueva"); ctx.getSharedPreferences("version", 0).edit().putString("nueva", "99.0").commit()
+        abrir(t); son("08:01"); Datos.elegir(ctx, p); abrir(p); assertEquals("99.0", Version.disponible(ctx))
+        a.versionNueva(); hay("Hay una versión nueva de la app", "Tus horas y tus ajustes quedan como están.", "Android pide un permiso"); sinScroll(); tocar("Volver")
+        ctx.getSharedPreferences("version", 0).edit().putString("nueva", "0.1").commit(); assertNull("una más vieja no se ofrece", Version.disponible(ctx))
+    }
+
     @Test fun `guardar encima de lo que ya habia`() {
         val (t, _) = par(); t.dia("2026-12-02", "08:00", "12:00"); t.dia("2026-12-04", "08:00", "12:30"); Datos.soltar(); assertEquals(2, Datos.vinculos(ctx).first { it.id == t.id }.nodo.libro.dias().size)
     }

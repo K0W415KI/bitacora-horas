@@ -2,7 +2,15 @@
 
 App Android para registrar horas de trabajo en casas particulares. Quien trabaja marca su llegada y su salida; quien paga ve cuánto va sumando el mes. Sin servidor propio.
 
-Estado: **la app está completa para probar** (`app/`), con los dos papeles. Falta probarla en teléfonos reales y pulirla. `prueba/` es una app aparte, mínima, para medir qué caminos funcionan entre dos teléfonos.
+Estado: **la app está completa para probar** (`app/`), con los dos papeles. Se probó en dos teléfonos reales; falta usarla en jornadas de verdad. `prueba/` es una app aparte, mínima, para medir qué caminos funcionan entre dos teléfonos.
+
+## Instalarla
+
+Desde el teléfono, bajá `bitacora-horas.apk` de la [última versión](https://github.com/K0W415KI/bitacora-horas/releases/latest) y abrilo. Funciona en Android 8 o posterior. Las versiones siguientes las avisa la misma app.
+
+La app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.
+
+## Qué hay acá
 
 - [TRASPASO.md](TRASPASO.md): qué está hecho, qué falta y cómo seguir.
 - [docs/PRUEBA.md](docs/PRUEBA.md): cómo instalar la app de prueba y qué probar.

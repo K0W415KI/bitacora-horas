@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Actualizarse desde los releases de GitHub. Google Play no lo permite: hay que quitar los dos permisos en la versión para publicar ahí. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Solo para escanear el código del otro teléfono. No se guardan imágenes. -->
     <uses-permission android:name="android.permission.CAMERA" />
 

@@ -2,7 +2,7 @@
 
 Fecha: 29 de diciembre de 2026. Alcanza con este archivo, PLAN.md y docs/ para seguir.
 
-Límites del dueño: el repo es privado y sigue privado; no tocar otros repos, abrir cuentas ni publicar en Google Play. Sin servidor propio; sin WhatsApp; sin un teléfono extra en la casa; ningún nombre ni valor fijo; pensada para que la use cualquiera, sin conocimientos técnicos. En el repo, las pruebas y los commits no van datos reales de personas ni de recibos. La interfaz va en español rioplatense. **Si una pantalla tiene scroll, está mal.**
+Límites del dueño: el repo es público desde el 29/12 (lo decidió para que la app se actualice desde sus releases), así que nada personal puede entrar; no tocar otros repos, abrir cuentas ni publicar en Google Play. Sin servidor propio; sin WhatsApp; sin un teléfono extra en la casa; ningún nombre ni valor fijo; pensada para que la use cualquiera, sin conocimientos técnicos. En el repo, las pruebas y los commits no van datos reales de personas ni de recibos. La interfaz va en español rioplatense. **Si una pantalla tiene scroll, está mal.**
 
 ## Estado
 
@@ -73,7 +73,11 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Entorno en la nube:** Maven Central contesta 429 seguido; por eso `settings.gradle.kts` usa primero el repositorio de Google y su espejo de Maven Central. El SDK se instala con `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"` y `local.properties` (no va al repo) lleva `sdk.dir=`. Están permitidos `dl.google.com`, ARCA, ArgentinaDatos y los servidores del buzón.
 
-`prueba/prueba.keystore` es una clave **solo para pruebas** (contraseña `android`), en el repo para que una versión nueva se instale encima de la anterior. La definitiva no va al repo: ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
+`prueba/prueba.keystore` es una clave **solo para pruebas** (contraseña `android`), en el repo para que una versión nueva se instale encima de la anterior. La definitiva no va al repo: ver [docs/PUBLICAR.md](docs/PUBLICAR.md). El debug lleva la de pruebas y no se instala encima del release.
+
+**Sacar una versión nueva.** Subir `versionCode` y `versionName`, compilar con `sh gradlew test :app:assembleRelease` en la PC que tiene la clave, renombrar el resultado a `bitacora-horas.apk`, copiarlo a `entrega/` y crear el release con la etiqueta `v` + `versionName` y ese archivo: `gh release create v0.5 entrega/bitacora-horas.apk`. El nombre del archivo y el de la etiqueta no pueden cambiar: la app los busca así.
+
+**Cómo se actualiza la app** (`Version.kt`). Cada seis horas como mucho mira a qué etiqueta redirige `releases/latest`. Si es más nueva, aparece «Hay una versión nueva de la app» en la pantalla principal, después de lo que falta anotar. La primera vez hay que dar el permiso de instalar y confirmar. Desde ahí, con Android 12 o posterior, se instala sola con la app cerrada, por WiFi y nunca en plena jornada. Google Play no permite esto: ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
 
 ## Cómo funciona
 

@@ -137,6 +137,7 @@ class Trabaja(private val a: MainActivity) {
             col.addView(k.boton("No trabajé", Estilo.TONAL) { marcar(f, Tipo.NOVINO) }); col.addView(k.boton("Otra cosa", Estilo.TONAL) { queAnotamos(f) }); a.pie(col)
         }) } }
         if (v.nodo.vinculado && Permisos.faltan(a).isNotEmpty()) add(Falta("Falta un permiso para que los datos pasen solos", "Dar") { a.permisos { a.inicio(); if (Permisos.faltan(a).isNotEmpty()) a.ajustesDelTelefono() } })
+        a.faltaVersion()?.let { add(it) }
     }
 
     private fun preguntarSalida(l: List<Dia>) {

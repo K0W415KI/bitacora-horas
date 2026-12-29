@@ -12,9 +12,9 @@ Guía para una sesión de Claude Code que corre en la PC. Leer antes TRASPASO.md
 
 ## Instalar
 
-`entrega/bitacora-horas.apk` (la app, `bitacora.horas`) y `entrega/prueba-bitacora.apk` (la de medir caminos, `bitacora.prueba`) están firmados con la clave de pruebas del repo: `adb -s X install -r <apk>` los pone encima sin perder datos. Lo que se compile en la PC con esa misma clave también. Si dice `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, parar y preguntar: seguir obliga a desinstalar y se pierden los datos.
+`entrega/bitacora-horas.apk` (la app, `bitacora.horas`) y `entrega/prueba-bitacora.apk` (la de medir caminos, `bitacora.prueba`) se ponen encima sin perder datos con `adb -s X install -r <apk>`. Desde la 0.4 la app lleva la clave definitiva: en la PC que la tiene se compila con `:app:assembleRelease`; el debug, con la clave de pruebas, no entra encima. Si dice `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, parar y preguntar: seguir obliga a desinstalar y se pierden los datos.
 
-Para compilar: JDK 21, SDK de Android (plataforma 35, build-tools 35.0.0) y `local.properties` con `sdk.dir=`. En Windows, `gradlew.bat test :app:assembleDebug :prueba:assembleDebug`.
+Para compilar: JDK 21, SDK de Android (plataforma 35, build-tools 35.0.0) y `local.properties` con `sdk.dir=`. En Windows, `gradlew.bat test :app:assembleRelease :prueba:assembleDebug`.
 
 ## Mirar y tocar
 
