@@ -3,6 +3,7 @@ package bitacora.app
 import android.app.DatePickerDialog
 import android.text.InputType
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
 import bitacora.calculo.Casa
@@ -22,12 +23,19 @@ class Alta(private val a: MainActivity) {
     private val k get() = a.k
 
     fun rol(volver: (() -> Unit)? = null) {
-        val col = a.hoja("¿Para qué vas a usar la app?", volver = volver ?: { a.finish() })
-        if (volver == null) a.atras = null
-        col.addView(k.boton("Para anotar mis horas") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(18); minHeight = k.dp(72); minimumHeight = k.dp(72) })
-        col.addView(k.boton("Para saber cuánto pagar") { nombres(Rol.RECIBE) }.apply { minHeight = k.dp(72); minimumHeight = k.dp(72) })
-        col.addView(k.texto("Se pueden hacer las dos cosas con el mismo teléfono.", 15f, color = Paleta.suave, arriba = 12))
-        a.pie(col, volver = volver != null)
+        a.dejar(); a.atras = volver
+        // La primera imagen es la puerta: es lo que después se toca todos los días.
+        val col = k.pantalla(arriba = Paleta.salmon, abajo = Paleta.fondo, relleno = false).apply { setBackgroundColor(Paleta.salmon) }
+        col.addView(k.texto("Bitácora de horas", 28f, 700, Paleta.sobreSalmon, 24).apply { gravity = android.view.Gravity.CENTER })
+        col.addView(k.texto("Las horas de trabajo, claras para los dos", 17f, color = Paleta.sobreSalmon, arriba = 6).apply { gravity = android.view.Gravity.CENTER; setPadding(k.dp(20), 0, k.dp(20), 0) })
+        col.addView(bitacora.ui.PuertaView(a), k.elastico(12))
+        col.addView(a.trabaja.base().apply {
+            addView(k.texto("¿Para qué vas a usar la app?", 20f, 600, arriba = 4))
+            addView(k.boton("Para anotar mis horas") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(14); minHeight = k.dp(64); minimumHeight = k.dp(64) })
+            addView(k.boton("Para saber cuánto pagar") { nombres(Rol.RECIBE) }.apply { minHeight = k.dp(64); minimumHeight = k.dp(64) })
+            addView(k.texto("Se pueden hacer las dos cosas con el mismo teléfono.", 15f, color = Paleta.suave, arriba = 12))
+            if (volver != null) addView(k.boton("Volver", Estilo.TONAL) { volver() })
+        })
     }
 
     fun agregar() {
@@ -39,8 +47,9 @@ class Alta(private val a: MainActivity) {
     }
 
     private fun campo(col: LinearLayout, rotulo: String, valor: String): EditText {
-        col.addView(k.texto(rotulo, 15f, 500, Paleta.suave, 12))
+        val r = k.texto(rotulo, 15f, 500, Paleta.suave, 12); col.addView(r)
         return EditText(a).apply {
+            id = View.generateViewId(); r.labelFor = id
             setText(valor); textSize = 20f; typeface = k.letra(500); setTextColor(Paleta.tinta); setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = k.dpf(14f); setColor(Paleta.panel) }; setPadding(k.dp(14), k.dp(12), k.dp(14), k.dp(12)); layoutParams = k.ancho(4); col.addView(this)
         }
@@ -50,16 +59,20 @@ class Alta(private val a: MainActivity) {
     fun pedirTextos(titulo: String, campos: List<Pair<String, String>>, volver: () -> Unit, guardar: (List<String>) -> Unit) {
         val col = a.hoja(titulo, volver = volver); val c = campos.map { (r, x) -> campo(col, r, x) }
         val error = k.texto("", 16f, 500, Paleta.rojo, 6); col.addView(error)
-        col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { volver() }, k.boton("Seguir") {
-            val t = c.map { it.text.toString().trim().take(24) }
-            if (t.any { it.isEmpty() }) error.text = if (t.size > 1) "Completá los dos nombres." else "Completá el nombre." else guardar(t)
-        }, arriba = 6))
+        fun seguir() {
+            val t = c.map { it.text.toString().trim().take(24) }; val falta = c.firstOrNull { it.text.isBlank() }
+            if (falta == null) guardar(t) else { error.text = if (t.size > 1) "Completá los nombres." else "Completá este dato."; falta.requestFocus() }
+        }
+        // «Siguiente» y «Listo» del teclado hacen lo mismo que tocar la pantalla.
+        c.forEach { it.imeOptions = if (it === c.last()) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT }
+        c.last().setOnEditorActionListener { _, que, _ -> if (que == EditorInfo.IME_ACTION_DONE) { seguir(); true } else false }
+        col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { volver() }, k.boton("Seguir") { seguir() }, arriba = 6))
     }
 
     private fun nombres(r: Rol) {
         val yo = Datos.vinculos(a).firstOrNull()?.yo ?: ""; val primera = Datos.vinculos(a).isEmpty(); val quien = if (r == Rol.ENVIA) "Nombre de quien te paga" else "Nombre de quien trabaja en tu casa"
         val atras = { if (primera) rol() else agregar() }
-        pedirTextos(if (yo.isEmpty()) "¿Cómo te llamás?" else if (r == Rol.ENVIA) "¿De quién es la otra casa?" else "¿Quién es la otra persona?",
+        pedirTextos(if (yo.isEmpty()) "¿Cómo se llaman?" else if (r == Rol.ENVIA) "¿De quién es la otra casa?" else "¿Quién es la otra persona?",
             if (yo.isEmpty()) listOf("Tu nombre" to "", quien to "") else listOf(quien to ""), atras) { t ->
             val mio = if (yo.isEmpty()) t[0] else yo; val otro = t.last()
             if (r == Rol.ENVIA) { Datos.nuevo(a, r, mio, otro); bienvenida() } else vieneDeAntes(mio, otro)
@@ -87,7 +100,7 @@ class Alta(private val a: MainActivity) {
 
     private fun categoria(yo: String, otro: String) {
         val col = a.hoja("¿Qué trabajo hace $otro?", "Con esto se toma el valor hora de la escala oficial. Después lo cambiás cuando quieras.") { vieneDeAntes(yo, otro) }
-        Categoria.values().forEachIndexed { i, c -> col.addView(k.boton(c.nombre) { if (c == Categoria.CASEROS) ingreso(yo, otro, c, false) else modalidad(yo, otro, c) }.apply { if (i == 0) layoutParams = k.ancho(14) }) }
+        Categoria.values().forEachIndexed { i, c -> col.addView(k.boton(k.conDetalle(c.nombre, c.detalle)) { if (c == Categoria.CASEROS) ingreso(yo, otro, c, false) else modalidad(yo, otro, c) }.apply { if (i == 0) layoutParams = k.ancho(14) }) }
         a.pie(col)
     }
     private fun modalidad(yo: String, otro: String, c: Categoria) {

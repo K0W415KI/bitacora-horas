@@ -49,29 +49,44 @@ object Escaneo {
     const val REARMAR = "bitacora.app.REARMAR"
     private const val PAUSA_BIEN = 10 * 60_000L
     private const val PAUSA_MAL = 2 * 60_000L
+    /** Aunque ninguno tenga nada nuevo, cada tanto se encuentran igual: así se pasan las direcciones para internet directo. */
+    private const val SIN_NOVEDAD = 60 * 60_000L
 
     private fun alDetectar(c: Context) = PendingIntent.getBroadcast(c, 1, Intent(c, Receptor::class.java).setAction(DETECTADO), PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
     private fun alRearmar(c: Context) = PendingIntent.getBroadcast(c, 2, Intent(c, Receptor::class.java).setAction(REARMAR), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun escaner(c: Context): BluetoothLeScanner? = c.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
-    private fun buscados(c: Context) = Datos.de(c, Rol.RECIBE).filter { it.nodo.vinculado && it.casa?.bluetooth != false && System.currentTimeMillis() >= it.p.getLong("pausa", 0) }
+    /**
+     * Qué anuncios se esperan. El de «tengo algo nuevo», siempre, salvo un rato después de una falla. El otro
+     * hace falta solo si hay algo para darle, o si pasó mucho desde el último encuentro.
+     */
+    private fun buscados(c: Context): List<java.util.UUID> = System.currentTimeMillis().let { t -> Datos.de(c, Rol.RECIBE).filter { it.nodo.vinculado && it.casa?.bluetooth != false }.flatMap { v ->
+        val k = v.nodo.llaves
+        listOfNotNull(k?.takeIf { t >= v.p.getLong("falla", 0) }?.let { anuncioBt(it, true) }, k?.takeIf { t >= maxOf(v.p.getLong("falla", 0), v.p.getLong("pausa", 0)) && (v.nodo.pendiente || t - v.nodo.estado.recibido > SIN_NOVEDAD) }?.let { anuncioBt(it, false) })
+    } }
 
     fun armar(c: Context) {
         try {
             val e = escaner(c) ?: return
             try { e.stopScan(alDetectar(c)) } catch (x: RuntimeException) { }
             if (!Permisos.bluetooth(c)) return
-            val filtros = buscados(c).mapNotNull { v -> v.nodo.llaves?.let { ScanFilter.Builder().setServiceUuid(ParcelUuid(it.servicioBt)).build() } }
+            val filtros = buscados(c).map { ScanFilter.Builder().setServiceUuid(ParcelUuid(it)).build() }
             if (filtros.isNotEmpty()) e.startScan(filtros, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build(), alDetectar(c))
         } catch (x: RuntimeException) { }
     }
 
-    fun deQuien(c: Context, r: ScanResult): Vinculo? = r.scanRecord?.serviceUuids?.map { it.uuid }?.let { u -> Datos.de(c, Rol.RECIBE).find { it.nodo.llaves?.servicioBt in u } }
+    fun deQuien(c: Context, r: ScanResult): Vinculo? = r.scanRecord?.serviceUuids?.map { it.uuid }?.let { u -> Datos.de(c, Rol.RECIBE).find { it.nodo.llaves?.let { k -> anuncioBt(k, true) in u || anuncioBt(k, false) in u } == true } }
 
-    /** Después de un encuentro se deja de buscar un rato a esa persona, para no despertar el teléfono a cada momento. */
+    /**
+     * Después de un encuentro se deja un rato de buscar a esa persona si no tiene nada nuevo. Lo nuevo se sigue
+     * esperando, para no perder un «Me voy». Dos encuentros casi seguidos cuentan como falla: el otro no se entera de que ya llegó.
+     */
     fun pausar(c: Context, v: Vinculo, bien: Boolean) {
-        val ms = if (bien) PAUSA_BIEN else PAUSA_MAL; v.p.edit().putLong("pausa", System.currentTimeMillis() + ms).commit(); armar(c)
+        val t = System.currentTimeMillis(); val seguidos = t - v.p.getLong("encuentroT", 0) < 30_000; val ms = if (bien && !seguidos) PAUSA_BIEN else PAUSA_MAL
+        v.p.edit().putLong("pausa", t + ms).putLong("falla", if (bien && !seguidos) 0 else t + ms).putLong("encuentroT", if (bien) t else 0).commit(); armar(c)
         c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ms, alRearmar(c))
     }
+    /** La persona abrió la app: se busca ya, sin esperar que termine ninguna pausa. */
+    fun sinPausa(c: Context) = Datos.de(c, Rol.RECIBE).forEach { it.p.edit().remove("pausa").remove("falla").commit() }
 }
 
 /** Avisos del sistema: «apareció el otro teléfono», «hora de volver a buscar» y «el teléfono se reinició». */
@@ -83,8 +98,9 @@ class Receptor : BroadcastReceiver() {
                 when (i.action) {
                     Escaneo.DETECTADO -> {
                         @Suppress("DEPRECATION")
-                        val r = i.getParcelableArrayListExtra<ScanResult>(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT)?.firstOrNull(); val v = r?.let { Escaneo.deQuien(ap, it) }
-                        if (v != null && Encuentro.ocupado.compareAndSet(false, true)) try { Encuentro.porBluetooth(ap, v, r.device) } finally { Encuentro.ocupado.set(false) }
+                        val r = i.getParcelableArrayListExtra<ScanResult>(BluetoothLeScanner.EXTRA_LIST_SCAN_RESULT)?.maxByOrNull { it.timestampNanos }; val v = r?.let { Escaneo.deQuien(ap, it) }
+                        // Android entrega en fila lo que detectó mientras duraba el encuentro anterior: eso ya se atendió.
+                        if (v != null && r.timestampNanos > Encuentro.fin && Encuentro.ocupado.compareAndSet(false, true)) try { Encuentro.porBluetooth(ap, v, r.device) } finally { Encuentro.ocupado.set(false) }
                     }
                     Escaneo.REARMAR -> Escaneo.armar(ap)
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
@@ -99,6 +115,8 @@ class Receptor : BroadcastReceiver() {
 /** Lo que hace el teléfono de quien paga cuando tiene cerca al otro. */
 object Encuentro {
     val ocupado = AtomicBoolean(false)
+    /** Cuándo terminó el último encuentro por Bluetooth, en el reloj de encendido. */
+    @Volatile var fin = 0L
 
     private fun atender(c: Context, v: Vinculo, claro: ByteArray, por: String): ByteArray { Sincro.llego(c, v, claro, por); return Sincro.mensaje(c, v) }
 
@@ -107,8 +125,9 @@ object Encuentro {
         val despierto = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bitacora:encuentro").apply { acquire(45_000) }
         try {
             // La WiFi primero: es más rápida y no molesta al Bluetooth.
-            val bien = porWifi(c, v) || Central.pedir(c, k, d, 20_000) { atender(c, v, it, "Bluetooth") }
-            Escaneo.pausar(c, v, bien)
+            var version = 0
+            val bien = porWifi(c, v) || Central.pedir(c, k, d, 20_000, { v.nodo.cambiar { e -> if (e.pide) e else e.copy(otroVersion = version) } }) { version = v.casa?.v ?: 0; atender(c, v, it, "Bluetooth") }
+            fin = SystemClock.elapsedRealtimeNanos(); Escaneo.pausar(c, v, bien)
         } finally { if (despierto.isHeld) despierto.release() }
     }
 
@@ -116,7 +135,9 @@ object Encuentro {
     @Synchronized fun porWifi(c: Context, v: Vinculo): Boolean {
         val k = v.nodo.llaves ?: return false; if (v.casa?.wifi == false) return false
         val red = Red.wifi(c) ?: return false; val destino = Nsd.buscar(c, k.nombreLan, 5_000) ?: return false
-        return ClienteLan.pedir(k, destino, 5_000, { red.bindSocket(it) }) { atender(c, v, it, "la WiFi de la casa") } != null
+        fun pedir() = ClienteLan.pedir(k, destino, 5_000, { red.bindSocket(it) }) { atender(c, v, it, "la WiFi de la casa") } != null
+        // Si le dejamos algo nuestro, una segunda vuelta trae la confirmación de que lo recibió.
+        return pedir().also { if (it && v.nodo.pendiente) pedir() }
     }
 }
 

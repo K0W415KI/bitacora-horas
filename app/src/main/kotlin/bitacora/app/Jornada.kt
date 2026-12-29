@@ -1,5 +1,6 @@
 package bitacora.app
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -72,14 +73,12 @@ class Jornada : Service() {
 
     private fun arrancar(x: Vinculo) {
         if (viva) return
-        viva = true; activa = x.id
+        viva = true; activa = x.id; enMarcha = this
         val filtro = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(alCambiarBluetooth, filtro, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(alCambiarBluetooth, filtro)
         oye = true
         thread(name = "caminos") {
-            val llaves = x.nodo.llaves ?: return@thread
-            if (x.casa?.wifi != false) try { val s = ServidorLan(llaves, 0, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "la WiFi de la casa") }; lan = s; nsd = Nsd.anunciar(this, llaves.nombreLan, s.puerto) } catch (e: IOException) { }
-            bluetooth()
+            caminos()
         }
         thread(name = "directo") {
             var vuelta = 0
@@ -94,20 +93,29 @@ class Jornada : Service() {
         }
     }
 
+    /** Prende y apaga cada camino según los ajustes, que pueden cambiar en plena jornada, y pone al día el anuncio. */
+    @Synchronized private fun caminos() {
+        val x = v ?: return; val llaves = x.nodo.llaves ?: return; if (!viva) return
+        if (x.casa?.wifi == false) sinWifi()
+        else if (lan == null) try { val s = ServidorLan(llaves, 0, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "la WiFi de la casa") }; lan = s; nsd = Nsd.anunciar(this, llaves.nombreLan, s.puerto) } catch (e: IOException) { }
+        if (x.casa?.bluetooth == false) { periferico?.parar(); periferico = null } else bluetooth()
+        periferico?.revisar()
+    }
+    private fun sinWifi() { Nsd.quitar(this, nsd); nsd = null; try { lan?.close() } catch (e: IOException) { }; lan = null }
+
     @Synchronized private fun bluetooth() {
         val x = v ?: return; val llaves = x.nodo.llaves ?: return
         if (!viva || periferico != null || x.casa?.bluetooth == false) return
-        val p = Periferico(this, llaves, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "Bluetooth") }
+        val p = Periferico(this, llaves, { x.nodo.pendiente }, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "Bluetooth") }
         if (p.iniciar()) periferico = p
     }
 
     private fun cerrar() { parar(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     private fun parar() {
-        viva = false; activa = ""
+        viva = false; activa = ""; enMarcha = null
         h.removeCallbacks(terminar); h.removeCallbacks(recordar)
         if (oye) { try { unregisterReceiver(alCambiarBluetooth) } catch (e: RuntimeException) { }; oye = false }
-        periferico?.parar(); periferico = null; Nsd.quitar(this, nsd); nsd = null
-        try { lan?.close() } catch (e: IOException) { }; lan = null
+        synchronized(this) { periferico?.parar(); periferico = null; sinWifi() }
     }
     override fun onDestroy() { parar(); super.onDestroy() }
 
@@ -128,6 +136,10 @@ class Jornada : Service() {
         private const val DESPUES = 7 * 60_000L
         /** El vínculo cuya jornada está en marcha en este momento, o vacío. */
         @Volatile var activa = ""
+        @SuppressLint("StaticFieldLeak") // se vacía al terminar la jornada
+        @Volatile private var enMarcha: Jornada? = null
+        /** Cambió algo del vínculo, o el otro teléfono confirmó: puede haber caminos que prender o apagar, o un anuncio que cambiar. */
+        fun revisar(v: Vinculo) { enMarcha?.takeIf { it.v === v }?.let { thread(name = "caminos") { try { it.caminos() } catch (e: RuntimeException) { } } } }
 
         private fun intento(c: Context, v: Vinculo, accion: String?) = Intent(c, Jornada::class.java).setAction(accion).putExtra("v", v.id)
         /** Pone el aviso al día con lo anotado: lo muestra al llegar, lo cambia al irse. */

@@ -28,6 +28,7 @@ object Sincro {
     fun llego(c: Context, v: Vinculo, claro: ByteArray, por: String): Novedades? {
         val n = v.nodo.recibir(claro, por, Reloj.ms()) ?: return null
         if (n.hay) contar(c, v, n)
+        if (v.rol == Rol.ENVIA) Jornada.revisar(v)
         pintar(); return n
     }
 
@@ -59,6 +60,7 @@ object Sincro {
     fun cambio(c: Context, v: Vinculo) {
         pintar()
         if (!v.nodo.vinculado) return
+        if (v.rol == Rol.ENVIA) Jornada.revisar(v) else thread(name = "escaneo") { Escaneo.armar(c) }
         Pendiente.programar(c, if (v.trabajando || Jornada.activa == v.id) 10 * 60_000L else 20_000L)
     }
 
@@ -67,13 +69,23 @@ object Sincro {
         val ap = c.applicationContext
         thread(name = "sincro") {
             try {
+                Escaneo.sinPausa(ap); Escaneo.armar(ap)
                 Datos.vinculos(ap).filter { it.nodo.vinculado }.forEach { v ->
                     if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
                     if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(ap, v) }
                     if (v.rol == Rol.RECIBE && v.nodo.pendiente) Internet.probar(ap, v)
                 }
-                Escaneo.armar(ap); Tarea.programar(ap); Actualizador.revisar(ap)
+                Tarea.programar(ap); Actualizador.revisar(ap)
             } catch (e: RuntimeException) { }
+        }
+    }
+
+    private val mirando = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Con la app a la vista, cada minuto: quien la dejó abierta ve lo nuevo sin tener que salir y volver a entrar. */
+    fun seguir(c: Context) {
+        val ap = c.applicationContext; if (!mirando.compareAndSet(false, true)) return
+        thread(name = "seguir") {
+            try { Datos.vinculos(ap).filter { it.nodo.vinculado }.forEach { v -> if (!(v.rol == Rol.RECIBE && Encuentro.porWifi(ap, v)) && v.nodo.usaBuzon) Buzones.leer(ap, v) } } catch (e: RuntimeException) { } finally { mirando.set(false) }
         }
     }
 }

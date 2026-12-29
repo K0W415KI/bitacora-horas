@@ -40,8 +40,8 @@ class MainActivity : Activity() {
     var alSalir: (() -> Unit)? = null
     private var tras: (() -> Unit)? = null
     private val h = Handler(Looper.getMainLooper())
-    private var minuto = -1
-    private val tic = object : Runnable { override fun run() { if (atras == null && Reloj.minutos() != minuto) refrescar(); h.postDelayed(this, 15_000) } }
+    private var minuto = -1; private var vueltas = 0
+    private val tic = object : Runnable { override fun run() { if (atras == null && Reloj.minutos() != minuto) refrescar(); if (++vueltas % 4 == 0) Sincro.seguir(this@MainActivity); h.postDelayed(this, 15_000) } }
 
     /** El vínculo que se está mirando. */
     val v: Vinculo get() = Datos.elegido(this)!!
@@ -52,7 +52,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume(); Sincro.aLaVista = true; Sincro.alCambiar = { refrescar() }
-        h.removeCallbacks(tic); h.post(tic); Sincro.ahora(this)
+        h.removeCallbacks(tic); vueltas = 0; h.post(tic); Sincro.ahora(this)
         // Algunas marcas cierran el aviso de la jornada para ahorrar batería: al abrir la app, vuelve.
         if (Jornada.activa.isEmpty()) Datos.vinculos(this).find { it.trabajando }?.let { Jornada.actualizar(this, it) }
     }

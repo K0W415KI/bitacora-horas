@@ -33,13 +33,20 @@ import java.util.concurrent.TimeUnit
 private fun salida(v: Llaves): UUID = UUID(v.servicioBt.mostSignificantBits, v.servicioBt.leastSignificantBits + 1)
 private fun entrada(v: Llaves): UUID = UUID(v.servicioBt.mostSignificantBits, v.servicioBt.leastSignificantBits + 2)
 
+/**
+ * Con qué se anuncia quien trabaja. Si tiene algo sin entregar usa un identificador, y si no, otro: así
+ * quien paga puede esperar siempre lo nuevo sin despertarse a cada rato por un teléfono que no tiene nada que darle.
+ */
+fun anuncioBt(v: Llaves, nuevo: Boolean): UUID = if (nuevo) v.servicioBt else UUID(v.servicioBt.mostSignificantBits, v.servicioBt.leastSignificantBits + 3)
+
 /** Lado de quien trabaja: se anuncia durante la jornada y entrega su paquete cerrado a quien lo pida. */
 @SuppressLint("MissingPermission")
-class Periferico(private val c: Context, private val v: Llaves, private val paquete: () -> ByteArray, private val alRecibir: (ByteArray) -> Unit) {
+class Periferico(private val c: Context, private val v: Llaves, private val nuevo: () -> Boolean, private val paquete: () -> ByteArray, private val alRecibir: (ByteArray) -> Unit) {
     private val gestor = c.getSystemService(BluetoothManager::class.java)
     private var servidor: BluetoothGattServer? = null
     private var anunciador: BluetoothLeAdvertiser? = null
     private var anuncio: AdvertiseCallback? = null
+    private var anunciaNuevo = false
 
     private class Sesion(val trozos: List<ByteArray>) { var i = 0; val junta = Trozos.Junta(); val larga = ByteArrayOutputStream() }
     private val sesiones = ConcurrentHashMap<String, Sesion>()
@@ -54,11 +61,20 @@ class Periferico(private val c: Context, private val v: Llaves, private val paqu
                 addCharacteristic(BluetoothGattCharacteristic(salida(v), BluetoothGattCharacteristic.PROPERTY_READ, BluetoothGattCharacteristic.PERMISSION_READ))
                 addCharacteristic(BluetoothGattCharacteristic(entrada(v), BluetoothGattCharacteristic.PROPERTY_WRITE, BluetoothGattCharacteristic.PERMISSION_WRITE))
             })
-            val a = object : AdvertiseCallback() {}
-            an.startAdvertising(AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED).setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).setConnectable(true).setTimeout(0).build(),
-                AdvertiseData.Builder().setIncludeDeviceName(false).addServiceUuid(ParcelUuid(v.servicioBt)).build(), a)
-            anunciador = an; anuncio = a; return true
+            anunciador = an; anunciar(); return true
         } catch (e: SecurityException) { parar(); return false }
+    }
+
+    private fun anunciar() {
+        val an = anunciador ?: return; val a = object : AdvertiseCallback() {}; anunciaNuevo = nuevo()
+        an.startAdvertising(AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED).setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).setConnectable(true).setTimeout(0).build(),
+                AdvertiseData.Builder().setIncludeDeviceName(false).addServiceUuid(ParcelUuid(anuncioBt(v, anunciaNuevo))).build(), a)
+        anuncio = a
+    }
+    /** Cambia el anuncio si dejó de haber algo nuevo, o si empezó a haberlo. Las conexiones en curso siguen. */
+    fun revisar() {
+        if (anunciador == null || nuevo() == anunciaNuevo) return
+        try { anuncio?.let { anunciador?.stopAdvertising(it) }; anunciar() } catch (e: RuntimeException) { }
     }
 
     fun parar() {
@@ -99,14 +115,14 @@ class Periferico(private val c: Context, private val v: Llaves, private val paqu
 /** Lado de quien paga: se conecta, lee el paquete del otro y le deja el propio, armado después de leer. */
 @SuppressLint("MissingPermission")
 object Central {
-    /** Devuelve si leyó el paquete. */
-    fun pedir(c: Context, v: Llaves, d: BluetoothDevice, esperaMs: Long, respuesta: (ByteArray) -> ByteArray): Boolean {
-        val fin = CountDownLatch(1); var leido = false; val junta = Trozos.Junta(); var mios: List<ByteArray> = emptyList(); var i = 0
+    /** Devuelve si leyó el paquete. [alEntregar] se llama si además el otro teléfono confirmó cada trozo de la respuesta. */
+    fun pedir(c: Context, v: Llaves, d: BluetoothDevice, esperaMs: Long, alEntregar: () -> Unit = {}, respuesta: (ByteArray) -> ByteArray): Boolean {
+        val fin = CountDownLatch(1); var leido = false; var entregado = false; val junta = Trozos.Junta(); var mios: List<ByteArray> = emptyList(); var i = 0
 
         val cb = object : BluetoothGattCallback() {
             private fun ch(g: BluetoothGatt, u: UUID) = g.getService(v.servicioBt)?.getCharacteristic(u)
             private fun leer(g: BluetoothGatt) { val x = ch(g, salida(v)); if (x == null || !g.readCharacteristic(x)) fin.countDown() }
-            private fun dejar(g: BluetoothGatt) { val x = ch(g, entrada(v)); val t = mios.getOrNull(i++); if (t == null || x == null || !escribir(g, x, t)) fin.countDown() }
+            private fun dejar(g: BluetoothGatt) { val x = ch(g, entrada(v)); val t = mios.getOrNull(i++); if (t == null) entregado = true; if (t == null || x == null || !escribir(g, x, t)) fin.countDown() }
 
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 if (newState == BluetoothProfile.STATE_CONNECTED) { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH); if (!g.requestMtu(517)) g.discoverServices() }
@@ -132,6 +148,7 @@ object Central {
         val g = (try { d.connectGatt(c, false, cb, BluetoothDevice.TRANSPORT_LE) } catch (e: SecurityException) { null }) ?: return false
         try { fin.await(esperaMs, TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { }
         try { g.disconnect(); g.close() } catch (e: RuntimeException) { }
+        if (entregado) alEntregar()
         return leido
     }
 

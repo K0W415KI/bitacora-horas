@@ -169,6 +169,11 @@ class Kit(private val a: Activity) {
         setSpan(android.text.style.StyleSpan(Typeface.BOLD), arriba.length + 1, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
+    /** Al revés: arriba lo que se elige, abajo qué quiere decir. */
+    fun conDetalle(nombre: String, detalle: String): CharSequence = android.text.SpannableString("$nombre\n$detalle").apply {
+        setSpan(android.text.style.RelativeSizeSpan(0.8f), nombre.length + 1, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
     /** Un botón de menú: qué es y cómo está. Se corta si no entra; al tocarlo se ve completo. */
     fun opcion(nombre: String, valor: String, alTocar: () -> Unit): Button = boton(if (valor.isEmpty()) nombre else dosRenglones(nombre, valor), Estilo.TONAL, alTocar).apply {
         textSize = 15f; minHeight = dp(52); minimumHeight = dp(52); maxLines = 2; ellipsize = TextUtils.TruncateAt.END; contentDescription = if (valor.isEmpty()) nombre else "$nombre: $valor"

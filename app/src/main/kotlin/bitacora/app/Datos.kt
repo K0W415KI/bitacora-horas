@@ -18,6 +18,8 @@ import bitacora.nucleo.Rol
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
 import kotlin.math.abs
 
@@ -49,7 +51,7 @@ object Reloj {
 class Vinculo(private val c: Context, val id: String, val rol: Rol, private val dir: File) {
     val p: SharedPreferences = c.getSharedPreferences("v-$id", Context.MODE_PRIVATE)
     private fun archivo(n: String) = File(dir, n)
-    private fun escribir(n: String, b: ByteArray) { val t = File(dir, "$n.tmp"); t.writeBytes(b); check(t.renameTo(archivo(n))) { "No se pudo guardar" } }
+    private fun escribir(n: String, b: ByteArray) { val t = File(dir, "$n.tmp"); t.writeBytes(b); Files.move(t.toPath(), archivo(n).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) }
 
     /** Los nombres que se escribieron en este teléfono. Cuando llega la configuración de quien paga, valen los de ella. */
     var yo: String

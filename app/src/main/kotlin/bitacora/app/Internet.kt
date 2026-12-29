@@ -82,6 +82,7 @@ object Internet {
         val llaves = v.nodo.llaves ?: return false; val dirs = v.nodo.estado.dirs
         if (dirs.isEmpty() || v.casa?.directo == false || !Red.hay(c)) return false
         val t = proximo(); while (System.currentTimeMillis() < t) { if (!seguir()) return false; try { Thread.sleep(500) } catch (e: InterruptedException) { return false } }
+        if (v.casa?.directo == false) return false // lo pudieron apagar mientras se esperaba
         val turno = t / TURNO; val puerto = Directo.puerto(turno)
         return try {
             DatagramSocket(null as SocketAddress?).use { s ->

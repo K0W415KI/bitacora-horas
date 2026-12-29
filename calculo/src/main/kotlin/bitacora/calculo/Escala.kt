@@ -1,6 +1,10 @@
 package bitacora.calculo
 
-enum class Categoria(val nombre: String) { GENERALES("Tareas generales"), CUIDADO("Cuidado de personas"), ESPECIFICAS("Tareas específicas"), SUPERVISION("Supervisión"), CASEROS("Caseros") }
+/** Las categorías del personal de casas particulares, con un resumen de qué abarca cada una. */
+enum class Categoria(val nombre: String, val detalle: String) {
+    GENERALES("Tareas generales", "limpieza, ropa, cocina de todos los días"), CUIDADO("Cuidado de personas", "chicos, personas mayores o enfermas"), ESPECIFICAS("Tareas específicas", "solo cocina, u otra especialidad"),
+    SUPERVISION("Supervisión", "coordina a dos o más personas"), CASEROS("Caseros", "vive en la casa y la cuida")
+}
 
 /** Valor por hora de una categoría. Caseros no tiene «con retiro». */
 data class Par(val conRetiro: Double?, val sinRetiro: Double?)

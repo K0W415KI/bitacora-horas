@@ -28,7 +28,7 @@ class PagaTest : Base() {
     private fun Vinculo.dia(f: String, e: String, s: String, cuando: String = f) = cuaderno.anotarDia(f, e, s, "2026-12-31", "23:00", ms(cuando))
 
     @Test fun `primer uso de quien trabaja, hasta quedar vinculada`() {
-        abrir(); hay("¿Para qué vas a usar la app?"); tocar("Para anotar mis horas", "Seguir"); hay("Completá los dos nombres."); escribir("Ana", "Pablo"); tocar("Seguir"); hay("Listo, Ana", "No usa tu ubicación")
+        abrir(); hay("¿Para qué vas a usar la app?"); tocar("Para anotar mis horas", "Seguir"); hay("Completá los nombres."); escribir("Ana", "Pablo"); tocar("Seguir"); hay("Listo, Ana", "No usa tu ubicación")
         tocar("Vincular con el teléfono de Pablo"); hay("servidores públicos, de terceros"); tocar("Usar el buzón"); hay("Mostrale este código a Pablo")
         val t = Datos.elegido(ctx)!!; val p = pagador(); assertNull(p.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo")); Datos.elegir(ctx, t)
         tocar("Ya lo escaneó"); hay("Escaneá el código del teléfono de Pablo"); a.alta.leido("cualquier cosa"); hay("Ese código no es de esta app."); sinScroll()

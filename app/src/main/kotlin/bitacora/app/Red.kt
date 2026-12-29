@@ -23,9 +23,9 @@ object Red {
     private fun cm(c: Context) = c.getSystemService(ConnectivityManager::class.java)
     fun hay(c: Context): Boolean = cm(c)?.let { m -> m.activeNetwork?.let { m.getNetworkCapabilities(it) }?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } ?: false
 
-    /** La red WiFi, aunque el teléfono esté saliendo a internet por los datos. */
+    /** La red WiFi, aunque el teléfono esté saliendo a internet por los datos o por una VPN: una VPN dice que también es WiFi, pero por ella no se llega al otro teléfono. */
     @Suppress("DEPRECATION")
-    fun wifi(c: Context): Network? = cm(c)?.let { m -> m.allNetworks.firstOrNull { m.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true } }
+    fun wifi(c: Context): Network? = cm(c)?.let { m -> m.allNetworks.firstOrNull { m.getNetworkCapabilities(it)?.let { x -> x.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && x.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) } == true } }
 
     private fun locales(): List<InetAddress> = try {
         NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.toList() }.filter { Directo.publica(it) }
