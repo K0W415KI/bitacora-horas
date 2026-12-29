@@ -22,24 +22,43 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Los colores del prototipo. */
+/**
+ * Los colores del prototipo, en sus dos juegos: claro y oscuro. [oscuro] lo fija [Kit] según cómo
+ * esté el teléfono. La pared, la puerta y el amarillo son los mismos en los dos.
+ */
 object Paleta {
-    val petroleo = Color.parseColor("#0B4F56")
+    @JvmStatic var oscuro = false
+    private fun c(claro: String, noche: String): Int = Color.parseColor(if (oscuro) noche else claro)
+
+    /** El fondo de las pantallas y de la base. */
+    val fondo: Int get() = c("#FFFFFF", "#12201F")
+    val tinta: Int get() = c("#10302F", "#EAF3F1")
+    val suave: Int get() = c("#4A6462", "#A9C2BF")
+    /** El color de marca: botones principales y textos que se tocan. De noche se aclara para que se lea. */
+    val petroleo: Int get() = c("#0B4F56", "#7FD4DB")
+    /** Lo que se escribe encima de un botón principal. */
+    val sobrePrimario: Int get() = c("#FFFFFF", "#06282B")
+    val linea: Int get() = c("#CFDEDC", "#2C4543")
+    val panel: Int get() = c("#EEF5F4", "#1A2D2B")
+    val tonal: Int get() = c("#DCEBE9", "#24403D")
+    val rojo: Int get() = c("#A3210B", "#FFB4A3")
+    val rojoSuave: Int get() = c("#FBE9E5", "#4A1F17")
+    val verde: Int get() = c("#1B6B35", "#8FD9A4")
+    val verdeSuave: Int get() = c("#E1F2E6", "#1C3A26")
+
+    // Iguales de día y de noche: son el dibujo.
+    val petroleoFijo = Color.parseColor("#0B4F56")
     val profundo = Color.parseColor("#0B3F45")
     val salmon = Color.parseColor("#F7BDA9")
     val sobreSalmon = Color.parseColor("#3A150B")
-    val tinta = Color.parseColor("#10302F")
-    val suave = Color.parseColor("#4A6462")
-    val linea = Color.parseColor("#CFDEDC")
-    val panel = Color.parseColor("#EEF5F4")
-    val tonal = Color.parseColor("#DCEBE9")
     val amarillo = Color.parseColor("#FFD76A")
     val sobreAmarillo = Color.parseColor("#3B2A00")
-    val rojo = Color.parseColor("#A3210B")
-    val rojoSuave = Color.parseColor("#FBE9E5")
-    val verde = Color.parseColor("#1B6B35")
-    val verdeSuave = Color.parseColor("#E1F2E6")
-    const val blanco = Color.WHITE
+
+    /** Contraste entre dos colores según WCAG: 4,5 alcanza para texto normal y 3 para texto grande. */
+    fun contraste(a: Int, b: Int): Double {
+        fun luz(x: Int): Double { fun k(v: Int): Double { val f = v / 255.0; return if (f <= 0.03928) f / 12.92 else Math.pow((f + 0.055) / 1.055, 2.4) }; return 0.2126 * k(Color.red(x)) + 0.7152 * k(Color.green(x)) + 0.0722 * k(Color.blue(x)) }
+        val l1 = luz(a); val l2 = luz(b); return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+    }
 }
 
 enum class Estilo { PRINCIPAL, TONAL, PELIGRO, SOBRE_AMARILLO, BORDE_AMARILLO }
@@ -49,6 +68,8 @@ enum class Estilo { PRINCIPAL, TONAL, PELIGRO, SOBRE_AMARILLO, BORDE_AMARILLO }
  * respuesta al toque en las dos apps. Regla de diseño: ninguna pantalla tiene scroll.
  */
 class Kit(private val a: Activity) {
+    init { Paleta.oscuro = (a.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES }
+
     companion object {
         /** Las pruebas las apagan para que nada quede a medio mover. */
         @JvmStatic var animaciones = true
@@ -88,8 +109,8 @@ class Kit(private val a: Activity) {
     fun boton(s: CharSequence, estilo: Estilo = Estilo.PRINCIPAL, alTocar: () -> Unit): Button = Button(a).apply {
         text = s; textSize = 17f; isAllCaps = false; typeface = letra(500); minHeight = dp(56); minimumHeight = dp(56); setPadding(dp(10), dp(4), dp(10), dp(4)); stateListAnimator = null; includeFontPadding = false
         when (estilo) {
-            Estilo.PRINCIPAL -> { setTextColor(Color.WHITE); background = fondo(Paleta.petroleo, onda = 0x55FFFFFF) }
-            Estilo.TONAL -> { setTextColor(Paleta.petroleo); background = fondo(Paleta.tonal) }
+            Estilo.PRINCIPAL -> { setTextColor(Paleta.sobrePrimario); background = fondo(Paleta.petroleo, onda = if (Paleta.oscuro) 0x33000000 else 0x55FFFFFF) }
+            Estilo.TONAL -> { setTextColor(Paleta.petroleo); background = fondo(Paleta.tonal, onda = if (Paleta.oscuro) 0x33FFFFFF else 0x33000000) }
             Estilo.PELIGRO -> { setTextColor(Paleta.rojo); background = fondo(Paleta.rojoSuave) }
             Estilo.SOBRE_AMARILLO -> { setTextColor(Paleta.amarillo); background = fondo(Paleta.sobreAmarillo, onda = 0x55FFFFFF) }
             Estilo.BORDE_AMARILLO -> { setTextColor(Paleta.sobreAmarillo); background = fondo(Paleta.amarillo, borde = Paleta.sobreAmarillo) }
@@ -127,7 +148,7 @@ class Kit(private val a: Activity) {
 
     /** Un renglón que se toca entero: algo a la izquierda, un texto que se corta en el medio y algo a la derecha. */
     fun renglon(izquierda: View?, medio: CharSequence, derecha: CharSequence, alTocar: () -> Unit): LinearLayout = LinearLayout(a).apply {
-        gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); setPadding(dp(14), 0, dp(14), 0); background = fondo(Paleta.panel, 14)
+        gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); setPadding(dp(14), 0, dp(14), 0); background = fondo(Paleta.panel, 14, onda = if (Paleta.oscuro) 0x33FFFFFF else 0x33000000)
         layoutParams = ancho(4); isClickable = true; isFocusable = true
         if (izquierda != null) addView(izquierda)
         addView(texto(medio, 15f, 400, Paleta.suave, 0).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(10); rightMargin = dp(8) } })
@@ -142,7 +163,7 @@ class Kit(private val a: Activity) {
      * Arma la pantalla: una columna del alto disponible, sin scroll. [arriba] y [abajo] pintan lo
      * que queda detrás de la barra de estado y de la de navegación, para que no se vean cortes.
      */
-    fun pantalla(arriba: Int = Paleta.blanco, abajo: Int = Paleta.blanco, relleno: Boolean = true, animar: Boolean = true): LinearLayout {
+    fun pantalla(arriba: Int = Paleta.fondo, abajo: Int = Paleta.fondo, relleno: Boolean = true, animar: Boolean = true): LinearLayout {
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; if (relleno) setPadding(dp(20), dp(18), dp(20), dp(16)) }
         val marco = FrameLayout(a).apply { fitsSystemWindows = true; background = DosMitades(arriba, abajo); addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
         a.setContentView(marco)

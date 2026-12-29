@@ -43,7 +43,7 @@ class MainActivity : Activity() {
     private var hoja = ""
     private val tic = object : Runnable { override fun run() { refrescar?.invoke(); h.postDelayed(this, 4_000) } }
 
-    private val suave = Paleta.suave
+    private val suave: Int get() = Paleta.suave
     /** Cómo quedó dibujada la puerta la última vez, para animar desde ahí. */
     private var puerta = -1f
     private var pintadoTrabajando: Boolean? = null
@@ -144,7 +144,7 @@ class MainActivity : Activity() {
     private fun principalEnvia() {
         val trabajando = Estado.trabajando(this); pintadoTrabajando = trabajando
         val pared = if (trabajando) Paleta.profundo else Paleta.salmon; val sobre = if (trabajando) Color.WHITE else Paleta.sobreSalmon
-        val col = k.pantalla(arriba = pared, abajo = Paleta.blanco, relleno = false).apply { setBackgroundColor(pared) }
+        val col = k.pantalla(arriba = pared, abajo = Paleta.fondo, relleno = false).apply { setBackgroundColor(pared) }
         fun conMargen(v: View): View = v.apply { (layoutParams as LinearLayout.LayoutParams).apply { leftMargin = k.dp(20); rightMargin = k.dp(20) } }
         val arriba = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.dp(14), 0, k.dp(16)) }
         arriba.addView(k.texto("Teléfono que envía", 22f, 600, sobre, 0).apply { gravity = Gravity.CENTER })
@@ -159,14 +159,14 @@ class MainActivity : Activity() {
         arriba.addView(conMargen(k.boton(rotulo) { tocarPuerta() }.apply {
             textSize = 30f; typeface = k.letra(700); minHeight = k.dp(72); minimumHeight = k.dp(72); layoutParams = k.ancho(0)
             setTextColor(if (trabajando) Paleta.profundo else Color.WHITE)
-            background = k.fondo(if (trabajando) Color.WHITE else Paleta.petroleo, 24, onda = if (trabajando) 0x33000000 else 0x55FFFFFF)
+            background = k.fondo(if (trabajando) Color.WHITE else Paleta.petroleoFijo, 24, onda = if (trabajando) 0x33000000 else 0x55FFFFFF)
             setOnClickListener { k.vibrar(it); tocarPuerta() }
         }))
         col.addView(arriba, k.elastico())
 
         val base = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(16), k.dp(20), k.dp(14))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(Paleta.blanco); val r = k.dpf(26f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Paleta.fondo); val r = k.dpf(26f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
         }
         val estado = texto("", 15f, arriba = 0).apply { maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
         val permisos = boton("Dar los permisos que faltan") { pedirPermisos(Rol.ENVIA) }

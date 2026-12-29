@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fondo_de_arranque</item>
+        <item name="android:colorAccent">@color/acento</item>
+    </style>
+    <color name="fondo_de_arranque">#12201F</color>
+    <color name="acento">#7FD4DB</color>
+</resources>

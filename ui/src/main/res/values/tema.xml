@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El tema de las dos apps. Los colores de las pantallas los pone Kit; acá va lo que dibuja el sistema: diálogos y fondo de arranque. -->
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo_de_arranque</item>
+        <item name="android:colorAccent">@color/acento</item>
+    </style>
+    <color name="fondo_de_arranque">#FFFFFF</color>
+    <color name="acento">#0B4F56</color>
+</resources>

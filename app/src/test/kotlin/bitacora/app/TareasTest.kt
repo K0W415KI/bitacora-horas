@@ -172,4 +172,23 @@ class TareasTest {
         son("08:05", dia = 15); abrir()
         hay("Martes 15 de diciembre"); hay("Son las 08:05"); hay("Llegué"); hay("Mi diciembre\n4 h"); assertEquals("Lunes 14", Textos.largo(hoy))
     }
+
+    @Test fun `los colores se leen de dia y de noche`() {
+        for (oscuro in listOf(false, true)) {
+            bitacora.ui.Paleta.oscuro = oscuro
+            val p = bitacora.ui.Paleta; val modo = if (oscuro) "de noche" else "de día"
+            fun pide(nombre: String, letra: Int, fondo: Int, minimo: Double) = assertTrue("$nombre, $modo: contraste %.1f, hace falta $minimo".format(p.contraste(letra, fondo)), p.contraste(letra, fondo) >= minimo)
+            pide("texto", p.tinta, p.fondo, 7.0); pide("texto suave", p.suave, p.fondo, 4.5); pide("texto suave en tarjeta", p.suave, p.panel, 4.5); pide("texto en tarjeta", p.tinta, p.panel, 7.0)
+            pide("botón principal", p.sobrePrimario, p.petroleo, 4.5); pide("botón secundario", p.petroleo, p.tonal, 4.5); pide("enlace", p.petroleo, p.fondo, 4.5)
+            pide("borrar", p.rojo, p.rojoSuave, 4.5); pide("error", p.rojo, p.fondo, 4.5); pide("etiqueta verde", p.verde, p.verdeSuave, 4.5); pide("etiqueta gris", p.suave, p.tonal, 4.5)
+            pide("pregunta", p.sobreAmarillo, p.amarillo, 7.0); pide("afuera", p.sobreSalmon, p.salmon, 7.0); pide("adentro", android.graphics.Color.WHITE, p.profundo, 7.0); pide("Llegué", android.graphics.Color.WHITE, p.petroleoFijo, 4.5)
+        }
+        bitacora.ui.Paleta.oscuro = false
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-night-xhdpi") fun `de noche la pantalla usa los colores oscuros y todo sigue entrando`() {
+        abrir(); assertTrue(bitacora.ui.Paleta.oscuro)
+        tocar("Llegué"); tocar("Llegué antes"); tocar("Guardar"); son("12:00"); tocar("Me voy"); tocar("Mi diciembre"); tocar("Lunes 14"); tocar("Volver"); tocar("Ayuda")
+        hay("Tus datos quedan en este teléfono")
+    }
 }

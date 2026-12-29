@@ -29,16 +29,20 @@ class PantallasTest {
     /** La pantalla tal como se ve en un teléfono de 360 x 760 dp, sin las barras del sistema. */
     private fun foto(a: MainActivity, nombre: String) {
         shadowOf(a.mainLooper).idle()
-        val col = ((a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
+        val col = (a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) // el marco, con el fondo de la pantalla
         val ancho = 720; val alto = (760 - 72) * 2
         col.measure(View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(alto, View.MeasureSpec.EXACTLY))
         col.layout(0, 0, ancho, alto)
         val b = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
         Canvas(b).apply { drawColor(android.graphics.Color.WHITE); col.draw(this) }
-        val carpeta = File("build/pantallas").apply { mkdirs() }
+        val carpeta = File(carpetaDeImagenes).apply { mkdirs() }
         FileOutputStream(File(carpeta, "$nombre.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue(File(carpeta, "$nombre.png").length() > 1000)
     }
+
+    private var carpetaDeImagenes = "build/pantallas"
+
+    @Test @Config(qualifiers = "w360dp-h760dp-night-xhdpi") fun `guarda las pantallas de noche`() { carpetaDeImagenes = "build/pantallas-noche"; `guarda las pantallas`() }
 
     @Test fun `guarda las pantallas`() {
         val ctx = RuntimeEnvironment.getApplication()
@@ -52,7 +56,7 @@ class PantallasTest {
             v.performClick(); shadowOf(a.mainLooper).idle()
         }
         bitacora.ui.Kit.animaciones = false
-        File("build/pantallas").deleteRecursively()
+        File(carpetaDeImagenes).deleteRecursively()
         foto(a, "1-afuera")
         tocar("Contestar"); foto(a, "2-pregunta")
         tocar("Otra hora"); foto(a, "3-hora")

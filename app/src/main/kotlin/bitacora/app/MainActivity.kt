@@ -145,7 +145,7 @@ class MainActivity : Activity() {
         enHoja = false; minutoPintado = Reloj.minutos()
         val hoy = Reloj.hoy(); val dia = c.dia(hoy); val adentro = c.enCurso(hoy); val hecho = dia != null && !adentro
         val pared = if (adentro) Paleta.profundo else Paleta.salmon; val sobre = if (adentro) Color.WHITE else Paleta.sobreSalmon
-        val col = k.pantalla(arriba = pared, abajo = Paleta.blanco, relleno = false, animar = animar).apply { setBackgroundColor(pared) }
+        val col = k.pantalla(arriba = pared, abajo = Paleta.fondo, relleno = false, animar = animar).apply { setBackgroundColor(pared) }
 
         // La pared no tiene relleno a los costados: el piso del dibujo llega de borde a borde.
         val arriba = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.dp(14), 0, k.dp(6)) }
@@ -155,7 +155,7 @@ class MainActivity : Activity() {
         arriba.addView(k.texto(estado, 17f, 400, sobre, 4).apply { gravity = Gravity.CENTER; alpha = 0.9f })
         if (hecho) {
             arriba.addView(k.resorte())
-            arriba.addView(conMargen(k.tarjeta(Paleta.blanco, 22, 18).apply {
+            arriba.addView(conMargen(k.tarjeta(Paleta.fondo, 22, 18).apply {
                 addView(k.etiqueta("✓ Hoy", Paleta.verde, Paleta.verdeSuave))
                 addView(k.texto(Textos.detalle(dia!!), 23f, 600, arriba = 10))
                 Textos.cuenta(dia, datos.redondeo).let { if (it.isNotEmpty()) addView(k.texto(it, 17f, color = Paleta.suave, arriba = 4)) }
@@ -172,7 +172,7 @@ class MainActivity : Activity() {
             arriba.addView(conMargen(k.boton(rotulo) { tocarPuerta() }.apply {
                 textSize = 30f; typeface = k.letra(700); minHeight = k.dp(76); minimumHeight = k.dp(76); layoutParams = k.ancho(0)
                 setTextColor(if (adentro) Paleta.profundo else Color.WHITE)
-                background = k.fondo(if (adentro) Color.WHITE else Paleta.petroleo, 24, onda = if (adentro) 0x33000000 else 0x55FFFFFF)
+                background = k.fondo(if (adentro) Color.WHITE else Paleta.petroleoFijo, 24, onda = if (adentro) 0x33000000 else 0x55FFFFFF)
                 setOnClickListener { k.vibrar(it); tocarPuerta() }
             }))
         }
@@ -186,7 +186,7 @@ class MainActivity : Activity() {
         // La base blanca, con las puntas redondeadas sobre la pared.
         val base = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(16), k.dp(20), k.dp(14))
-            background = GradientDrawable().apply { setColor(Paleta.blanco); val r = k.dpf(26f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+            background = GradientDrawable().apply { setColor(Paleta.fondo); val r = k.dpf(26f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
         }
         if (aviso.isNotEmpty()) {
             base.addView(k.texto(aviso, 17f, 500, arriba = 0).apply { maxLines = 2 })
@@ -267,7 +267,7 @@ class MainActivity : Activity() {
         val hora = k.texto(valor, 54f, 700, arriba = 0).apply { gravity = Gravity.CENTER; setSingleLine(); contentDescription = "Hora elegida: $valor" }
         val error = k.texto("", 16f, 500, Paleta.rojo, 10)
         fun poner(m: Int) { minutos = m.coerceIn(0, 1435); hora.text = Textos.hora(minutos); hora.contentDescription = "Hora elegida: ${hora.text}"; error.text = "" }
-        fun paso(s: String, cuanto: Int) = k.boton(s, Estilo.TONAL) { poner(minutos + cuanto) }.apply { background = k.fondo(Paleta.blanco, 14); setPadding(0, 0, 0, 0) }
+        fun paso(s: String, cuanto: Int) = k.boton(s, Estilo.TONAL) { poner(minutos + cuanto) }.apply { background = k.fondo(Paleta.fondo, 14); setPadding(0, 0, 0, 0) }
         if (sugeridas.isNotEmpty()) col.addView(k.fila(*sugeridas.map { s -> k.boton(s, Estilo.TONAL) { poner(Calculo.minutos(s)) } }.toTypedArray(), arriba = 16))
         col.addView(k.tarjeta(Paleta.panel, 22, 12).apply {
             layoutParams = k.ancho(14)
