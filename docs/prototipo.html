@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Bitácora de horas</title>
+<meta name="claude:search" content="Prototipo navegable de una app Android para registrar horas de trabajo en casas particulares, sin servidor propio. Un teléfono marca llegada y salida tocando una puerta dibujada; el otro muestra horas, monto del mes, correcciones y ajustes. Los datos pasan solos por WiFi, Bluetooth o internet cifrado, y se pueden sumar más personas y más casas. Todos los valores del cálculo se pueden cambiar, y se puede simular cómo se actualizan solos con la escala oficial, incluso cuando la fuente viene mal. Nombres y horas inventados. También: fichador de horas, planilla de horas.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#12201f);--ink:light-dark(#10302f,#eaf3f1);--soft:light-dark(#3f5856,#a9c2bf);
+--p:light-dark(#0b4f56,#7fd4db);--onp:light-dark(#ffffff,#06282b);
+--line:light-dark(#cfdedc,#2c4543);--field:light-dark(#5f7a77,#7d9b97);--panel:light-dark(#eef5f4,#1a2d2b);
+--err:light-dark(#a3210b,#ffb4a3);--warnline:light-dark(#7a5200,#ffd76a);
+--warn:#ffd76a;--onwarn:#3b2a00;--deep:#0b3f45;--wall:#f7bda9;--wallink:#3a150b;--door:#0b4f56}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:48px;border-radius:12px;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:0;box-shadow:0 0 0 6px #10302f}
+.demo{background:var(--deep);color:#fff;padding:12px 16px 14px}
+.demo>div{max-width:920px;margin:auto}
+.demo h1{font-size:20px;font-weight:600;line-height:1.2}
+.demo p{font-size:15px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.ctl output{font-weight:600;flex:1 1 100%}
+.ctl button{background:#2f6b72;color:#fff;padding:0 14px;font-size:15px}
+.ctl button[aria-pressed=true]{background:#fff;color:var(--deep);font-weight:600}
+.ctl button:disabled{opacity:.5;cursor:default}
+.ctl .g{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:1 1 100%}.ctl .g button{padding:0 8px}
+.elige{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:var(--bg)}.elige button{padding:0 16px;box-shadow:inset 0 0 0 2px var(--field);font-weight:500}.elige button[aria-pressed=true]{background:var(--p);color:var(--onp);box-shadow:none;font-weight:600}
+.tabs{display:grid;grid-template-columns:1fr 1fr;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs button{border-radius:0;font-weight:500;color:var(--soft);min-height:52px;border-bottom:4px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--p)}
+.phone{display:none;background:var(--bg)}.phone.sel{display:block}
+.phone>h2{display:none}
+.pad{padding:18px 16px}
+.wall{background:var(--wall);color:var(--wallink);text-align:center;padding-top:16px}
+.wall.in{background:var(--deep);color:#fff}
+.wall h3{font-size:26px;font-weight:600;line-height:1.15;padding:0 16px}
+.wall .st{font-size:19px;margin-top:4px;padding:0 16px}
+.puerta{display:block;width:100%;padding:0;border-radius:0;margin-top:4px;color:inherit}
+.puerta svg{display:block;width:100%;height:auto;max-height:260px}
+.puerta b{display:block;background:var(--door);color:#fff;font-size:34px;font-weight:700;padding:20px 12px;line-height:1.1}
+.in .puerta b{background:#fff;color:var(--deep)}
+.listo{background:var(--panel);color:var(--ink);padding:18px 16px;font-size:22px;font-weight:600}
+.wall .sec{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px;padding:8px 16px;width:100%}
+.est{padding:12px 16px;background:var(--panel);display:grid;gap:8px}
+.est p{line-height:1.35}
+.lnk{color:var(--p);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:8px 0;text-align:left;justify-self:start}
+.ask{background:var(--warn);color:var(--onwarn);padding:16px;border-block:2px solid var(--warnline);display:grid;grid-template-columns:30px 1fr;gap:4px 12px}
+.ask::before{content:"!";width:30px;height:30px;border-radius:50%;background:var(--onwarn);color:var(--warn);font-weight:700;text-align:center;line-height:30px;grid-row:1}
+.ask>*{grid-column:2}.ask h3{font-size:20px;line-height:1.3;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{background:var(--p);color:var(--onp);font-weight:600;padding:10px 18px;min-height:52px}
+.ask .btn{background:var(--onwarn);color:var(--warn)}
+.btn.alt{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.btn:disabled{background:var(--panel);color:var(--soft);cursor:default}
+.wide{width:100%}
+.llego{padding:14px 16px;border-block:2px solid var(--p);display:grid;gap:8px}.llego b{font-weight:600}
+.sum{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.sum h3{font-size:20px;font-weight:600}.sum strong{font-size:32px;font-weight:700;line-height:1.1}
+.days li{border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;padding:10px 0}
+.days div{flex:1 1 190px}.days b{font-weight:600;font-size:18px;display:block}.days span{color:var(--soft);display:block}
+.tag{display:inline-block!important;background:var(--panel);color:var(--ink)!important;border-radius:6px;padding:2px 8px;font-size:15px;font-weight:500}
+.fig{background:var(--deep);color:#fff;padding:20px 16px}
+.fig strong{display:block;font-size:clamp(42px,13vw,56px);line-height:1.05;font-weight:700;letter-spacing:-.02em;margin:4px 0 8px}
+.bar{height:14px;border-radius:7px;background:#2f6b72;overflow:hidden;margin:12px 0 8px}.bar div{height:100%;background:#fff}
+.kv>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.kv dt{color:var(--soft)}.kv dd{font-weight:500;text-align:right}
+.kv .tot dt,.kv .tot dd{color:var(--ink);font-weight:700;font-size:19px}
+section+section{border-top:8px solid var(--panel)}
+section h3{font-size:20px;font-weight:600;margin-bottom:8px;line-height:1.25}
+.note{color:var(--soft);font-size:16px;margin-top:8px}
+label{display:grid;gap:4px;font-weight:500;margin-top:14px}
+input,select{background:var(--bg);border:2px solid var(--field);border-radius:10px;min-height:52px;padding:6px 12px;font-size:18px;width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.chk{display:flex;align-items:center;gap:12px;min-height:52px}.chk input{width:28px;height:28px;min-height:0;accent-color:var(--p);flex:none}
+dialog{border:0;padding:20px 16px 24px;background:var(--bg);color:var(--ink);width:min(440px,100%);max-width:none;max-height:92%;overflow-y:auto;border-radius:20px 20px 0 0;margin:auto auto 0}
+dialog::backdrop{background:#000a}
+dialog h3{font-size:24px;font-weight:600;line-height:1.2}dialog p{margin-top:8px}
+.ops{display:grid;gap:10px;margin-top:16px}
+.hora{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:16px}
+.hora input{font-size:36px;font-weight:700;text-align:center;min-height:72px;padding:4px}
+.hora .btn{padding:0 12px;min-height:72px}
+.err{color:var(--err);font-weight:500;min-height:26px}
+.qr{width:190px;margin:16px auto 0;display:block;background:#fff;padding:12px;border-radius:12px}
+@media(min-width:860px){
+body{background:var(--deep)}.tabs{display:none}
+.stage{display:grid;grid-template-columns:repeat(2,minmax(0,400px));gap:36px;justify-content:center;align-items:start;padding:12px 24px 48px}
+.phone,.phone.sel{display:block;border-radius:30px;overflow:hidden;border:9px solid #06181a;box-shadow:0 18px 40px #0006}
+.phone>h2{display:block;font-size:15px;font-weight:500;background:#06181a;color:#fff;text-align:center;padding:4px 0 10px}
+.phone>div{height:min(780px,calc(100vh - 220px));min-height:520px;overflow-y:auto}
+.ctl output{flex:0 1 auto;margin-right:8px}.ctl .g{flex:0 1 auto;display:flex}.ctl .g button{padding:0 14px}.demo h1{font-size:26px}.demo{padding-top:20px}
+dialog{border-radius:20px;margin:auto}}
+</style>
+</head>
+<body>
+<header class="demo"><div>
+<h1>Bitácora de horas</h1>
+<p>Prototipo con nombres y horas inventados y la escala de ARCA de 2026. Nada se envía ni se consulta de verdad.</p>
+<div class="ctl">
+<div class="g" role="group" aria-label="Dónde están los teléfonos"><button data-a="lug" data-v="casa">Juntos en la casa</button><button data-a="lug" data-v="dir">Lejos, directo funciona</button><button data-a="lug" data-v="nodir">Lejos, directo falla</button><button data-a="lug" data-v="nada">Sin internet</button></div>
+<output id="reloj"></output>
+<button data-a="mas" data-v="30">+30 min</button><button data-a="mas" data-v="120">+2 h</button>
+<button data-a="manana" id="btn-man">Próximo día</button>
+<button data-a="simular">Simular actualización</button><button data-a="alta">Primer uso</button><button data-a="reset">Reiniciar</button>
+</div></div></header>
+<nav class="tabs" role="tablist" aria-label="Pantallas">
+<button role="tab" id="t-c" data-a="tab" data-v="c" aria-controls="p-c"></button>
+<button role="tab" id="t-j" data-a="tab" data-v="j" aria-controls="p-j"></button>
+</nav>
+<main class="stage">
+<article class="phone" id="p-c"><h2 id="n-c"></h2><div id="tr"></div></article>
+<article class="phone" id="p-j"><h2 id="n-j"></h2><div id="em"></div></article>
+</main>
+<dialog id="hoja" aria-labelledby="hoja-t"></dialog>
+<script>
+{
+/*CALC*/
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const min=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+const redondear=(m,modo)=>modo==='exacto'?m/60:modo==='abajo'?Math.floor(m/30)/2:Math.round(m/30)/2;
+const valorEn=(f,vals)=>vals.filter(v=>v.desde<=f).sort((a,b)=>a.desde<b.desde?1:-1)[0]?.valor??0;
+const completo=d=>d.tipo!=='trabajo'||d.t.every(x=>x[1]);
+const minutos=d=>d.t.reduce((a,x)=>a+(x[1]?min(x[1])-min(x[0]):0),0);
+const horasDia=(d,modo)=>d.tipo!=='trabajo'?d.h:completo(d)?redondear(minutos(d),modo):0;
+const aniosAl=(ing,f)=>{let a=+f.slice(0,4)-+ing.slice(0,4);if(f.slice(5)<ing.slice(5))a--;return Math.max(0,a)};
+const esFer=(c,f)=>!!c.fer[f]&&!c.fer[f].puente;
+const tras13=d=>d.t.reduce((a,x)=>a+(x[1]?Math.max(0,min(x[1])-Math.max(780,min(x[0]))):0),0)/60;
+function liquidar(dias,c,fin){
+  let horas=0,basico=0,recargo=0,extra=0,jor=0;
+  for(const d of dias){
+    const v=valorEn(d.f,c.valores),h=horasDia(d,c.redondeo),pago=d.tipo==='feriado'?c.pagaFer/100:d.tipo==='enferma'?c.pagaEnf/100:1;
+    horas+=h;basico+=h*v*pago;
+    if(d.tipo!=='trabajo'||!h)continue;
+    jor++;const dow=new Date(d.f+'T12:00').getDay();
+    if(esFer(c,d.f))recargo+=h*v*c.recFer/100;
+    else if(dow===0)extra+=h*v*c.recDom/100;
+    else{const s=dow===6?Math.min(h,tras13(d)):0;extra+=s*v*c.recDom/100+Math.max(0,h-s-c.tope)*v*c.ext/100}
+  }
+  const base=basico+(c.baseRec?recargo+extra:0),pa=aniosAl(c.ingreso,fin)*c.antPct,ant=r2(base*pa/100),via=r2(c.viaTipo==='dia'?jor*c.viaMonto:base*c.via/100),unica=c.unica||0;
+  basico=r2(basico);recargo=r2(recargo);extra=r2(extra);
+  return{horas,basico,recargo,extra,pa,ant,via,unica,total:r2(basico+recargo+extra+ant+via+unica)};
+}
+/* Escala: [con retiro, sin retiro] por hora */
+const CAT={generales:'Tareas generales',cuidado:'Cuidado de personas',especificas:'Tareas específicas',supervision:'Supervisión',caseros:'Caseros'};
+function controlar(n,v,mes,espera,max){
+  const f=[],k=['generales','cuidado','especificas','supervision'];
+  if(mes!==espera)f.push('El mes de la escala no es el esperado.');
+  if(k.some(x=>!(n[x]&&n[x][0]>0&&n[x][1]>0))||!(n.caseros?.[1]>0)){f.push('Faltan categorías o valores.');return f}
+  if(k.some(x=>n[x][0]>=n[x][1]))f.push('«Con retiro» aparece igual o más alto que «sin retiro».');
+  if(!(n.generales[1]===n.cuidado[0]&&n.cuidado[0]===n.caseros[1]))f.push('No coinciden tres valores que en las escalas de 2026 siempre son iguales.');
+  const q=k.flatMap(x=>[n[x][0]/v[x][0]-1,n[x][1]/v[x][1]-1]),a=Math.min(...q)*100,b=Math.max(...q)*100;
+  if(a<0)f.push('Algún valor baja respecto del mes anterior.');
+  if(b>max)f.push(`El aumento supera el tope de ${max}%.`);
+  if(b-a>2)f.push('Las categorías aumentan en proporciones muy distintas.');
+  return f}
+/*FIN*/
+const MES='2026-12',FIN='2026-12-31',V=7;
+const DN=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const fecha=f=>new Date(f+'T12:00');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ds_=f=>fecha(f).getDay();
+const largo=f=>DN[ds_(f)]+' '+fecha(f).getDate();
+const bajo=f=>largo(f).toLowerCase();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const hm=n=>{const m=Math.round(n*60),h=Math.floor(m/60),r=m%60;return r?(h?h+' h ':'')+r+' min':h+' h'};
+const plata=(n,d=0)=>(n<0?'- ':'')+'$ '+Math.abs(n).toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const hora=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const leer=s=>{const x=String(s).trim().match(/^(\d{1,2})(?:[:.,h ]?(\d{2}))?$/);if(!x)return null;const h=+x[1],m=+(x[2]||0);return h<24&&m<60?hora(h*60+m):null};
+const clon=x=>JSON.parse(JSON.stringify(x)),J=JSON.stringify;
+const TC={feriado:'Fue feriado',enferma:'Falté por enfermedad',vacaciones:'Estuve de vacaciones',novino:'No trabajé'};
+const TJ={feriado:'Feriado',enferma:'Enfermedad',vacaciones:'Vacaciones',novino:'No trabajó'};
+const ESC={'2026-11':{generales:[4170.52,4447.11],cuidado:[4447.11,4918.66],especificas:[4695.59,5093.82],supervision:[4923.44,5339.08],caseros:[null,4447.11]},
+'2026-12':{generales:[4237.25,4518.27],cuidado:[4518.27,4997.36],especificas:[4770.72,5175.33],supervision:[5002.21,5424.5],caseros:[null,4518.27]}};
+const MN={'2026-11':'noviembre','2026-12':'diciembre'};
+const MODO={aumentos:'Mi valor, con los aumentos de la escala',escala:'Igual a la escala, más un porcentaje',manual:'Solo a mano'};
+const minimo=(c,m)=>{const x=ESC[m][c.cat],b=x[c.ret==='con'?0:1]??x[1];return r2(b*(1+c.zona/100))};
+const sugerido=(c,m,ant)=>c.modo==='manual'?null:c.modo==='escala'?r2(minimo(c,m)*(1+c.plus/100)):r2(valorEn(FIN,c.valores)*minimo(c,m)/minimo(c,ant));
+const RED={cercana:'Media hora más cercana',abajo:'Media hora hacia abajo',exacto:'Minuto exacto'};
+const w=(f,...t)=>({f,tipo:'trabajo',t});
+const inicio=()=>{const dias=[w('2026-12-02',['08:00','12:30']),w('2026-12-04',['08:10','12:40']),w('2026-12-07',['07:30','12:30']),w('2026-12-09',['08:00','']),
+ {...w('2026-12-11',['08:00','12:30']),corr:1,antes:'08:00 a 12:00'}];
+ const c={nt:'Ana',ne:'Pablo',casa:'Casa de Pablo',wifi:true,bt:true,dir:true,buz:true,valores:[{desde:'2026-11-01',valor:4918.66}],modo:'aumentos',cat:'cuidado',ret:'con',plus:0,zona:0,escala:'2026-11',
+ ingreso:'2023-06-01',antPct:1,viaTipo:'pct',via:8,viaMonto:0,redondeo:'cercana',recFer:100,recDom:100,ext:50,tope:8,baseRec:true,pagaFer:100,pagaEnf:100,
+ sacPct:50,mejor:250000,unica:0,veMonto:true,autoVal:true,autoFer:true,salto:8,hab:{1:4,3:4,5:4},llega:'08:00',
+ fer:{'2026-12-07':{n:'Puente turístico',al:'Nacional',puente:1},'2026-12-08':{n:'Inmaculada Concepción',al:'Nacional'},'2026-12-25':{n:'Navidad',al:'Nacional'}},prox:{},conf:0,desde:'2026-12-01',hist:['Desde el 1/11, la hora vale $ 4.918,66.']};
+ return{vt:1,ve:1,buzT:true,lug:'casa',hoy:'2026-12-14',m:480,tab:'c',aviso:'',undo:null,rec1:false,
+ dias,rec:clon(dias),recT:'viernes 11, 12:40',por:'la WiFi de la casa',
+ c,preg:{},ok:{},cerrado:null,cC:clon(c),pregC:{},cerrC:false,envJ:J([c,{},false]),auto:[],avC:'',rev:'hoy, 07:30'}};
+/* Un vínculo nuevo arranca vacío, con la escala vigente */
+const vacio=o=>{const l=inicio(),c=l.c;Object.assign(c,{modo:'escala',plus:0,escala:'2026-12',via:0,mejor:0,hab:{},conf:1,desde:l.hoy},o);
+ c.valores=[{desde:'2026-12-01',valor:minimo(c,'2026-12')}];c.hist=[`Se empezó con la escala de diciembre: ${plata(c.valores[0].valor,2)} la hora.`];
+ return Object.assign(l,{dias:[],rec:[],recT:'al vincular los teléfonos',por:'',cC:clon(c),envJ:J([c,{},false])})};
+const nuevoR=()=>({v:V,ic:0,ij:0,links:[inicio()]});
+const K='bitacora-proto';let R,S;
+const guardar=()=>{try{localStorage.setItem(K,J(R))}catch{}};
+const nt=()=>esc(S.c.nt),ne=()=>esc(S.c.ne);
+const COMUN=['hoy','m','lug','tab','rec1'];
+const comp=()=>R.links.forEach(l=>COMUN.forEach(k=>l[k]=S[k]));
+const todos=fn=>{const z=S;R.links.forEach(l=>{S=l;fn()});S=z};
+const dia=f=>S.dias.find(d=>d.f===f);
+const orden=a=>[...a].sort((x,y)=>x.f<y.f?1:-1);
+const ahora=()=>`${bajo(S.hoy)}, ${hora(S.m)}`;
+const snapJ=()=>J([S.c,S.preg,!!S.cerrado]);
+function recibirJ(p){for(const d of p.dias){const v=S.rec.find(x=>x.f===d.f);if(J(v)!==J(d)){delete S.ok[d.f];delete S.preg[d.f]}}S.rec=clon(p.dias);S.recT=p.en;S.por=p.por}
+function recibirC(p){const v=valorEn(FIN,p.c.valores);if(v!==valorEn(FIN,S.cC.valores))S.avC=`Tu hora ahora vale ${plata(v,2)}. Antes valía ${plata(valorEn(FIN,S.cC.valores),2)}.`;S.cC=clon(p.c);S.pregC=clon(p.preg);S.cerrC=p.cerr}
+/* Orden de los caminos: WiFi, Bluetooth, internet directo, buzón cifrado */
+function ruta(){const r={...S.c,buz:S.c.buz&&S.buzT},l=S.lug;
+  if(l==='casa'){if(r.wifi)return 'la WiFi de la casa';if(r.bt)return 'Bluetooth'}
+  if(l==='nada'||l==='nodir'&&!r.buz)return null;
+  return l!=='nodir'&&r.dir?'internet, directo':r.buz?'internet, por el buzón cifrado':null}
+function entregar(por){recibirJ({dias:S.dias,en:ahora(),por});recibirC({c:S.c,preg:S.preg,cerr:!!S.cerrado});S.envJ=snapJ()}
+function sync(){const r=ruta();if(r)entregar(r)}
+const poner=(d,msg,un)=>{S.undo={dias:clon(S.dias),t:un};S.dias=S.dias.filter(x=>x.f!==d.f).concat(d);S.aviso=msg;sync()};
+const tramos=(d,y)=>d.t.map(x=>x[1]?`${x[0]} a ${x[1]}`:`${y} ${x[0]}`).join(' y ');
+const detC=d=>d.tipo!=='trabajo'?TC[d.tipo]:!completo(d)?`${tramos(d,'Llegaste')}. Falta la salida`:tramos(d);
+const detJ=d=>d.tipo!=='trabajo'?TJ[d.tipo]:!completo(d)?`${tramos(d,'Llegó')}. Falta la salida`:tramos(d);
+const cuenta=(d,c)=>{const h=horasDia(d,c.redondeo);return d.tipo==='novino'?'':!completo(d)?'':Math.abs(h*60-(d.tipo==='trabajo'?minutos(d):h*60))>.5?`cuenta como ${hm(h)}`:hm(h)};
+function vacios(ds,c,inc){const a=[],d=fecha(MES+'-01');for(;iso(d)<S.hoy||(inc&&iso(d)===S.hoy);d.setDate(d.getDate()+1)){const f=iso(d);if(f>=c.desde&&c.hab[d.getDay()]&&!ds.some(x=>x.f===f))a.push(f)}return a}
+function puerta(on){return `<svg viewBox="0 0 360 214" aria-hidden="true" preserveAspectRatio="xMidYMax meet" style="background:linear-gradient(transparent 91.5%,${on?'#07292d':'#e2967e'} 91.5%)">
+<rect x="22" y="56" width="76" height="84" rx="4" fill="#fff"/><rect x="29" y="63" width="62" height="70" fill="${on?'#fff3cf':'#9ccfd3'}"/><path d="M60 63v70M29 98h62" stroke="#fff" stroke-width="6"/><rect x="16" y="140" width="88" height="9" rx="2" fill="#fff"/>
+<rect x="124" y="8" width="112" height="190" rx="5" fill="#fff"/><rect x="133" y="17" width="94" height="181" fill="${on?'#fff3cf':'#0b4f56'}"/>
+${on?`<path d="M133 198h94l20 16H113z" fill="#fff3cf" opacity=".8"/><path d="M180 17v26" stroke="#3b2a00" stroke-width="2"/><circle cx="180" cy="54" r="13" fill="#f2c14e"/><path d="M160 198v-46h40v46M154 152h52" stroke="#8a5514" stroke-width="6" fill="none"/><path d="M227 17l38 16v172l-38-7z" fill="#57aab2"/><path d="M235 38l22 9v56l-22-6zM235 112l22 6v68l-22-5z" fill="#3b8b93"/><circle cx="258" cy="111" r="4" fill="#fff"/>`
+:`<rect x="145" y="32" width="70" height="62" rx="3" fill="#083c42"/><rect x="145" y="108" width="70" height="74" rx="3" fill="#083c42"/><circle cx="217" cy="101" r="5.5" fill="#fff"/><rect x="138" y="198" width="84" height="9" rx="2" fill="#7a4a21"/>`}
+<path d="M285 200l-7-40h50l-7 40z" fill="#fff"/><path d="M303 162c-6-38-26-44-34-46 4 24 14 38 34 46zM303 162c-2-44 6-64 14-74 8 28 4 56-14 74zM303 162c8-30 24-38 36-38-4 20-16 34-36 38z" fill="${on?'#6fbf85':'#2f7d46'}"/></svg>`}
+const ask=(t,b,x='')=>`<div class="ask"><h3>${t}</h3>${x?`<p>${x}</p>`:''}<div class="row">${b.map(([l,a,f,v,alt])=>`<button class="btn ${alt?'alt':''}" data-a="${a}"${f?` data-f="${f}"`:''}${v!=null?` data-v="${v}"`:''}>${l}</button>`).join('')}</div></div>`;
+const elige=q=>{const l=R.links.map((x,i)=>[x,i]).filter(([x])=>x['v'+q]),act=q==='t'?R.ic:R.ij;if(l.length<2)return '';
+  const tot=q==='e'?l.reduce((a,[x])=>a+(x.cerrado||liquidar(x.rec,x.c,FIN)).total,0):0;
+  return `<div class="elige" role="group" aria-label="${q==='t'?'Casa':'Persona'}">${l.map(([x,i])=>`<button data-a="elegir" data-f="${q}" data-v="${i}" aria-pressed="${i===act}">${esc(q==='t'?x.cC.casa:x.c.nt)}</button>`).join('')}${tot?`<p style="flex:1 1 100%">Entre todas las personas: <b>${plata(tot)}</b></p>`:''}</div>`};
+const primera=as=>as.length?as[0].replace(/<\/div>$/,as.length>1?`<p>${as.length>2?`Después quedan ${as.length-1} más`:'Después queda 1 más'}.</p></div>`:'</div>'):'';
+const habDe=(f,c)=>c.hab[ds_(f)]||4.5;
+function vTr(){
+  const c=S.cC,h=dia(S.hoy),ad=h&&h.tipo==='trabajo'&&!completo(h),hecho=h&&!ad,L=liquidar(S.dias,c,FIN),fer=esFer(c,S.hoy)?c.fer[S.hoy]:null;
+  const pend=J(S.dias)!==J(S.rec),ul=h&&h.tipo==='trabajo'?h.t[h.t.length-1]:null;
+  let o=elige('t');
+  if(S.avC&&c.veMonto)o+=`<div class="llego"><p><b>${S.avC}</b></p><button class="btn alt" data-a="avc">Entendido</button></div>`;
+  o+=`<div class="wall ${ad?'in':''}"><h3>${largo(S.hoy)} de diciembre</h3><p class="st">${ad?`Llegaste a las ${ul[0]}`:hecho?'':fer?`Hoy es feriado: ${esc(fer.n)}`:`Son las ${hora(S.m)}`}</p>
+  ${hecho?`<div class="listo" style="margin-top:12px">✓ Hoy: ${detC(h)}<br><span style="font-weight:400;font-size:18px">${cuenta(h,c)}</span></div>`:`<button class="puerta" data-a="${ad?'salir':'entrar'}">${puerta(ad)}<b>${ad?'Me voy':'Llegué'}</b></button>`}
+  ${ad?'<button class="sec" data-a="antes">Llegué antes</button>':''}${hecho&&h.tipo==='trabajo'?'<button class="sec" data-a="volvi">Volví a entrar</button>':''}</div>`;
+  const as=[];
+  if(fer&&!h)as.push(ask('Hoy es feriado. ¿Trabajás?',[['Sí, trabajo','entrar'],['No, es feriado','fer',0,null,1]]));
+  for(const d of S.dias)if(!completo(d)&&d.f<S.hoy&&!d.nose){const e=d.t[d.t.length-1][0],b=min(e)+habDe(d.f,c)*60;
+    as.push(ask(`El ${bajo(d.f)} llegaste a las ${e}. ¿A qué hora te fuiste?`,[...[-30,0,30].map(x=>hora(Math.min(1439,Math.max(min(e)+30,b+x)))).filter((x,i,a)=>a.indexOf(x)===i).map(t=>[t,'fin',d.f,t]),['Otra hora','finotra',d.f,null,1],['No me acuerdo','nose',d.f,null,1]]))}
+  for(const d of S.dias)if(S.pregC[d.f]&&!d.resp)as.push(ask(`${ne()} pregunta: ¿el ${bajo(d.f)} está bien?`,[['Sí, está bien','resp',d.f],['Corregir','editar',d.f,null,1]],detC(d)));
+  for(const f of vacios(S.dias,c))as.push(ask(`El ${bajo(f)} no anotaste nada. ¿Trabajaste?`,[['Sí, anotarlo','vino',f],['No trabajé','novino',f,null,1]]));
+  o+=`<div class="est" role="status">${S.aviso?`<p><b>${S.aviso}</b></p>`:''}${S.undo&&S.aviso?`<button class="lnk" data-a="undo">${S.undo.t}</button>`:''}`;
+  o+=pend?`<p>Guardado en tu teléfono. A ${ne()} le llega solo apenas los dos teléfonos se conecten.</p><button class="lnk" data-a="codigo">Pasarlo ahora con un código</button></div>`:S.dias.length?`<p>${ne()} ya tiene todo lo que anotaste.</p></div>`:'<p>Tocá la puerta cuando llegues.</p></div>';
+  o+=primera(as);
+  o+=`<section class="pad"><div class="sum"><h3>Mi diciembre</h3><strong>${hm(L.horas)}</strong></div><p class="note">${c.veMonto?`Hasta hoy son ${plata(L.total)}, estimado.`:''}${S.cerrC?` ${ne()} ya cerró diciembre. Si falta algo, anotalo igual y le aparece para revisar.`:''}</p>
+  <div class="row"><button class="btn alt wide" data-a="nuevo">Me olvidé de anotar un día</button></div>
+  <ul class="days" style="margin-top:14px">${orden(S.dias).map(d=>`<li><div><b>${largo(d.f)}</b><span>${detC(d)}</span>${cuenta(d,c)?`<span>${cuenta(d,c)}</span>`:''}</div><button class="lnk" data-a="editar" data-f="${d.f}" aria-label="Corregir el ${bajo(d.f)}">Corregir</button></li>`).join('')}</ul></section>
+  <section class="pad"><button class="btn alt wide" data-a="ayuda">Ayuda y ajustes</button></section>`;
+  return o}
+function proyectar(ds,c){const x=[...ds],d=fecha(S.hoy);
+  for(;iso(d).startsWith(MES);d.setDate(d.getDate()+1)){const f=iso(d),h=c.hab[d.getDay()],y=x.find(z=>z.f===f);
+    if(h&&(!y||!completo(y))){if(y)x.splice(x.indexOf(y),1);x.push({f,tipo:'habitual',h})}}
+  return x}
+function vEm(){
+  const ds=S.rec,c=S.c,L=liquidar(ds,c,FIN),P=liquidar(proyectar(ds,c),c,FIN),ce=S.cerrado,T=ce||L,hoy=ds.find(d=>d.f===S.hoy);
+  const sac=r2(Math.max(c.mejor,ce?ce.total:P.total)*c.sacPct/100),sin=vacios(ds,c,S.m>=min(c.llega)+habDe(S.hoy,c)*60);
+  const abiertos=ds.filter(d=>!completo(d)&&d.f<S.hoy),rev=ds.filter(d=>d.corr&&!S.ok[d.f]&&!S.preg[d.f]);
+  let o=elige('e');
+  o+=`<div class="fig"><p>${ce?'Total de diciembre, cerrado':'A pagar con lo recibido, estimado'}</p><strong>${plata(T.total)}</strong><p>${hm(T.horas)}${!ce&&hoy&&!completo(hoy)?`. Hoy llegó a las ${hoy.t[hoy.t.length-1][0]}`:''}</p>
+  ${ce||!Object.keys(c.hab).length?'':`<div class="bar" aria-hidden="true"><div style="width:${Math.min(100,P.total?L.total/P.total*100:0)}%"></div></div><p>Si diciembre sigue como siempre: ${plata(P.total)}</p>`}</div>
+  <div class="est" role="status"><p>Último dato recibido: ${S.recT}${S.por?`, por ${S.por}`:''}.${sin.length?` Sin novedades ${sin.length>2?`de ${sin.length} días`:'del '+sin.map(bajo).join(' ni del ')}.`:''}</p>`;
+  if(snapJ()!==S.envJ)o+=`<p>${nt()} todavía no tiene tus últimos cambios. Le llegan solos.</p>`;
+  if(!ce&&c.escala!=='2026-12'&&c.modo!=='manual')o+=`<p>La escala de diciembre todavía no se leyó. Mientras tanto rige ${plata(valorEn(FIN,c.valores),2)} la hora.</p><button class="lnk" data-a="simular">Buscar ahora</button>`;
+  o+='</div>';
+  for(const a of S.auto.slice(0,1))if(a.ok)o+=`<div class="llego" role="status"><p><b>${a.t}</b></p><p>${a.x}</p><div class="row" style="margin-top:0"><button class="btn" data-a="visto">Entendido</button>${a.prev?'<button class="btn alt" data-a="atras">Volver al anterior</button>':''}</div></div>`;
+  const as=[];
+  for(const a of S.auto.slice(0,1))if(!a.ok)as.push(ask(a.t,[...(a.man?[['Cargar a mano','aumento']]:[]),['Entendido','visto',0,null,a.man?1:0]],a.x));
+  for(const d of rev)as.push(ask(`${nt()} corrigió el ${bajo(d.f)}`,[['Está bien','ok',d.f],['Preguntarle','preg',d.f,null,1]],`Ahora: ${detJ(d)}. Antes: ${esc(d.antes||'sin anotar')}.`));
+  for(const d of abiertos)as.push(`<div class="ask"><h3>Falta la salida del ${bajo(d.f)}</h3><p>${d.nose?`${nt()} no la recuerda. Háblenlo y se completa desde su teléfono.`:`No suma hasta que ${nt()} la complete. Ya le aparece en su pantalla.`}</p></div>`);
+  o+=primera(as);
+  const dif=ce?r2(L.total-ce.total):0;
+  if(dif)o+=`<section class="pad"><h3>Ajuste para enero: ${dif>0?'+ ':''}${plata(dif,2)}</h3><p>Algo de diciembre cambió después del cierre. El total cerrado no se toca y la diferencia pasa al mes siguiente.</p></section>`;
+  o+=`<section class="pad"><h3>De dónde sale</h3><dl class="kv"><div><dt>Horas por valor hora</dt><dd>${plata(T.basico,2)}</dd></div>${T.recargo?`<div><dt>Recargo por feriado trabajado</dt><dd>${plata(T.recargo,2)}</dd></div>`:''}${T.extra?`<div><dt>Recargo por horas extra</dt><dd>${plata(T.extra,2)}</dd></div>`:''}<div><dt>Antigüedad ${T.pa}%</dt><dd>${plata(T.ant,2)}</dd></div><div><dt>Viáticos${c.viaTipo==='pct'?` ${c.via}%`:' por jornada'}</dt><dd>${plata(T.via,2)}</dd></div>${T.unica?`<div><dt>Suma por única vez</dt><dd>${plata(T.unica,2)}</dd></div>`:''}<div class="tot"><dt>Para ${nt()}</dt><dd>${plata(T.total,2)}</dd></div></dl></section>
+  <section class="pad"><h3>Aparte de ese total</h3><dl class="kv"><div><dt>Aguinaldo, segunda cuota</dt><dd>${plata(sac)}</dd></div><div><dt>Cargas sociales (ARCA)</dt><dd>Las pagás aparte</dd></div></dl><p class="note">El aguinaldo es el ${c.sacPct}% del mejor mes del semestre.</p></section>
+  <section class="pad"><h3>Día por día</h3><ul class="days">${orden(ds).map(d=>`<li><div><b>${largo(d.f)}</b><span>${detJ(d)}</span>${S.preg[d.f]?'<span class="tag">Le preguntaste</span>':d.corr?`<span class="tag">Corregido${S.ok[d.f]?', revisado':''}</span>`:''}</div><b>${cuenta(d,c).replace('cuenta como ','')||(d.tipo==='novino'?'0 h':'Falta')}</b></li>`).join('')}</ul></section>`;
+  const tr=abiertos.length||rev.length||Object.keys(S.preg).length||!(c.conf||c.modo==='manual')||sin.length;
+  o+=`<section class="pad"><div class="ops" style="margin:0"><button class="btn alt" data-a="ajustes">Ajustes</button>${ce||c.conf||c.modo==='manual'?'':'<button class="btn alt" data-a="igual">Seguir con el valor actual</button>'}${ce?'':`<button class="btn" data-a="cerrar" ${tr?'disabled':''}>Cerrar diciembre</button>`}</div>${ce?'':`<p class="note">${tr?'Se puede cerrar cuando no queden días sin datos, por completar o por revisar, y esté el valor hora de diciembre.':'Al cerrar, el total queda fijo. Lo que cambie después pasa como ajuste al mes siguiente.'}</p>`}</section>`;
+  return o}
+const $=i=>document.getElementById(i),dlg=$('hoja');
+function pintar(){
+  const a=document.activeElement,key=a?.dataset?.a?[a.dataset.a,a.dataset.f,a.closest('#tr,#em')?.id]:0;
+  const sc=['tr','em'].map(i=>$(i).scrollTop);
+  const z=S;S=R.links[R.ij];const nj=S.c.ne;$('em').innerHTML=vEm();S=R.links[R.ic];const nc=S.c.nt;$('tr').innerHTML=vTr();
+  $('t-c').textContent='La de '+nc;$('t-j').textContent='La de '+nj;$('n-c').textContent='Teléfono de '+nc;$('n-j').textContent='Teléfono de '+nj;
+  ['tr','em'].forEach((i,n)=>$(i).scrollTop=sc[n]);
+  $('reloj').textContent=`${largo(S.hoy)} de diciembre, ${hora(S.m)}`;
+  document.querySelectorAll('[data-a=lug]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.lug));$('btn-man').disabled=!prox();
+  for(const t of['c','j']){$('t-'+t).setAttribute('aria-selected',S.tab===t);$('p-'+t).classList.toggle('sel',S.tab===t)}
+  if(key&&key[2]){const b=[...$(key[2]).querySelectorAll('[data-a]')].find(x=>x.dataset.a===key[0]&&x.dataset.f===key[1])||$(key[2]).querySelector('[data-a]');b?.focus({preventScroll:true})}
+  if(R.links.includes(z))S=z;guardar()}
+function prox(){const d=fecha(S.hoy);do d.setDate(d.getDate()+1);while(!(Object.keys(S.cC.hab).length?S.cC.hab[d.getDay()]:d.getDay())&&iso(d).startsWith(MES));return iso(d).startsWith(MES)?iso(d):null}
+/* Hojas */
+const abrir=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal();dlg.scrollTop=0};
+const volver='<button type="button" class="btn alt" data-a="cerrarhoja">Volver</button>';
+let D=null;
+function pedirHora(t,val,chips,cb){
+  abrir(`<h3 id="hoja-t">${t}</h3>${chips.length?`<div class="row">${chips.map(x=>`<button type="button" class="btn alt" data-chip="${x}">${x}</button>`).join('')}</div>`:''}
+  <form id="fh" novalidate><div class="hora"><button type="button" class="btn alt" data-d="-5" aria-label="Cinco minutos menos">- 5 min</button><input id="h-v" inputmode="numeric" autocomplete="off" aria-label="Hora" placeholder="0:00" value="${val||''}"><button type="button" class="btn alt" data-d="5" aria-label="Cinco minutos más">+ 5 min</button></div>
+  <p class="err" id="h-err" role="alert"></p><div class="ops" style="margin-top:4px"><button class="btn">Guardar</button>${volver}</div></form>`);
+  const i=$('h-v'),e=$('h-err');
+  dlg.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>{i.value=b.dataset.chip;e.textContent=''});
+  dlg.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const v=leer(i.value);if(!v){e.textContent='Primero elegí o escribí una hora.';return}i.value=hora(Math.min(1435,Math.max(0,min(v)+ +b.dataset.d)))});
+  $('fh').onsubmit=ev=>{ev.preventDefault();const v=leer(i.value);if(!v){e.textContent='Escribí la hora así: 8:30.';return}const m=cb(v);if(m)e.textContent=m}}
+const opciones=(t,x,ops)=>abrir(`<h3 id="hoja-t">${t}</h3>${x?`<p>${x}</p>`:''}<div class="ops">${ops.map(([l,a,f,v,alt])=>`<button class="btn ${alt?'alt':''}" data-a="${a}"${f?` data-f="${f}"`:''}${v!=null?` data-v="${v}"`:''}>${l}</button>`).join('')}${volver}</div>`);
+const cerca=(t,...x)=>x.map(k=>hora(Math.max(0,Math.min(1435,min(t)+k))));
+const marcar=n=>{const v=dia(n.f),o={...n};delete o.resp;delete o.nose;if(!v||v.f<S.hoy||completo(v)){o.corr=1;o.antes=v?detJ(v):''}return o};
+const futuro=(f,t)=>f===S.hoy&&min(t)>S.m;
+function cambiarHora(f,i,k){const d=dia(f),x=d.t[i],pre=i?d.t[i-1][1]:null,sig=d.t[i+1]?.[0];
+  pedirHora(k?`El ${bajo(f)}, ¿a qué hora te fuiste?`:`El ${bajo(f)}, ¿a qué hora llegaste?`,x[k],x[k]?[]:cerca(x[0],...[-30,0,30].map(z=>habDe(f,S.cC)*60+z)),v=>{
+    if(futuro(f,v))return 'Esa hora todavía no pasó.';
+    if(k&&min(v)<=min(x[0]))return `Tiene que ser después de las ${x[0]}, cuando llegaste.`;
+    if(!k&&x[1]&&min(v)>=min(x[1]))return `Tiene que ser antes de las ${x[1]}, cuando te fuiste.`;
+    if(!k&&pre&&min(v)<=min(pre)||k&&sig&&min(v)>=min(sig))return 'Se superpone con otra entrada de ese día.';
+    const n=clon(d);n.t[i][k]=v;const enCurso=f===S.hoy&&!completo(n);poner(enCurso?n:marcar(n),`Listo: ${f===S.hoy?'':'el '+bajo(f)+' '}${k?'saliste':'llegaste'} a las ${v}.`,'Deshacer este cambio');dlg.close();pintar()})}
+function anotarDia(f){pedirHora(`El ${bajo(f)}, ¿a qué hora llegaste?`,'',cerca(S.cC.llega,-30,0,30),e=>{
+    if(futuro(f,e))return 'Esa hora todavía no pasó.';
+    setTimeout(()=>pedirHora(`Llegaste a las ${e}. ¿A qué hora te fuiste?`,'',cerca(e,...[-30,0,30].map(z=>habDe(f,S.cC)*60+z)),s=>{
+      if(futuro(f,s))return 'Esa hora todavía no pasó.';
+      if(min(s)<=min(e))return `Tiene que ser después de las ${e}.`;
+      const v=dia(f),n=w(f,[e,s]);n.corr=1;n.antes=v?detJ(v):'';poner(n,`Anotado: ${bajo(f)}, ${e} a ${s}.`,'Borrar lo que anoté');dlg.close();pintar()}),0)})}
+const tipoDia=f=>opciones(`${largo(f)}: ¿qué anotamos?`,'',[['Trabajé','vino',f],...Object.entries(TC).filter(([k])=>k!=='feriado'||esFer(S.cC,f)).map(([k,v])=>[v,'tipo',f,k,1])]);
+function otroDia(){abrir(`<h3 id="hoja-t">¿Qué día fue?</h3><form id="fo" novalidate><label>Día de diciembre<input type="date" id="o-f" min="2026-12-01" max="${S.hoy}"></label><p class="err" id="o-err" role="alert"></p><div class="ops"><button class="btn">Seguir</button>${volver}</div></form>`);
+  $('fo').onsubmit=e=>{e.preventDefault();const f=$('o-f').value;if(!f.startsWith(MES)||f>S.hoy)return $('o-err').textContent='Elegí un día de diciembre que ya haya pasado.';if(dia(f))return $('o-err').textContent='Ese día ya está anotado. Tocá Corregir en la lista.';tipoDia(f)}}
+/* Ajustes de quien paga */
+const BUZ='El buzón son servidores públicos, de terceros. Guardan el paquete cerrado hasta que el otro teléfono se conecta. No ven nombres, horas ni montos. Sí ven que hubo un envío, cuándo, de qué tamaño y desde qué conexión.';
+const PC={t:'num',min:0,max:100,step:.5};
+const G={
+ valor:{t:'Valor hora',f:{modo:{l:'Cómo se actualiza',t:'sel',o:MODO},cat:{l:'Categoría',t:'sel',o:CAT},ret:{l:'Modalidad',t:'sel',o:{con:'Con retiro',sin:'Sin retiro'}},plus:{l:'Porcentaje sobre la escala',...PC},zona:{l:'Zona desfavorable %',...PC}},n:'El porcentaje sobre la escala se usa solo en el modo «Igual a la escala».'},
+ ant:{t:'Antigüedad',f:{ingreso:{l:'Fecha de ingreso',t:'date'},antPct:{l:'% por año cumplido',...PC,max:10}},m:{antPct:[1,'El 1% por año es lo que fija la norma.']}},
+ via:{t:'Viáticos',f:{viaTipo:{l:'Cómo se pagan',t:'sel',o:{pct:'Porcentaje del básico',dia:'Monto por jornada'}},via:{l:'Porcentaje',...PC},viaMonto:{l:'Monto por jornada $',t:'num',min:0,max:1e6,step:.01}}},
+ rec:{t:'Recargos',f:{recFer:{l:'Feriado trabajado %',...PC,max:300,step:5},ext:{l:'Hora extra en día común %',...PC,max:300,step:5},tope:{l:'Hora extra después de (horas por día)',...PC,min:1,max:12},recDom:{l:'Domingo y sábado después de las 13 %',...PC,max:300,step:5},baseRec:{l:'Antigüedad y viáticos también sobre los recargos',t:'chk'}},m:{recFer:[100,'La ley fija 100% en feriados.'],ext:[50,'La ley fija 50% en días comunes.'],recDom:[100,'La ley fija 100% esos días.']}},
+ lic:{t:'Feriado y enfermedad',f:{pagaFer:{l:'Feriado no trabajado: % que se paga',...PC},pagaEnf:{l:'Enfermedad: % que se paga',...PC}},m:{pagaFer:[100,'Corresponde pagar el feriado completo.'],pagaEnf:[100,'La ley mantiene el pago durante la enfermedad.']}},
+ red:{t:'Redondeo',f:{redondeo:{l:'Cómo se redondea cada jornada',t:'sel',o:RED}}},
+ sac:{t:'Aguinaldo y sumas',f:{sacPct:{l:'% del mejor mes',...PC},mejor:{l:'Mejor mes del semestre $',t:'num',min:0,max:1e8,step:.01},unica:{l:'Suma por única vez $',t:'num',min:0,max:1e8,step:.01}},m:{sacPct:[50,'La ley fija el 50%.']}},
+ nom:{t:'Nombres',f:{nt:{l:'Quién trabaja',t:'txt'},ne:{l:'Quién paga',t:'txt'},casa:{l:'Nombre de la casa',t:'txt'}},ya:1},
+ pas:{t:'Cómo pasan los datos',f:{wifi:{l:'1. Por la WiFi de la casa',t:'chk'},bt:{l:'2. Por Bluetooth, si están cerca',t:'chk'},dir:{l:'3. Por internet, directo entre los dos teléfonos',t:'chk'},buz:{l:'4. Por internet, con un buzón cifrado',t:'chk'}},n:'La app prueba en ese orden y sola. '+BUZ+' Si lo apagás, los datos esperan hasta que los teléfonos se conecten directo o se encuentren.',ya:1},
+ act:{t:'Actualización automática',f:{autoVal:{l:'Aplicar sola la escala nueva',t:'chk'},autoFer:{l:'Agregar solos los feriados nacionales',t:'chk'},salto:{l:'Preguntarme si el aumento supera %',...PC,min:1,max:50}},ya:1},
+ ver:{t:'Qué ve la otra persona',f:{veMonto:{l:'Ve el monto y no solo las horas',t:'chk'}},ya:1}};
+const fmt=(d,v)=>d.t==='sel'?d.o[v]:d.t==='chk'?(v?'sí':'no'):d.t==='txt'?v:d.t==='date'?v.split('-').reverse().join('/'):Number(v).toLocaleString('es-AR');
+function hAjustes(){const c=S.c,v=valorEn(FIN,c.valores),m=minimo(c,c.escala),pr=Object.keys(c.prox);
+  const F=(t,x,o,g)=>`<li><div><b>${t}</b><span>${x}</span><span class="tag">${o}</span></div><button class="lnk" data-a="${g==='hab'?'hab':g==='fer'?'ferj':'grupo'}" data-v="${g}" aria-label="Cambiar ${t}">Cambiar</button></li>`;
+  abrir(`<h3 id="hoja-t">Ajustes</h3><p class="note">Todo se puede cambiar. ${nt()} ve los valores y el historial.</p><ul class="days" style="margin-top:8px">
+  ${F('Nombres',`${nt()} trabaja, ${ne()} paga. ${esc(c.casa)}`,'Se cambian cuando quieras','nom')}
+  ${F('Valor hora',`${plata(v,2)}. ${MODO[c.modo]}. Mínimo de ${MN[c.escala]}: ${plata(m,2)}`,c.modo==='manual'?'A mano':'Automático: ARCA','valor')}
+  ${F('Antigüedad',`${(aniosAl(c.ingreso,FIN)*c.antPct).toLocaleString('es-AR')}%, con ingreso el ${fmt({t:'date'},c.ingreso)}`,'Automático: por fecha','ant')}
+  ${F('Feriados',Object.entries(c.fer).sort().map(([f,x])=>`${fecha(f).getDate()}: ${esc(x.n)}`).join('. '),'Nacionales automáticos','fer')}
+  ${F('Días y horas habituales',Object.entries(c.hab).map(([d,h])=>`${DN[d]} ${hm(h)}`).join(', ')||'Sin definir: la app los propone cuando ve el patrón','Propone cambios','hab')}
+  ${F('Viáticos',c.viaTipo==='pct'?`${c.via}% del básico`:`${plata(c.viaMonto,2)} por jornada`,'Acuerdo de ustedes','via')}
+  ${F('Redondeo',RED[c.redondeo],'Acuerdo de ustedes','red')}
+  ${F('Recargos',`Feriado ${c.recFer}%, extra ${c.ext}%, domingo ${c.recDom}%`,'Ley: avisa si cambia','rec')}
+  ${F('Feriado y enfermedad',`Se pagan al ${c.pagaFer}% y al ${c.pagaEnf}%`,'Ley: avisa si cambia','lic')}
+  ${F('Aguinaldo y sumas',`${c.sacPct}% del mejor mes${c.unica?`. Única vez: ${plata(c.unica,2)}`:''}`,'Ley: avisa si cambia','sac')}
+  ${F('Cómo pasan los datos',[['wifi','WiFi'],['bt','Bluetooth'],['dir','internet directo'],['buz','buzón cifrado']].filter(([k])=>c[k]).map(x=>x[1]).join(', ')||'Solo con un código','Prueba en orden, sola','pas')}
+  ${F('Actualización automática',`${c.autoVal?'Encendida':'Apagada'}. Última revisión: ${S.rev}`,'Una vez por día','act')}
+  ${F('Qué ve '+nt(),c.veMonto?'Horas y monto':'Solo horas','Decisión tuya','ver')}</ul>
+  ${pr.length?`<p style="font-weight:600">Desde el 1 de enero: ${pr.map(k=>{const d=Object.values(G).map(g=>g.f[k]).find(Boolean);return `${d.l.toLowerCase()}, ${fmt(d,c.prox[k])}`}).join('; ')}.</p>`:''}
+  <div class="ops"><button class="btn alt" data-a="aumento">Cargar un valor hora a mano</button><button class="btn alt" data-a="sumar" data-v="e">Agregar otra persona</button>${volver}</div>
+  <h3 style="font-size:19px;margin-top:20px">Historial</h3><ul>${[...c.hist].reverse().map(x=>`<li class="note">${esc(x)}</li>`).join('')}</ul>`)}
+function hGrupo(k){const g=G[k],c=S.c;
+  abrir(`<h3 id="hoja-t">${g.t}</h3><form id="fg" novalidate>${Object.entries(g.f).map(([n,d])=>{const v=c.prox[n]??c[n];return d.t==='chk'?`<label class="chk"><input type="checkbox" id="g-${n}" ${v?'checked':''}>${d.l}</label>`:`<label>${d.l}${d.t==='sel'?`<select id="g-${n}">${Object.entries(d.o).map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select>`:d.t==='txt'?`<input id="g-${n}" maxlength="24" autocomplete="off" value="${esc(v)}">`:d.t==='date'?`<input type="date" id="g-${n}" value="${v}" max="${S.hoy}">`:`<input type="number" inputmode="decimal" id="g-${n}" value="${v}" min="${d.min}" max="${d.max}" step="${d.step}">`}</label>`}).join('')}
+  ${g.n?`<p class="note">${g.n}</p>`:''}${g.ya?'':'<label>Rige desde<select id="g-desde"><option value="ya">Este mes</option><option value="ene">El 1 de enero</option></select></label>'}
+  <p id="g-pre" role="status" style="font-weight:600;min-height:26px"></p><p class="err" id="g-err" role="alert"></p><div class="ops" style="margin-top:0"><button class="btn">Guardar</button><button type="button" class="btn alt" data-a="ajustes">Volver</button></div></form>`);
+  const leerF=()=>{const o={};for(const[n,d]of Object.entries(g.f)){const e=$('g-'+n);if(d.t==='chk')o[n]=e.checked;else if(d.t==='num'){const v=+e.value;if(e.value===''||!(v>=d.min&&v<=d.max))return `Revisá «${d.l}».`;o[n]=v}else{if(!e.value.trim()||d.t==='date'&&e.value>S.hoy)return `Revisá «${d.l}».`;o[n]=e.value.trim()}}return o};
+  const conValor=x=>{if(k==='valor'&&x.modo==='escala'){const v=r2(minimo(x,x.escala)*(1+x.plus/100));if(v!==valorEn(FIN,x.valores))x.valores=x.valores.filter(z=>z.desde<MES+'-01').concat({desde:MES+'-01',valor:v})}return x};
+  const ver=()=>{const o=leerF();if(typeof o==='string'){$('g-pre').textContent='';return}$('g-err').textContent='';const t=[];
+    if(!g.ya){const x=conValor({...clon(c),...o}),a=liquidar(S.rec,c,FIN).total,b=liquidar(S.rec,x,FIN).total;if(a!==b)t.push(`Con lo recibido, diciembre pasaría de ${plata(a)} a ${plata(b)}.`);
+      if(k==='valor'&&valorEn(FIN,x.valores)<minimo(x,x.escala))t.push(`El valor hora queda por debajo del mínimo de la escala, ${plata(minimo(x,x.escala),2)}.`)}
+    for(const[n,[m,tx]]of Object.entries(g.m||{}))if(o[n]<m)t.push(tx+' Lo que pusiste es menos.');$('g-pre').textContent=t.join(' ')};
+  $('fg').oninput=ver;ver();
+  $('fg').onsubmit=e=>{e.preventDefault();const o=leerF();if(typeof o==='string'){$('g-err').textContent=o;return}const ene=$('g-desde')?.value==='ene';
+    for(const[n,v]of Object.entries(o)){if(v===(c.prox[n]??c[n]))continue;c.hist.push(`${g.f[n].l}: ${fmt(g.f[n],v)}${ene?', desde el 1/1':''}.`);if(ene)c.prox[n]=v;else{c[n]=v;delete c.prox[n]}}
+    if(!ene){const a=valorEn(FIN,c.valores);conValor(c);const b=valorEn(FIN,c.valores);if(a!==b)c.hist.push(`Desde el 1/12, la hora vale ${plata(b,2)}, por el cambio de ajustes.`)}
+    sync();pintar();hAjustes()}}
+function hHab(){const c=S.c;abrir(`<h3 id="hoja-t">Días y horas habituales</h3><form id="fb" novalidate><div class="two">${[1,2,3,4,5,6,0].map(d=>`<label>${DN[d]}<input id="b-${d}" type="number" min="0" max="12" step="0.5" value="${c.hab[d]||0}"></label>`).join('')}<label>Hora de llegada<input id="b-l" inputmode="numeric" value="${c.llega}"></label></div><p class="note">Si ${nt()} cambia de días durante cuatro semanas, la app te propone actualizarlos.</p><p class="err" id="b-err" role="alert"></p><div class="ops" style="margin-top:0"><button class="btn">Guardar</button><button type="button" class="btn alt" data-a="ajustes">Volver</button></div></form>`);
+  $('fb').onsubmit=e=>{e.preventDefault();const hab={},l=leer($('b-l').value);for(const d of[0,1,2,3,4,5,6]){const n=+$('b-'+d).value;if(!(n>=0&&n<=12))return $('b-err').textContent='Las horas van de 0 a 12.';if(n)hab[d]=n}if(!Object.keys(hab).length||!l)return $('b-err').textContent='Dejá al menos un día y una hora de llegada.';if(J(hab)!==J(c.hab)||l!==c.llega)c.hist.push('Cambiaron los días y horas habituales.');c.hab=hab;c.llega=l;sync();pintar();hAjustes()}}
+function hFer(){const c=S.c;abrir(`<h3 id="hoja-t">Feriados de diciembre</h3><ul class="days" style="margin-top:8px">${Object.entries(c.fer).sort().map(([f,x])=>`<li><div><b>${largo(f)}</b><span>${esc(x.n)}</span><span class="tag">${x.al}${x.puente?', no laborable, sin recargo':''}</span></div><button class="lnk" data-a="quitafer" data-f="${f}">Quitar</button></li>`).join('')}</ul>
+  <form id="ff" novalidate><div class="two"><label>Agregar día<input type="date" id="f-d" min="2026-12-01" max="2026-12-31"></label><label>Alcance<select id="f-a"><option>Provincial</option><option>Municipal</option><option>Nacional</option><option>Acuerdo</option></select></label></div><label>Nombre<input id="f-n" maxlength="40" autocomplete="off"></label><p class="note">Los provinciales y municipales no tienen una fuente que la app pueda leer. Se agregan acá.</p><p class="err" id="f-err" role="alert"></p><div class="ops" style="margin-top:0"><button class="btn">Agregar</button><button type="button" class="btn alt" data-a="ajustes">Volver</button></div></form>`);
+  $('ff').onsubmit=e=>{e.preventDefault();const d=$('f-d').value,n=$('f-n').value.trim();if(!d.startsWith(MES)||!n)return $('f-err').textContent='Completá un día de diciembre y el nombre.';c.fer[d]={n,al:$('f-a').value};c.hist.push(`Feriado agregado: ${n}, ${fecha(d).getDate()}/12.`);sync();pintar();hFer()}}
+/* Actualización simulada */
+const invertir=e=>Object.fromEntries(Object.entries(e).map(([k,[a,b]])=>[k,k==='caseros'?[a,b]:[b,a]]));
+function llegaEscala(t){const c=S.c,f=controlar(t,ESC[c.escala],'2026-12','2026-12',c.salto),act=valorEn(FIN,c.valores);S.rev=`${ahora()}`;
+  if(f.length)return S.auto.unshift({ok:0,man:1,t:'Llegó la escala de diciembre, pero no cierra',x:`${f.join(' ')} No se aplicó: sigue valiendo ${plata(act,2)} la hora.`});
+  const s=sugerido(c,'2026-12','2026-11'),prev=clon(c);
+  if(s==null||!c.autoVal){c.escala='2026-12';return S.auto.unshift({ok:0,man:1,t:'Ya está la escala de diciembre',x:s==null?`El mínimo es ${plata(minimo(c,'2026-12'),2)}. Tu valor se carga a mano.`:`Con tu ajuste, la hora pasaría a ${plata(s,2)}. La actualización automática está apagada.`})}
+  c.escala='2026-12';
+  if(s<act)return S.auto.unshift({ok:0,man:1,t:'La escala da menos que el valor actual',x:`Daría ${plata(s,2)} y hoy vale ${plata(act,2)}. La app nunca baja el valor sola.`});
+  c.valores=c.valores.filter(z=>z.desde<MES+'-01').concat({desde:MES+'-01',valor:s});c.conf=1;c.hist.push(`Desde el 1/12, la hora vale ${plata(s,2)}. Actualización automática con la escala de ARCA de diciembre.`);
+  S.auto.unshift({ok:1,t:`La hora se actualizó sola: ${plata(act,2)} a ${plata(s,2)}`,x:`Rige desde el 1/12, según la escala de ARCA de diciembre. Pasó todos los controles y ${nt()} también recibe el aviso.`,prev})}
+const SIM={bien:()=>{if(S.c.escala==='2026-12')return S.auto.unshift({ok:1,t:'No hay cambios',x:'La escala de diciembre ya está cargada.'});llegaEscala(ESC['2026-12'])},
+ mal:()=>{if(S.c.escala==='2026-12'){S.c.escala='2026-11'}llegaEscala(invertir(ESC['2026-12']))},
+ nada:()=>{const c=S.c;S.auto.unshift({ok:0,t:'ARCA no respondió',x:`Sigue valiendo ${plata(valorEn(FIN,c.valores),2)} la hora. La app vuelve a probar mañana y, cuando llegue la escala, recalcula desde el día 1.`})},
+ fer:()=>{const c=S.c,prev=clon(c);if(c.fer['2026-12-30'])return S.auto.unshift({ok:1,t:'No hay cambios',x:'Ese feriado ya está cargado.'});if(!c.autoFer)return S.auto.unshift({ok:0,t:'Hay un feriado nacional nuevo: miércoles 30',x:'Agregalo en Ajustes, Feriados. La carga automática está apagada.'});c.fer['2026-12-30']={n:'Feriado por decreto (ejemplo)',al:'Nacional'};c.hist.push('Feriado agregado solo: 30/12.');S.auto.unshift({ok:1,t:'Se agregó un feriado nacional: miércoles 30',x:`Es un ejemplo de feriado decretado sobre la fecha. Si ${nt()} trabaja, se paga con recargo.`,prev})},
+ ley:()=>S.auto.unshift({ok:0,t:'Cambió la ley del sector',x:'Apareció una norma nueva que modifica la Ley 26.844. La app no interpreta leyes: revisá si toca recargos, licencias o aguinaldo y cambialo en Ajustes.'})};
+function hAumento(){const c=S.c,act=valorEn(FIN,c.valores),m=minimo(c,c.escala);
+  abrir(`<h3 id="hoja-t">Cargar un valor hora</h3><p>Hoy la hora vale ${plata(act,2)}.</p><form id="fa" novalidate><div class="two"><label>Nuevo valor $<input id="a-v" type="number" inputmode="decimal" min="1" step="0.01"></label><label>o aumento %<input id="a-p" type="number" inputmode="decimal" min="0" step="0.1"></label></div>
+  <label>Desde<input id="a-d" type="date" min="2026-12-01" max="2026-12-31" value="2026-12-01"></label>
+  <p id="a-pre" role="status" style="font-weight:600;min-height:52px"></p><p class="err" id="a-err" role="alert"></p><div class="ops" style="margin-top:0"><button class="btn">Guardar</button>${volver}</div></form>`);
+  const nuevo=()=>{const x=clon(c),v=+$('a-v').value,d=$('a-d').value;if(!d.startsWith(MES)||!(v>0))return null;x.valores=x.valores.filter(z=>z.desde<d).concat({desde:d,valor:v});return x};
+  const pre=()=>{const x=nuevo();$('a-pre').textContent=x?`Con lo recibido, diciembre pasa de ${plata(liquidar(S.rec,c,FIN).total)} a ${plata(liquidar(S.rec,x,FIN).total)}.${+$('a-v').value<m?` Es menos que el mínimo de la escala, ${plata(m,2)}.`:''}`:''};
+  $('a-p').oninput=()=>{const p=+$('a-p').value;$('a-v').value=p>0?r2(act*(1+p/100)):'';pre()};$('a-v').oninput=()=>{$('a-p').value='';pre()};$('a-d').oninput=pre;
+  $('fa').onsubmit=e=>{e.preventDefault();const x=nuevo();if(!x)return $('a-err').textContent='Completá un valor o un porcentaje, y una fecha de diciembre.';
+    x.hist.push(`Desde el ${fecha($('a-d').value).getDate()}/12, la hora vale ${plata(+$('a-v').value,2)}. Cargado a mano.`);x.conf=1;S.c=x;S.auto=S.auto.filter(a=>a.ok);sync();dlg.close();pintar()}}
+function hAyuda(){const c=S.cC,L=liquidar(S.dias,c,FIN);
+  abrir(`<h3 id="hoja-t">Ayuda y ajustes</h3><label class="chk"><input type="checkbox" id="y-r" ${S.rec1?'checked':''}>Recordarme anotar la salida</label><p class="note" style="margin-top:0">Recién ahí el teléfono pide permiso para avisarte. Si decís que no, podés marcar igual.</p>
+  <h3 style="font-size:19px;margin-top:18px">Cómo se calcula mi pago</h3><dl class="kv"><div><dt>Valor de la hora</dt><dd>${plata(valorEn(S.hoy,c.valores),2)}</dd></div><div><dt>Mínimo de ARCA, ${MN[c.escala]}</dt><dd>${plata(minimo(c,c.escala),2)}</dd></div><div><dt>Categoría</dt><dd>${CAT[c.cat]}, ${c.ret} retiro</dd></div><div><dt>Antigüedad</dt><dd>${L.pa}%</dd></div><div><dt>Viáticos</dt><dd>${c.viaTipo==='pct'?c.via+'%':plata(c.viaMonto,2)+' por jornada'}</dd></div><div><dt>Feriado trabajado</dt><dd>+${c.recFer}%</dd></div><div><dt>Redondeo</dt><dd>${RED[c.redondeo]}</dd></div></dl><p class="note">Último cambio: ${esc(c.hist[c.hist.length-1])}</p>
+  <h3 style="font-size:19px;margin-top:18px">Mis datos</h3><p>La app guarda tus días y horas. No usa tu ubicación, tus contactos ni tus fotos. Los ven solo vos y ${ne()}. Cada casa ve únicamente sus horas.</p>
+  <h3 style="font-size:19px;margin-top:18px">Cómo viajan tus horas</h3><p>Van solas y cerradas con una clave que tienen los dos teléfonos y nadie más. Si no se pueden conectar directo, pasan por un buzón.</p><p class="note">${BUZ}</p>${c.buz?`<label class="chk"><input type="checkbox" id="y-b" ${S.buzT?'checked':''}>Usar el buzón cuando haga falta</label>`:`<p class="note">${ne()} tiene el buzón apagado.</p>`}
+  <div class="ops"><button class="btn alt" id="y-c">Copiar mis horas</button><button class="btn alt" data-a="codigo">Pasar mis horas con un código</button><button class="btn alt" data-a="sumar" data-v="t">Agregar otra casa</button><button class="btn alt" data-a="cambie">Cambié de teléfono</button>${volver}</div><p class="note" id="y-n" role="status"></p>`);
+  $('y-r').onchange=e=>{S.rec1=e.target.checked;guardar()};
+  if($('y-b'))$('y-b').onchange=e=>{S.buzT=e.target.checked;sync();pintar()};
+  $('y-c').onclick=()=>navigator.clipboard.writeText('Diciembre 2026\n'+orden(S.dias).reverse().map(d=>`${largo(d.f)}: ${detC(d)}. ${cuenta(d,c)}`).join('\n')+`\nTotal: ${hm(L.horas)}`).then(()=>$('y-n').textContent='Copiado.',()=>$('y-n').textContent='No se pudo copiar en este navegador.')}
+const qr=()=>{let s='',x=7;for(let i=0;i<21;i++)for(let j=0;j<21;j++){x=(x*73+41)%1009;const e=(a,b)=>i>=a&&i<a+7&&j>=b&&j<b+7,z=(a,b)=>{const p=i-a,q=j-b;return p%6===0||q%6===0||(p>1&&p<5&&q>1&&q<5)};if(e(0,0)?z(0,0):e(0,14)?z(0,14):e(14,0)?z(14,0):x%2)s+=`<rect x="${j}" y="${i}" width="1.03" height="1.03"/>`}return `<svg class="qr" viewBox="0 0 21 21" role="img" aria-label="Código de ejemplo" fill="#10302f">${s}</svg>`};
+let N=null;
+const PASOS={t:['rol','nom','qr1','qr2','buz','ok'],e:['rol','nom','cat','qr1','qr2','buz','ok']};
+/* N: {q:'t' o 'e', sumar:1 si agrega un vínculo, i:paso, c:datos} */
+function hAlta(){const q=N.q||'t',p=N.sumar?PASOS[q].filter(x=>x!=='rol'):PASOS[q],k=p[N.i],c=N.c;
+  if(!k){const l=vacio(c);if(q==='t')l.buzT=N.buz!==0;l.c.casa=l.cC.casa=c.casa||'Casa de '+l.c.ne;l.envJ=J([l.c,{},false]);
+    if(N.sumar){COMUN.forEach(x=>l[x]=S[x]);l.c.desde=l.cC.desde=S.hoy;l.envJ=J([l.c,{},false]);l.vt=q==='t'?1:0;l.ve=q==='e'?1:0;R.links.push(l);R[q==='t'?'ic':'ij']=R.links.length-1}
+    else{l.tab=q==='t'?'c':'j';R={v:V,ic:0,ij:0,links:[l]}}
+    S=l;N=null;dlg.close();pintar();return}
+  const otro=q==='t'?'quien te paga':'quien trabaja en tu casa',sig=(t,x='')=>`<div class="ops"><button class="btn" data-a="paso">${t}</button>${volver}</div>${x}`;
+  if(k==='rol')return abrir(`<h3 id="hoja-t">¿Para qué vas a usar la app?</h3><div class="ops"><button class="btn" data-a="rol" data-v="t">Para anotar mis horas</button><button class="btn" data-a="rol" data-v="e">Para saber cuánto pagar</button>${volver}</div><p class="note">Se pueden hacer las dos cosas con el mismo teléfono.</p>`);
+  if(k==='nom'){const mio=q==='t'?'nt':'ne',suyo=q==='t'?'ne':'nt';abrir(`<h3 id="hoja-t">${N.sumar?(q==='t'?'¿De quién es la otra casa?':'¿Quién es la otra persona?'):'¿Cómo te llamás?'}</h3><form id="fn" novalidate>${N.sumar?'':`<label>Tu nombre<input id="n-1" maxlength="24" autocomplete="off" value="${esc(c[mio]||'')}"></label>`}<label>Nombre de ${otro}<input id="n-2" maxlength="24" autocomplete="off" value="${esc(c[suyo]||'')}"></label><p class="err" id="n-err" role="alert"></p><div class="ops" style="margin-top:0"><button class="btn">Seguir</button>${volver}</div></form>`);
+    $('fn').onsubmit=e=>{e.preventDefault();const a=N.sumar?c[mio]:$('n-1').value.trim(),b=$('n-2').value.trim();if(!a||!b)return $('n-err').textContent='Completá '+(N.sumar?'el nombre.':'los dos nombres.');c[mio]=a;c[suyo]=b;N.i++;hAlta()};return}
+  if(k==='cat'){abrir(`<h3 id="hoja-t">¿Qué trabajo hace ${esc(c.nt)}?</h3><p>Con esto la app toma el valor hora de la escala oficial. Después lo cambiás cuando quieras.</p><form id="fk" novalidate><label>Categoría<select id="k-c">${Object.entries(CAT).map(([a,b])=>`<option value="${a}">${b}</option>`).join('')}</select></label><label>Modalidad<select id="k-r"><option value="con">Con retiro: vuelve a su casa</option><option value="sin">Sin retiro: vive en la casa</option></select></label><label>Trabaja con vos desde<input type="date" id="k-i" max="${S.hoy}" value="${S.hoy}"></label><p id="k-p" role="status" style="font-weight:600;margin-top:12px"></p><p class="err" id="k-err" role="alert"></p><div class="ops" style="margin-top:0"><button class="btn">Seguir</button>${volver}</div></form>`);
+    const lee=()=>({cat:$('k-c').value,ret:$('k-r').value,zona:0}),v=()=>$('k-p').textContent=`La hora arranca en ${plata(minimo(lee(),'2026-12'),2)}, el mínimo de diciembre.`;$('fk').oninput=v;v();
+    $('fk').onsubmit=e=>{e.preventDefault();const i=$('k-i').value;if(!i||i>S.hoy)return $('k-err').textContent='Elegí una fecha que ya haya pasado.';Object.assign(c,lee(),{ingreso:i});N.i++;hAlta()};return}
+  const o=esc(q==='t'?c.ne:c.nt);
+  if(k==='qr1')return abrir(`<h3 id="hoja-t">Escaneá el código del teléfono de ${o}</h3>${qr()}<p>Es una sola vez, con los dos teléfonos juntos.</p>${sig('Simular escaneo')}`);
+  if(k==='qr2')return abrir(`<h3 id="hoja-t">Ahora mostrale este a ${o}</h3>${qr()}<p>Así los dos teléfonos se reconocen y nadie más puede abrir los datos. También se pasan los nombres.</p>${sig('Ya lo escaneó')}`);
+  if(k==='buz')return abrir(`<h3 id="hoja-t">Cuando los teléfonos no están juntos</h3><p>Los datos viajan por internet, cerrados con una clave que solo tienen tu teléfono y el de ${o}. Si no se pueden conectar directo, la app los deja en un buzón.</p><p>${BUZ}</p><div class="ops"><button class="btn" data-a="buzon" data-v="1">Usar el buzón</button><button class="btn alt" data-a="buzon" data-v="0">Seguir sin buzón</button></div><p class="note">Lo podés cambiar después. Cada uno elige en su teléfono.</p>`);
+  abrir(`<h3 id="hoja-t">Listo, ${esc(q==='t'?c.nt:c.ne)}</h3><p>${q==='t'?`La app guarda tus días y horas. No usa tu ubicación, tus contactos ni tus fotos. Solo las ven vos y ${o}, y siempre te queda tu copia.`:`${o} anota sus horas y te llegan solas. Las horas las cambia ${o}; vos podés preguntar y ajustar los valores.`}</p>${sig('Empezar')}`)}
+const A={
+ tab:b=>{S.tab=b.dataset.v;scrollTo(0,0)},
+ lug:b=>{S.lug=b.dataset.v;comp();todos(sync)},
+ elegir:b=>{R[b.dataset.f==='t'?'ic':'ij']=+b.dataset.v},
+ mas:b=>{S.m=Math.min(1435,S.m+ +b.dataset.v)},
+ manana:()=>{const p=prox();if(p){S.hoy=p;S.m=480;S.aviso='';S.undo=null}},
+ reset:()=>{const t=S.tab;R=nuevoR();S=R.links[0];S.tab=t},
+ alta:()=>{N={i:0,c:{}};hAlta();return 1},rol:b=>{N.q=b.dataset.v;N.i=1;hAlta();return 1},paso:()=>{N.i++;hAlta();return 1},buzon:b=>{const v=+b.dataset.v;if(N.q==='t')N.buz=v;else N.c.buz=!!v;N.i++;hAlta();return 1},
+ sumar:b=>{const q=b.dataset.v;N={i:0,q,sumar:1,c:q==='t'?{nt:S.cC.nt}:{ne:S.c.ne,casa:S.c.casa}};hAlta();return 1},
+ codigo:()=>{opciones('Pasar con un código',`${ne()} lo escanea con su app y recibe tus horas al instante, sin internet ni Bluetooth.`,[['Simular escaneo','codok']]);dlg.querySelector('.ops').insertAdjacentHTML('beforebegin',qr());return 1},codok:()=>{entregar('un código en pantalla');dlg.close()},cambie:()=>{opciones('Teléfono nuevo',`Instalás la app, se escanean los códigos otra vez y ${ne()} te devuelve tus horas desde su copia. Solo se pierde lo que todavía no le había llegado.`,[]);return 1},
+ entrar:()=>{const x=R.links.find(l=>l.vt&&l!==S&&l.dias.some(d=>d.f===S.hoy&&!completo(d)));if(x){opciones(`Todavía figurás en ${esc(x.cC.casa)}`,'Primero marcá la salida de ahí.',[['Marcar la salida y entrar acá','cambia',0,R.links.indexOf(x)]]);return 1}A.entra()},
+ cambia:b=>{const z=S;S=R.links[+b.dataset.v];const d=clon(dia(S.hoy)),e=d.t[d.t.length-1];if(S.m<=min(e[0])){S=z;dlg.close();S.aviso='Adelantá el reloj de prueba para marcar la salida.';S.undo=null;return}A.salirya();S=z;A.entra()},
+ entra:()=>{poner(w(S.hoy,[hora(S.m),'']),`Anotamos tu llegada: ${hora(S.m)}.`,'Borrar esta llegada')},
+ volvi:()=>{const d=clon(dia(S.hoy)),u=d.t[d.t.length-1][1];if(S.m<=min(u)){S.aviso='Adelantá el reloj de prueba para volver a entrar.';S.undo=null;return}d.t.push([hora(S.m),'']);poner(d,`Anotamos que volviste: ${hora(S.m)}.`,'Borrar esta llegada')},
+ salir:()=>{const d=dia(S.hoy),e=d.t[d.t.length-1][0];if(S.m<=min(e)){S.aviso='Adelantá el reloj de prueba para marcar la salida.';S.undo=null;return}
+   if(S.m-min(e)>habDe(S.hoy,S.cC)*60+120){opciones(`Son las ${hora(S.m)}. ¿A qué hora te fuiste?`,`Llegaste a las ${e}.`,[['Recién ahora','salirya'],['Me fui antes','finotra',S.hoy,null,1]]);return 1}A.salirya()},
+ salirya:()=>{const d=clon(dia(S.hoy));d.t[d.t.length-1][1]=hora(S.m);poner(d,`Anotamos tu salida: ${hora(S.m)}.`,'Borrar esta salida');dlg.close()},
+ antes:()=>{const d=dia(S.hoy);cambiarHora(S.hoy,d.t.length-1,0);return 1},
+ undo:()=>{S.dias=S.undo.dias;S.undo=null;S.aviso='Listo, quedó como antes.';sync()},
+ fer:()=>poner({f:S.hoy,tipo:'feriado',h:habDe(S.hoy,S.cC)},'Anotamos el feriado.','Borrar el feriado'),
+ fin:b=>{const d=clon(dia(b.dataset.f));d.t[d.t.length-1][1]=b.dataset.v;poner(marcar(d),`Listo: el ${bajo(d.f)} saliste a las ${b.dataset.v}.`,'Deshacer este cambio')},
+ finotra:b=>{const d=dia(b.dataset.f);cambiarHora(d.f,d.t.length-1,1);return 1},
+ nose:b=>poner({...dia(b.dataset.f),nose:1},`No pasa nada. Queda pendiente para hablarlo con ${ne()}.`,'Deshacer'),
+ resp:b=>poner({...dia(b.dataset.f),resp:1},'Respondido.','Deshacer'),
+ novino:b=>poner({f:b.dataset.f,tipo:'novino',h:0},`Anotamos que el ${bajo(b.dataset.f)} no trabajaste.`,'Deshacer'),
+ vino:b=>{anotarDia(b.dataset.f);return 1},
+ tipo:b=>{const f=b.dataset.f,t=b.dataset.v;poner(marcar({f,tipo:t,h:t==='novino'?0:habDe(f,S.cC)}),`Anotado: ${bajo(f)}, ${TC[t].toLowerCase()}.`,'Deshacer este cambio');dlg.close()},
+ nuevo:()=>{const v=vacios(S.dias,S.cC,true);opciones('¿Qué día fue?','',[...v.map(f=>[largo(f),'cual',f]),['Otro día','otro',0,null,1]]);return 1},
+ cual:b=>{tipoDia(b.dataset.f);return 1},otro:()=>{otroDia();return 1},
+ editar:b=>{const d=dia(b.dataset.f),o=[];if(d.tipo==='trabajo')d.t.forEach((x,i)=>{const n=d.t.length>1?(i?' de la segunda vez':' de la primera vez'):'';o.push([`Cambiar la llegada${n}: ${x[0]}`,'hh',d.f,i+'-0']);o.push([x[1]?`Cambiar la salida${n}: ${x[1]}`:'Anotar la salida','hh',d.f,i+'-1'])});
+   o.push([d.tipo==='trabajo'?'No trabajé ese día':'Cambiar lo que pasó','cual',d.f,null,1]);opciones(largo(d.f),detC(d),o);dlg.querySelector('.ops').insertAdjacentHTML('beforeend',`<button class="lnk" style="justify-self:center;margin-top:16px;color:var(--err)" data-a="borrar" data-f="${d.f}">Borrar este día</button>`);return 1},
+ hh:b=>{const[i,k]=b.dataset.v.split('-').map(Number);cambiarHora(b.dataset.f,i,k);return 1},
+ borrar:b=>{S.undo={dias:clon(S.dias),t:'Recuperar ese día'};S.dias=S.dias.filter(d=>d.f!==b.dataset.f);S.aviso=`Borramos el ${bajo(b.dataset.f)}.`;sync();dlg.close()},
+ ok:b=>{S.ok[b.dataset.f]=1;sync()},preg:b=>{S.preg[b.dataset.f]=1;sync()},
+ igual:()=>{S.c.conf=1;S.c.hist.push('Diciembre sigue con el valor hora anterior.');sync()},visto:()=>{S.auto.shift()},avc:()=>{S.avC=''},atras:()=>{const a=S.auto.shift(),h=S.c.hist;S.c=a.prev;S.c.hist=h.concat('Se volvió al valor anterior.');sync()},simular:()=>{opciones('Simular actualización','Así se vería en tu teléfono cuando la app revisa las fuentes oficiales.',[['Llega la escala de diciembre','sim',0,'bien'],['Llega con las columnas invertidas','sim',0,'mal',1],['ARCA no responde','sim',0,'nada',1],['Decretan un feriado nacional','sim',0,'fer',1],['Cambia la ley','sim',0,'ley',1]]);return 1},sim:b=>{S.tab='j';comp();todos(()=>{if(S.ve){SIM[b.dataset.v]();sync()}});dlg.close()},grupo:b=>{hGrupo(b.dataset.v);return 1},hab:()=>{hHab();return 1},ferj:()=>{hFer();return 1},quitafer:b=>{const c=S.c,x=c.fer[b.dataset.f];delete c.fer[b.dataset.f];c.hist.push(`Feriado quitado: ${x.n}.`);sync();pintar();hFer();return 1},aumento:()=>{hAumento();return 1},ajustes:()=>{hAjustes();return 1},ayuda:()=>{hAyuda();return 1},
+ cerrar:()=>{S.cerrado=liquidar(S.rec,S.c,FIN);sync()},cerrarhoja:()=>{dlg.close();return 1}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(b.closest('#tr'))S=R.links[R.ic];else if(b.closest('#em')||b.dataset.a==='simular')S=R.links[R.ij];const fin=A[b.dataset.a](b);if(R.links.includes(S))comp();if(!fin)pintar()});
+function arrancar(d){try{R=d?.v===V?d:JSON.parse(localStorage.getItem(K))}catch{}if(R?.v!==V)R=nuevoR();S=R.links[R.ic];pintar()}
+const hot=window.claude?.hot;hot?.snapshot(()=>R);
+if(hot?.ready)hot.ready(arrancar);else arrancar(hot?.data??{});
+}
+</script>
+</body>
+</html>
