@@ -1,0 +1,156 @@
+package bitacora.calculo
+
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/** Cómo se dicen las cosas en pantalla. Mismas palabras que el prototipo. */
+object Textos {
+    private val DIAS = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+    private val MESES = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+    /** «Lunes 14». */
+    fun largo(fecha: String): String = LocalDate.parse(fecha).let { DIAS[it.dayOfWeek.value - 1] + " " + it.dayOfMonth }
+    fun bajo(fecha: String): String = largo(fecha).lowercase()
+    fun mes(fecha: String): String = MESES[fecha.substring(5, 7).toInt() - 1]
+
+    fun hora(minutos: Int): String = "%02d:%02d".format(minutos / 60, minutos % 60)
+
+    /** Acepta «8», «830», «8:30», «8.30», «8 30» y «8h30». null si no es una hora. */
+    fun leerHora(s: String): String? {
+        val m = Regex("""(\d{1,2})(?:[:.,h ]?(\d{2}))?""").matchEntire(s.trim()) ?: return null
+        val h = m.groupValues[1].toInt(); val min = m.groupValues[2].ifEmpty { "0" }.toInt()
+        return if (h < 24 && min < 60) hora(h * 60 + min) else null
+    }
+
+    /** «4 h 30 min». */
+    fun horas(n: Double): String {
+        val m = (n * 60).roundToInt(); val h = floor(m / 60.0).toInt(); val r = m % 60
+        return if (r != 0) (if (h != 0) "$h h " else "") + "$r min" else "$h h"
+    }
+
+    private val QUE_PASO = mapOf(Tipo.FERIADO to "Fue feriado", Tipo.ENFERMA to "Falté por enfermedad", Tipo.VACACIONES to "Estuve de vacaciones", Tipo.NOVINO to "No trabajé")
+    fun quePaso(t: Tipo): String = QUE_PASO[t] ?: ""
+
+    private fun tramos(d: Dia, llegaste: String) = d.tramos.joinToString(" y ") { if (it.sale != null) "${it.entra} a ${it.sale}" else "$llegaste ${it.entra}" }
+
+    /** El día contado a quien trabaja. */
+    fun detalle(d: Dia): String = when {
+        d.tipo != Tipo.TRABAJO -> quePaso(d.tipo)
+        !Calculo.completo(d) -> tramos(d, "Llegaste") + ". Falta la salida"
+        else -> tramos(d, "")
+    }
+
+    /** Cuánto suma ese día. Vacío si no suma o todavía no se sabe. */
+    fun cuenta(d: Dia, modo: Redondeo): String {
+        if (d.tipo == Tipo.NOVINO || !Calculo.completo(d)) return ""
+        val h = Calculo.horasDia(d, modo)
+        val reloj = if (d.tipo == Tipo.TRABAJO) Calculo.minutos(d).toDouble() else h * 60
+        return if (abs(h * 60 - reloj) > .5) "cuenta como ${horas(h)}" else horas(h)
+    }
+}
+
+/** Lo que se le dice a la persona después de anotar algo, y cómo se llama el botón para volver atrás. */
+class Hecho(val aviso: String, val deshacer: String)
+
+/** No se pudo anotar. El mensaje está escrito para mostrarse tal cual. */
+class NoSePuede(mensaje: String) : Exception(mensaje)
+
+/**
+ * Lo que puede hacer quien trabaja con su libro. Cada acción es un asiento nuevo, y deshacer
+ * también: vuelve a anotar el día como estaba. Las horas las cambia solo quien trabaja.
+ * [alGuardar] se llama después de cada cambio.
+ */
+class Cuaderno(val libro: Libro, private val alGuardar: (Libro) -> Unit = {}) {
+    private var previo: Pair<String, Dia?>? = null
+    val sePuedeDeshacer: Boolean get() = previo != null
+
+    private fun poner(d: Dia, ahora: Long) {
+        val antes = libro.vigente(d.fecha)
+        try { libro.anotar(d, ahora) } catch (e: IllegalArgumentException) { throw NoSePuede(e.message ?: "No se pudo anotar.") } catch (e: java.time.DateTimeException) { throw NoSePuede("La fecha no es válida.") }
+        previo = d.fecha to antes; alGuardar(libro)
+    }
+
+    fun dia(fecha: String): Dia? = libro.vigente(fecha)
+    fun enCurso(fecha: String): Boolean = dia(fecha)?.let { it.tipo == Tipo.TRABAJO && !Calculo.completo(it) } ?: false
+
+    /** Días anteriores a [hoy] con la salida sin anotar, sobre los que todavía hay que preguntar. */
+    fun abiertos(hoy: String): List<Dia> = libro.dias().filter { it.fecha < hoy && !Calculo.completo(it) && !it.noRecuerda }
+    fun delMes(fecha: String): List<Dia> = libro.dias().filter { it.fecha.take(7) == fecha.take(7) }
+
+    private fun futuro(fecha: String, hora: String, hoy: String, horaActual: String) = fecha > hoy || (fecha == hoy && hora > horaActual)
+    private fun deHoy(fecha: String, hoy: String) = if (fecha == hoy) "" else "el ${Textos.bajo(fecha)} "
+
+    /** «Llegué». Si hoy ya hubo una entrada con su salida, es que volvió a entrar. */
+    fun llegar(hoy: String, hora: String, ahora: Long): Hecho {
+        val d = dia(hoy)
+        if (d != null && d.tipo == Tipo.TRABAJO) {
+            if (!Calculo.completo(d)) throw NoSePuede("Ya anotaste tu llegada de hoy.")
+            if (hora <= d.tramos.last().sale!!) throw NoSePuede("Te fuiste a las ${d.tramos.last().sale}. Para volver a entrar tiene que ser más tarde.")
+            poner(d.copy(tramos = d.tramos + Tramo(hora)), ahora)
+            return Hecho("Anotamos que volviste: $hora.", "Borrar esta llegada")
+        }
+        poner(Dia(hoy, Tipo.TRABAJO, listOf(Tramo(hora))), ahora)
+        return Hecho("Anotamos tu llegada: $hora.", "Borrar esta llegada")
+    }
+
+    /** «Me voy». */
+    fun salir(hoy: String, hora: String, ahora: Long): Hecho {
+        val d = dia(hoy)?.takeIf { enCurso(hoy) } ?: throw NoSePuede("Primero anotá tu llegada.")
+        val t = d.tramos.last()
+        if (hora <= t.entra) throw NoSePuede("Tiene que ser después de las ${t.entra}, cuando llegaste.")
+        poner(d.copy(tramos = d.tramos.dropLast(1) + t.copy(sale = hora)), ahora)
+        return Hecho("Anotamos tu salida: $hora.", "Borrar esta salida")
+    }
+
+    /** Cambia la llegada o la salida de una de las entradas del día. [tramo] cuenta desde 0. */
+    fun cambiarHora(fecha: String, tramo: Int, esSalida: Boolean, hora: String, hoy: String, horaActual: String, ahora: Long): Hecho {
+        val d = dia(fecha)?.takeIf { it.tipo == Tipo.TRABAJO && tramo in it.tramos.indices } ?: throw NoSePuede("Ese día no tiene una entrada para cambiar.")
+        val t = d.tramos[tramo]; val antes = d.tramos.getOrNull(tramo - 1)?.sale; val despues = d.tramos.getOrNull(tramo + 1)?.entra
+        if (futuro(fecha, hora, hoy, horaActual)) throw NoSePuede("Esa hora todavía no pasó.")
+        if (esSalida && hora <= t.entra) throw NoSePuede("Tiene que ser después de las ${t.entra}, cuando llegaste.")
+        if (!esSalida && t.sale != null && hora >= t.sale) throw NoSePuede("Tiene que ser antes de las ${t.sale}, cuando te fuiste.")
+        if ((!esSalida && antes != null && hora <= antes) || (esSalida && despues != null && hora >= despues)) throw NoSePuede("Se superpone con otra entrada de ese día.")
+        val n = d.tramos.toMutableList(); n[tramo] = if (esSalida) t.copy(sale = hora) else t.copy(entra = hora)
+        poner(d.copy(tramos = n, noRecuerda = false), ahora)
+        return Hecho("Listo: ${deHoy(fecha, hoy)}${if (esSalida) "saliste" else "llegaste"} a las $hora.", "Deshacer este cambio")
+    }
+
+    /** «Me olvidé de anotar un día». */
+    fun anotarDia(fecha: String, entra: String, sale: String, hoy: String, horaActual: String, ahora: Long): Hecho {
+        if (futuro(fecha, entra, hoy, horaActual) || futuro(fecha, sale, hoy, horaActual)) throw NoSePuede("Esa hora todavía no pasó.")
+        if (sale <= entra) throw NoSePuede("Tiene que ser después de las $entra.")
+        poner(Dia(fecha, Tipo.TRABAJO, listOf(Tramo(entra, sale))), ahora)
+        return Hecho("Anotado: ${Textos.bajo(fecha)}, $entra a $sale.", "Borrar lo que anoté")
+    }
+
+    /** Un día sin trabajo: feriado, enfermedad, vacaciones o «no trabajé». */
+    fun marcar(fecha: String, tipo: Tipo, horas: Double, hoy: String, ahora: Long): Hecho {
+        if (fecha > hoy) throw NoSePuede("Ese día todavía no llegó.")
+        if (tipo == Tipo.TRABAJO || tipo == Tipo.HABITUAL) throw NoSePuede("Para un día de trabajo hacen falta las horas.")
+        poner(Dia(fecha, tipo, horas = if (tipo == Tipo.NOVINO) 0.0 else horas), ahora)
+        return Hecho("Anotado: ${Textos.bajo(fecha)}, ${Textos.quePaso(tipo).lowercase()}.", "Deshacer este cambio")
+    }
+
+    /** No se acuerda de a qué hora se fue: el día queda pendiente y no se vuelve a preguntar. */
+    fun noRecuerdo(fecha: String, ahora: Long): Hecho {
+        val d = dia(fecha)?.takeIf { !Calculo.completo(it) } ?: throw NoSePuede("A ese día no le falta la salida.")
+        poner(d.copy(noRecuerda = true), ahora)
+        return Hecho("No pasa nada. Queda pendiente para hablarlo.", "Deshacer")
+    }
+
+    fun borrar(fecha: String, ahora: Long): Hecho {
+        val antes = dia(fecha) ?: throw NoSePuede("Ese día no está anotado.")
+        libro.borrar(fecha, ahora); previo = fecha to antes; alGuardar(libro)
+        return Hecho("Borramos el ${Textos.bajo(fecha)}.", "Recuperar ese día")
+    }
+
+    /** Vuelve atrás el último cambio. En el libro queda como un asiento más. */
+    fun deshacer(ahora: Long): Hecho {
+        val (fecha, antes) = previo ?: throw NoSePuede("No hay nada para deshacer.")
+        if (antes != null) libro.anotar(antes, ahora) else libro.borrar(fecha, ahora)
+        previo = null; alGuardar(libro)
+        return Hecho("Listo, quedó como antes.", "")
+    }
+}

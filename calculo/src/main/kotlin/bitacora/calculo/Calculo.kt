@@ -12,8 +12,11 @@ enum class Tipo { TRABAJO, FERIADO, ENFERMA, VACACIONES, NOVINO, HABITUAL }
 /** Una entrada y su salida, como «HH:mm». [sale] es null mientras la persona sigue en la casa. */
 data class Tramo(val entra: String, val sale: String? = null)
 
-/** [fecha] va como «aaaa-mm-dd». [horas] se usa en los días que no son de trabajo. */
-data class Dia(val fecha: String, val tipo: Tipo, val tramos: List<Tramo> = emptyList(), val horas: Double = 0.0)
+/**
+ * [fecha] va como «aaaa-mm-dd». [horas] se usa en los días que no son de trabajo.
+ * [noRecuerda]: falta una salida y quien trabaja dijo que no se acuerda; queda para hablarlo.
+ */
+data class Dia(val fecha: String, val tipo: Tipo, val tramos: List<Tramo> = emptyList(), val horas: Double = 0.0, val noRecuerda: Boolean = false)
 
 enum class Redondeo { CERCANA, ABAJO, EXACTO }
 enum class Viatico { PORCENTAJE, POR_JORNADA }

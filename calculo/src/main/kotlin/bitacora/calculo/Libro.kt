@@ -14,13 +14,13 @@ import java.security.MessageDigest
 data class Asiento(val n: Int, val anterior: String, val creado: Long, val fecha: String, val dia: Dia?, val firma: String = "") {
     /** Lo que se firma y se encadena: todo menos la firma. */
     val texto: String get() = "$n|$anterior|$creado|$fecha|" + (dia?.let { d ->
-        d.tipo.name + "|" + d.tramos.joinToString(",") { it.entra + "-" + (it.sale ?: "") } + "|" + d.horas
+        d.tipo.name + "|" + d.tramos.joinToString(",") { it.entra + "-" + (it.sale ?: "") } + "|" + d.horas + (if (d.noRecuerda) "|no recuerda" else "")
     } ?: "borrado")
 
     val huella: String get() = MessageDigest.getInstance("SHA-256").digest(texto.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     fun json(): String = JSONObject().put("n", n).put("a", anterior).put("c", creado).put("f", fecha).put("s", firma).also { j ->
-        if (dia != null) j.put("t", dia.tipo.name).put("h", dia.horas).put("x", JSONArray(dia.tramos.map { JSONArray().put(it.entra).put(it.sale ?: "") }))
+        if (dia != null) j.put("t", dia.tipo.name).put("h", dia.horas).put("nr", dia.noRecuerda).put("x", JSONArray(dia.tramos.map { JSONArray().put(it.entra).put(it.sale ?: "") }))
     }.toString()
 
     companion object {
@@ -29,7 +29,7 @@ data class Asiento(val n: Int, val anterior: String, val creado: Long, val fecha
                 val f = getString("f")
                 val dia = if (!has("t")) null else Dia(f, Tipo.valueOf(getString("t")), optJSONArray("x").let { x ->
                     if (x == null) emptyList() else (0 until x.length()).map { i -> x.getJSONArray(i).let { Tramo(it.getString(0), it.getString(1).ifEmpty { null }) } }
-                }, optDouble("h", 0.0))
+                }, optDouble("h", 0.0), optBoolean("nr"))
                 Asiento(getInt("n"), getString("a"), getLong("c"), f, dia, optString("s"))
             }
         } catch (e: JSONException) { null } catch (e: IllegalArgumentException) { null }
