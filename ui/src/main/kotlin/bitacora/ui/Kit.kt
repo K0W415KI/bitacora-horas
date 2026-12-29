@@ -165,14 +165,25 @@ class Kit(private val a: Activity) {
      */
     fun pantalla(arriba: Int = Paleta.fondo, abajo: Int = Paleta.fondo, relleno: Boolean = true, animar: Boolean = true): LinearLayout {
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; if (relleno) setPadding(dp(20), dp(18), dp(20), dp(16)) }
-        val marco = FrameLayout(a).apply { fitsSystemWindows = true; background = DosMitades(arriba, abajo); addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        val marco = FrameLayout(a).apply { background = DosMitades(arriba, abajo); addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        // El fondo llega hasta los bordes de la pantalla; el contenido se corre para no quedar detrás de la
+        // barra de estado, la de navegación, el recorte de la cámara ni el teclado. Se hace a mano porque
+        // dejarlo en manos del sistema no dio el mismo resultado en todas las versiones de Android.
+        marco.setOnApplyWindowInsetsListener { v, i -> margenes(i).let { m -> v.setPadding(m[0], m[1], m[2], m[3]) }; i }
         a.setContentView(marco)
+        marco.requestApplyInsets()
         barras(claroArriba = esClaro(arriba), claroAbajo = esClaro(abajo))
         if (animaciones && animar) { col.alpha = 0f; col.translationY = dpf(6f); col.animate().alpha(1f).translationY(0f).setDuration(160).start() }
         return col
     }
 
     private fun esClaro(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 > 150
+
+    /** Izquierda, arriba, derecha y abajo que ocupan las barras del sistema, el recorte y el teclado. */
+    @Suppress("DEPRECATION")
+    private fun margenes(i: android.view.WindowInsets): IntArray =
+        if (Build.VERSION.SDK_INT >= 30) i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime()).let { intArrayOf(it.left, it.top, it.right, it.bottom) }
+        else intArrayOf(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
 
     /** Íconos oscuros sobre fondo claro y claros sobre fondo oscuro. */
     @Suppress("DEPRECATION")

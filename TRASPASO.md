@@ -22,12 +22,27 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 | APK de prueba | Se genera: `prueba/build/outputs/apk/debug/prueba-debug.apk` (1,5 MB) |
 | `docs/PRUEBA.md`: pasos para instalar y hacer la prueba | Escrito |
 
-**Nada se probó en teléfonos ni contra servidores reales.** El Android simulado no tiene Bluetooth, WiFi ni internet: esas pruebas confirman que las pantallas y el servicio no se caen, no que los datos pasen. Eso lo contesta la prueba en los dos teléfonos.
+**Nada se probó en teléfonos físicos ni contra los servidores del buzón.** El Android simulado de las pruebas (Robolectric) no tiene Bluetooth, WiFi ni internet.
+
+### Lo que sí se probó en un emulador (29/12)
+
+Android 11 completo, emulado por software porque la máquina no tiene aceleración (arranca en unos 5 minutos y a veces avisa «System UI isn't responding»; se toca «Wait»).
+
+- **App:** alta con los dos nombres, «Llegué», «Me voy», «Mi mes», cambio a modo oscuro con lo anotado intacto. Sin cierres inesperados.
+- **App de prueba, envía:** el servicio queda en primer plano con el aviso «Estás trabajando» y el botón «Me voy»; al irse el aviso pasa a «Te fuiste». Sin cierres.
+- **Camino de WiFi, de punta a punta:** con `adb forward`, la computadora hizo de teléfono que recibe (`ContraTelefonoTest`): la app entregó el paquete cifrado, no le contestó a otro código y anotó la confirmación.
+- **Buzón:** desde ese entorno no se llega a los servidores. Sirvió para ver el camino de falla: quedó anotado «no conectó con ningún servidor».
+- **App de prueba, recibe:** rechaza un código mal escrito, y con los permisos dados la búsqueda por Bluetooth queda armada y la tarea de 15 minutos, programada.
+- **Defecto encontrado y corregido:** los botones de abajo quedaban en parte detrás de la barra de navegación. Robolectric no lo mostraba. Ahora `Kit.pantalla()` aplica a mano los márgenes de las barras, el recorte y el teclado.
+
+Lo que el emulador no puede contestar: si el Bluetooth entre dos teléfonos despierta la app con la pantalla apagada, la batería, el internet directo y el buzón real. Y Android 15, donde el borde a borde es obligatorio: se probó en Android 11.
+
+Para repetirlo: `sdkmanager "emulator" "system-images;android-30;default;x86_64"`, crear el AVD con `avdmanager` y arrancar con `ANDROID_I_WANT_MY_TCG=yes emulator -avd <nombre> -no-window -accel off -gpu swiftshader_indirect`. La imagen `aosp_atd` no sirve para mirar: no dibuja la pantalla ni tiene barras.
 
 ## Comandos
 
 ```
-sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 13 + 14 + 5 + 11 pruebas
+sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 14 + 14 + 6 + 14 pruebas (una del núcleo se saltea si no hay un teléfono conectado)
 sh gradlew :prueba:assembleDebug :app:assembleDebug  # deja prueba/build/outputs/apk/debug/prueba-debug.apk y app/build/outputs/apk/debug/app-debug.apk
 sh gradlew :prueba:lintDebug
 node docs/prueba-calculo.js
@@ -91,7 +106,7 @@ Pendiente de esta etapa, para cuando se junten las piezas:
 
 Biblioteca Android con las piezas de pantalla que comparten las dos apps, para que se vean iguales.
 
-- `Kit.kt`: paleta del prototipo, letra Rubik (la del prototipo; va en `assets/`, con su licencia abierta en `ui/LICENCIA-Rubik-OFL.txt`), botones redondeados con onda al tocar (principal, tonal, peligro), tarjetas, etiquetas de estado, renglones que se tocan enteros y `pantalla()`, que arma cada pantalla sin scroll y pinta lo que queda detrás de las barras del sistema.
+- `Kit.kt`: paleta del prototipo en dos juegos, claro y oscuro, que sigue al teléfono (la pared, la puerta y el amarillo no cambian; `TareasTest` comprueba el contraste de los dos), letra Rubik (la del prototipo; va en `assets/`, con su licencia abierta en `ui/LICENCIA-Rubik-OFL.txt`), botones redondeados con onda al tocar (principal, tonal, peligro), tarjetas, etiquetas de estado, renglones que se tocan enteros y `pantalla()`, que arma cada pantalla sin scroll y pinta lo que queda detrás de las barras del sistema.
 - `PuertaView.kt`: la puerta, que se abre y se cierra animada. Vibra al tocarla.
 - Las acciones de cada hoja van abajo, al alcance del pulgar; «Volver» siempre es el último botón.
 - `Kit.animaciones = false` en las pruebas, para que nada quede a medio mover.
