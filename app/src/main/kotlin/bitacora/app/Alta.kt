@@ -1,0 +1,188 @@
+package bitacora.app
+
+import android.app.DatePickerDialog
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import bitacora.calculo.Casa
+import bitacora.calculo.Categoria
+import bitacora.calculo.Escalas
+import bitacora.calculo.Textos
+import bitacora.nucleo.Rol
+import bitacora.ui.Estilo
+import bitacora.ui.Paleta
+import java.time.LocalDate
+
+const val QUE_ES_EL_BUZON = "El buzón son servidores públicos, de terceros. Guardan el paquete cerrado hasta que el otro teléfono se conecta. " +
+    "No ven nombres, horas ni montos. Sí ven que hubo un envío, cuándo, de qué tamaño y desde qué conexión."
+
+/** Primer uso: para qué es, los nombres, la vinculación con los dos códigos y el buzón. */
+class Alta(private val a: MainActivity) {
+    private val k get() = a.k
+
+    fun rol(volver: (() -> Unit)? = null) {
+        val col = a.hoja("¿Para qué vas a usar la app?", volver = volver ?: { a.finish() })
+        if (volver == null) a.atras = null
+        col.addView(k.boton("Para anotar mis horas") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(18); minHeight = k.dp(72); minimumHeight = k.dp(72) })
+        col.addView(k.boton("Para saber cuánto pagar") { nombres(Rol.RECIBE) }.apply { minHeight = k.dp(72); minimumHeight = k.dp(72) })
+        col.addView(k.texto("Se pueden hacer las dos cosas con el mismo teléfono.", 15f, color = Paleta.suave, arriba = 12))
+        a.pie(col, volver = volver != null)
+    }
+
+    fun agregar() {
+        val col = a.hoja("¿Qué querés agregar?")
+        col.addView(k.boton("Otra casa donde trabajo") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(18) })
+        col.addView(k.boton("Una persona a la que le pago") { nombres(Rol.RECIBE) })
+        col.addView(k.texto("Cada una tiene sus propios valores y claves. Una casa nunca ve las horas de otra.", 15f, color = Paleta.suave, arriba = 12))
+        a.pie(col)
+    }
+
+    private fun campo(col: LinearLayout, rotulo: String, valor: String): EditText {
+        col.addView(k.texto(rotulo, 15f, 500, Paleta.suave, 12))
+        return EditText(a).apply {
+            setText(valor); textSize = 20f; typeface = k.letra(500); setTextColor(Paleta.tinta); setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = k.dpf(14f); setColor(Paleta.panel) }; setPadding(k.dp(14), k.dp(12), k.dp(14), k.dp(12)); layoutParams = k.ancho(4); col.addView(this)
+        }
+    }
+
+    /** Pide uno o dos textos. Corta y arriba, para que entre completa por encima del teclado. */
+    fun pedirTextos(titulo: String, campos: List<Pair<String, String>>, volver: () -> Unit, guardar: (List<String>) -> Unit) {
+        val col = a.hoja(titulo, volver = volver); val c = campos.map { (r, x) -> campo(col, r, x) }
+        val error = k.texto("", 16f, 500, Paleta.rojo, 6); col.addView(error)
+        col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { volver() }, k.boton("Seguir") {
+            val t = c.map { it.text.toString().trim().take(24) }
+            if (t.any { it.isEmpty() }) error.text = if (t.size > 1) "Completá los dos nombres." else "Completá el nombre." else guardar(t)
+        }, arriba = 6))
+    }
+
+    private fun nombres(r: Rol) {
+        val yo = Datos.vinculos(a).firstOrNull()?.yo ?: ""; val primera = Datos.vinculos(a).isEmpty(); val quien = if (r == Rol.ENVIA) "Nombre de quien te paga" else "Nombre de quien trabaja en tu casa"
+        val atras = { if (primera) rol() else agregar() }
+        pedirTextos(if (yo.isEmpty()) "¿Cómo te llamás?" else if (r == Rol.ENVIA) "¿De quién es la otra casa?" else "¿Quién es la otra persona?",
+            if (yo.isEmpty()) listOf("Tu nombre" to "", quien to "") else listOf(quien to ""), atras) { t ->
+            val mio = if (yo.isEmpty()) t[0] else yo; val otro = t.last()
+            if (r == Rol.ENVIA) { Datos.nuevo(a, r, mio, otro); bienvenida() } else vieneDeAntes(mio, otro)
+        }
+    }
+
+    private fun bienvenida() {
+        val v = a.v; val col = a.hoja("Listo, ${v.yo}")
+        col.addView(k.tarjeta().apply {
+            layoutParams = k.ancho(14); addView(k.texto("Cuando llegues, tocá la puerta. Cuando te vayas, también.", 18f, 500, arriba = 0)); addView(k.texto("Si te equivocás, todo se puede corregir."))
+        })
+        col.addView(k.texto("La app guarda tus días y horas. No usa tu ubicación, tus contactos ni tus fotos. Solo las ven vos y ${v.otro}, y siempre te queda tu copia.", 16f, color = Paleta.suave, arriba = 14))
+        a.pie(col, k.boton("Vincular con el teléfono de ${v.otro}") { buzon { vincular() } }, k.boton("Empezar y vincular después", Estilo.TONAL) { a.inicio() }, volver = false)
+    }
+
+    // Quien paga
+
+    private fun vieneDeAntes(yo: String, otro: String) {
+        val col = a.hoja("¿Ya usabas la app con $otro en otro teléfono?")
+        col.addView(k.boton("No, es la primera vez") { categoria(yo, otro) }.apply { layoutParams = k.ancho(18) })
+        col.addView(k.boton("Sí, cambié de teléfono", Estilo.TONAL) { Datos.nuevo(a, Rol.RECIBE, yo, otro); buzon { vincular() } })
+        col.addView(k.texto("Si cambiaste de teléfono, los valores y las horas vuelven desde el teléfono de $otro.", 15f, color = Paleta.suave, arriba = 12))
+        a.pie(col)
+    }
+
+    private fun categoria(yo: String, otro: String) {
+        val col = a.hoja("¿Qué trabajo hace $otro?", "Con esto se toma el valor hora de la escala oficial. Después lo cambiás cuando quieras.") { vieneDeAntes(yo, otro) }
+        Categoria.values().forEachIndexed { i, c -> col.addView(k.boton(c.nombre) { if (c == Categoria.CASEROS) ingreso(yo, otro, c, false) else modalidad(yo, otro, c) }.apply { if (i == 0) layoutParams = k.ancho(14) }) }
+        a.pie(col)
+    }
+    private fun modalidad(yo: String, otro: String, c: Categoria) {
+        val col = a.hoja("¿Vive en la casa?") { categoria(yo, otro) }
+        col.addView(k.boton("No, vuelve a su casa\n(con retiro)") { ingreso(yo, otro, c, true) }.apply { layoutParams = k.ancho(18) }); col.addView(k.boton("Sí, vive en la casa\n(sin retiro)") { ingreso(yo, otro, c, false) }); a.pie(col)
+    }
+    private fun ingreso(yo: String, otro: String, c: Categoria, conRetiro: Boolean) {
+        val hoy = Reloj.hoy(); val col = a.hoja("¿Desde cuándo trabaja con vos?", "La fecha define la antigüedad: 1% por cada año cumplido.") { if (c == Categoria.CASEROS) categoria(yo, otro) else modalidad(yo, otro, c) }
+        fun crear(f: String) {
+            Datos.nuevo(a, Rol.RECIBE, yo, otro, Casa.nueva(otro, yo, c, conRetiro, f, hoy, Escalas.MES_INICIAL, Escalas.INICIAL)); buzon { vincular() }
+        }
+        col.addView(k.boton("Elegir la fecha") { fecha(hoy, hoy) { crear(it) } }.apply { layoutParams = k.ancho(18) })
+        col.addView(k.boton("Empieza ahora", Estilo.TONAL) { crear(hoy) }); a.pie(col)
+    }
+    fun fecha(inicial: String, maxima: String?, minima: String? = null, elegida: (String) -> Unit) {
+        val i = LocalDate.parse(inicial); fun ms(f: String) = LocalDate.parse(f).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        DatePickerDialog(a, { _, y, m, d -> elegida(LocalDate.of(y, m + 1, d).toString()) }, i.year, i.monthValue - 1, i.dayOfMonth).apply { maxima?.let { datePicker.maxDate = ms(it) }; minima?.let { datePicker.minDate = ms(it) } }.show()
+    }
+
+    // Buzón y vinculación
+
+    fun buzon(luego: () -> Unit) {
+        val v = a.v; val col = a.hoja("Cuando los teléfonos no están juntos")
+        col.addView(k.texto("Los datos viajan por internet, cerrados con una clave que solo tienen tu teléfono y el de ${v.otro}. Si no se pueden conectar directo, la app los deja en un buzón.", 16f))
+        col.addView(k.tarjeta().apply { addView(k.texto(QUE_ES_EL_BUZON, 15f, arriba = 0)) })
+        col.addView(k.texto("Lo podés cambiar después. Cada uno elige en su teléfono.", 15f, color = Paleta.suave))
+        a.pie(col, k.boton("Usar el buzón") { v.nodo.buzonMio(true); luego() }, k.boton("Seguir sin buzón", Estilo.TONAL) { v.nodo.buzonMio(false); luego() }, volver = false)
+    }
+
+    /** Quien paga escanea primero y después muestra el suyo; quien trabaja, al revés. Es una sola vez, en persona. */
+    fun vincular() { if (a.v.rol == Rol.ENVIA) mostrar() else escanear() }
+
+    private fun mostrar() {
+        val v = a.v; val t = v.rol == Rol.ENVIA
+        val col = a.hoja(if (t) "Mostrale este código a ${v.otro}" else "Ahora mostrale este a ${v.otro}", if (t) "Desde su teléfono lo tiene que escanear. Es una sola vez, con los dos teléfonos juntos." else "Así los dos teléfonos se reconocen y nadie más puede abrir los datos.") { if (t) a.inicio() else escanear() }
+        col.addView(Codigos.vista(a, listOf(v.nodo.invitacion(v.yo).texto())), k.elastico(12))
+        a.brillo(true); a.alSalir = { a.brillo(false) }
+        col.addView(k.boton("Ya lo escaneó") { if (t) escanear() else unidos() }); col.addView(k.boton("Volver", Estilo.TONAL) { a.atras!!() })
+    }
+
+    private fun escanear(error: String = "") {
+        val v = a.v; val t = v.rol == Rol.ENVIA
+        a.conCamara({
+            val col = a.hoja("Escaneá el código del teléfono de ${v.otro}", if (error.isEmpty() && !t) "En su teléfono: «Vincular». Es una sola vez, con los dos juntos." else "") { if (t) mostrar() else a.inicio() }
+            if (error.isNotEmpty()) col.addView(k.texto(error, 16f, 500, Paleta.rojo, 6))
+            val esc = Escaner(a) { leido(it) }; col.addView(esc, k.elastico(12)); a.alSalir = { esc.soltar() }
+            col.addView(k.boton("Volver", Estilo.TONAL) { a.atras!!() })
+        }, {
+            val col = a.hoja("Hace falta la cámara", "Se usa solo para leer el código del otro teléfono. No guarda imágenes.")
+            a.pie(col, k.boton("Dar permiso") { escanear() }, k.boton("Abrir los ajustes del teléfono", Estilo.TONAL) { a.ajustesDelTelefono() })
+        })
+    }
+
+    /** Se leyó un código con la cámara. */
+    fun leido(texto: String) {
+        val v = a.v; val error = v.nodo.vincular(texto, v.yo)
+        if (error != null) { escanear(error); return }
+        bitacora.enlace.Invitacion.de(texto)?.let { if (v.casa == null) v.otro = it.nombre }
+        if (v.rol == Rol.RECIBE) mostrar() else unidos()
+    }
+
+    private fun unidos() {
+        val v = a.v; val col = a.hoja("Listo, ya están vinculados", if (v.rol == Rol.ENVIA) "Lo que anotes le llega solo a ${v.otro}." else "${v.otro} anota sus horas y te llegan solas. Las horas las cambia ${v.otro}; vos podés preguntar y ajustar los valores.")
+        val fondo = android.os.Build.VERSION.SDK_INT in 29..30 && v.rol == Rol.RECIBE
+        if (Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a)) col.addView(k.tarjeta().apply {
+            layoutParams = k.ancho(16); addView(k.texto("Falta un permiso", 17f, 600, arriba = 0))
+            addView(k.texto(when {
+                android.os.Build.VERSION.SDK_INT >= 31 -> "El teléfono va a pedir «Dispositivos cercanos» y «Notificaciones». Con eso los dos se encuentran cuando están en la casa."
+                fondo -> "El teléfono va a pedir la ubicación, y después «Permitir todo el tiempo». En este Android hace falta para usar el Bluetooth. La app no usa tu ubicación."
+                else -> "El teléfono va a pedir la ubicación. En este Android hace falta para usar el Bluetooth. La app no usa tu ubicación."
+            }, 16f, color = Paleta.suave, arriba = 6))
+        })
+        a.pie(col, k.boton("Seguir") { a.permisos { a.aviso = ""; a.inicio() }; Sincro.ahora(a) }, volver = false)
+    }
+
+    // Pasar los datos con la cámara, sin ninguna conexión
+
+    fun conCodigo(volver: () -> Unit = { a.inicio() }) {
+        val v = a.v; val col = a.hoja("Pasar con un código", "Sirve sin internet ni Bluetooth, con los dos teléfonos juntos. Uno muestra y el otro escanea.", volver)
+        col.addView(k.boton("Mostrar el mío") {
+            val c = a.hoja("Que ${v.otro} lo escanee", "El código va cambiando: hay que dejar la cámara quieta hasta que avise.") { conCodigo(volver) }
+            c.addView(Codigos.vista(a, bitacora.enlace.Cuadros.partir(v.nodo.llaves!!.cifrar("paquete", Sincro.mensaje(a, v)))), k.elastico(12)); a.brillo(true); val para = a.alSalir; a.alSalir = { a.brillo(false); para?.invoke() }
+            c.addView(k.boton("Volver", Estilo.TONAL) { conCodigo(volver) })
+        }.apply { layoutParams = k.ancho(18) })
+        col.addView(k.boton("Escanear el de ${v.otro}") {
+            a.conCamara({
+                val c = a.hoja("Apuntá al código de ${v.otro}") { conCodigo(volver) }; val junta = bitacora.enlace.Cuadros.Junta(); val cuanto = k.texto("Buscando el código…", 16f, 500); c.addView(cuanto)
+                lateinit var esc: Escaner
+                esc = Escaner(a, seguido = true) { t ->
+                    val b = junta.sumar(t); val (x, n) = junta.progreso; if (n > 0) cuanto.text = "Van $x de $n partes."
+                    if (b != null) { val claro = v.nodo.llaves?.abrir("paquete", b); if (claro == null) cuanto.text = "Ese código no es del teléfono de ${v.otro}." else { Sincro.llego(a, v, claro, "un código en pantalla"); a.listo("Listo: llegó lo de ${v.otro}.") } }
+                }
+                c.addView(esc, k.elastico(12)); a.alSalir = { esc.soltar() }; c.addView(k.boton("Volver", Estilo.TONAL) { conCodigo(volver) })
+            }, { conCodigo(volver) })
+        })
+        a.pie(col)
+    }
+}

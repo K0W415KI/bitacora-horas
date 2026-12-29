@@ -1,86 +1,37 @@
 package bitacora.app
 
-import android.app.Activity
 import android.content.ClipboardManager
-import android.content.Context
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
 import android.widget.EditText
-import android.widget.TextView
 import bitacora.calculo.Libro
 import bitacora.calculo.Textos
+import bitacora.nucleo.Rol
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
-import java.time.LocalDateTime
 
 /**
  * Las siete tareas de quien trabaja, hechas tocando la pantalla en un Android simulado.
  * No reemplaza la prueba con una persona: confirma que cada camino existe, funciona y dice lo esperado.
- * Después de cada toque revisa la regla de diseño: ninguna pantalla tiene scroll, tampoco en un teléfono chico.
- * Nombres y horas inventados.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") // un teléfono chico
-class TareasTest {
-    private val ctx: Context get() = RuntimeEnvironment.getApplication()
-    private lateinit var a: MainActivity
+class TareasTest : Base() {
+    private lateinit var v: Vinculo
+    @Before fun empezar() { v = trabajadora() }
+    private fun guardado(): Libro = Libro.deLineas(File(ctx.filesDir, "v/${v.id}/libro.jsonl").readText())!!
 
-    private fun son(hora: String, dia: Int = 14) { Reloj.ahora = { LocalDateTime.parse("2026-12-%02dT%s:00".format(dia, hora)) } }
-
-    @Before fun empezar() {
-        bitacora.ui.Kit.animaciones = false
-        Datos(ctx).borrarTodo(); son("08:00")
-        Datos(ctx).apply { miNombre = "Ana"; suNombre = "Pablo" }
-    }
-
-    private fun abrir() { a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); sinScroll() }
-
-    /** Lo que se muestra tiene que entrar en 360 x 568 dp: una pantalla de 640 de alto menos las barras del sistema. */
-    private fun sinScroll() {
-        val todas = vistas(a.window.decorView)
-        assertTrue("Hay una vista con scroll", todas.none { it is android.widget.ScrollView || it is android.widget.HorizontalScrollView || it is android.widget.ListView })
-        val col = ((a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
-        col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        val puerta = todas.any { it is bitacora.ui.PuertaView }
-        val tope = (568 - if (puerta) 130 else 0) * 2 // la puerta se estira: se le reservan al menos 130 dp
-        assertTrue("No entra sin scroll: necesita ${col.measuredHeight / 2} dp y hay ${tope / 2}. Se ve: ${textos()}", col.measuredHeight <= tope)
-    }
-    private fun vistas(v: View): List<View> = if (v is ViewGroup) (0 until v.childCount).flatMap { vistas(v.getChildAt(it)) } + v else listOf(v)
-    private fun textos(): List<String> = vistas(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.filter { it.isNotEmpty() }
-    private fun hay(parte: String) = assertTrue("Falta «$parte». Hay: ${textos()}", textos().any { parte in it })
-    private fun noHay(parte: String) = assertFalse("Sobra «$parte»", textos().any { parte in it })
-    private fun tocar(texto: String) {
-        // Busca el texto y toca lo primero que se pueda tocar: el botón mismo o el renglón que lo contiene.
-        val t = vistas(a.window.decorView).filterIsInstance<TextView>().filter { it !is EditText }.let { l -> l.firstOrNull { it.text.toString() == texto } ?: l.firstOrNull { texto in it.text } }
-            ?: error("No hay nada que diga «$texto». Hay: ${textos()}")
-        var v: View = t
-        while (!v.hasOnClickListeners()) v = v.parent as? View ?: error("«$texto» no se puede tocar")
-        v.performClick(); shadowOf(a.mainLooper).idle(); sinScroll()
-    }
-    private fun tocar(texto: String, veces: Int) = repeat(veces) { tocar(texto) }
-    private fun guardado() = Libro.deLineas(File(ctx.filesDir, "libro.jsonl").readText())!!
-    private val hoy = "2026-12-14"
-
-    @Test fun `primer uso - pide los dos nombres y no trae ninguno puesto`() {
-        Datos(ctx).borrarTodo(); abrir()
-        hay("¿Cómo te llamás?")
-        assertTrue(vistas(a.window.decorView).filterIsInstance<EditText>().all { it.text.isEmpty() })
-        tocar("Seguir"); hay("Completá los dos nombres.")
-        vistas(a.window.decorView).filterIsInstance<EditText>().let { it[0].setText("Ana"); it[1].setText("Pablo") }
-        tocar("Seguir"); hay("Listo, Ana"); hay("No usa tu ubicación")
-        tocar("Empezar"); hay("Lunes 14 de diciembre"); hay("Son las 08:00"); hay("Tocá la puerta cuando llegues.")
+    @Test fun `la primera version pasa a ser la primera casa`() {
+        val lineas = v.cuaderno.run { llegar(hoy, "08:00", 1); libro.lineas() }; Datos.olvidarTodo(ctx)
+        File(ctx.filesDir, "libro.jsonl").writeText(lineas); ctx.getSharedPreferences("bitacora", 0).edit().putString("yo", "Ana").putString("otro", "Pablo").commit(); Datos.soltar()
+        val m = Datos.vinculos(ctx).single(); assertEquals("Ana", m.yo); assertEquals(Rol.ENVIA, m.rol); assertTrue(m.trabajando); Datos.soltar()
+        assertEquals(1, Datos.vinculos(ctx).size); abrir(); hay("Llegaste a las 08:00", "Vincular con el teléfono de Pablo")
     }
 
     @Test fun `tareas 1 y 2 - marcar la llegada y la salida`() {
@@ -102,7 +53,7 @@ class TareasTest {
     }
 
     @Test fun `tarea 4 - completar una salida olvidada, de a una pregunta por vez`() {
-        Datos(ctx).cuaderno.apply { llegar("2026-12-09", "08:00", 1); llegar("2026-12-11", "08:10", 2) }
+        v.cuaderno.apply { llegar("2026-12-09", "08:00", 1); llegar("2026-12-11", "08:10", 2) }
         abrir()
         hay("Falta la salida del miércoles 9"); noHay("viernes 11")
         tocar("Contestar"); hay("El miércoles 9 llegaste a las 08:00. ¿A qué hora te fuiste?"); hay("Después queda 1 más.")
@@ -153,7 +104,7 @@ class TareasTest {
     }
 
     @Test fun `una semana llena y un dia con tres entradas entran sin scroll`() {
-        Datos(ctx).cuaderno.apply {
+        v.cuaderno.apply {
             for (d in 7..13) anotarDia("2026-12-%02d".format(d), "08:05", "12:35", hoy, "08:00", d.toLong())
             llegar("2026-12-12", "14:00", 20); cambiarHora("2026-12-12", 1, true, "15:00", hoy, "08:00", 21)
             llegar("2026-12-12", "16:00", 22); cambiarHora("2026-12-12", 2, true, "17:10", hoy, "08:00", 23)
@@ -162,11 +113,11 @@ class TareasTest {
         hay("Lunes 7"); hay("Domingo 13"); hay("08:05 a 12:35 y 14:00 a 15:00 y 16:00 a 17:10"); hay("6 h 30 min")
         tocar("Sábado 12"); hay("Llegada\n16:00"); hay("Salida\n17:10"); hay("Borrar este día")
         tocar("No trabajé ese día"); hay("Sábado 12: ¿qué anotamos?")
-        tocar("Volver"); tocar("Ayuda"); hay("no usa tu ubicación"); tocar("Cambiar los nombres"); hay("Los nombres")
+        tocar("Volver"); tocar("Ayuda", "Mis datos"); hay("No usa tu ubicación"); tocar("Volver", "Los nombres"); hay("Nombre de quien te paga")
     }
 
     @Test fun `copiar mis horas y cambio de dia`() {
-        abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy"); tocar("Ayuda"); tocar("Copiar mis horas")
+        abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy"); tocar("Ayuda"); tocar("Copiar")
         val copiado = ctx.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
         assertEquals("Diciembre 2026\nLunes 14: 08:00 a 12:00. 4 h\nTotal: 4 h", copiado)
         son("08:05", dia = 15); abrir()
@@ -189,6 +140,6 @@ class TareasTest {
     @Test @Config(qualifiers = "w360dp-h640dp-night-xhdpi") fun `de noche la pantalla usa los colores oscuros y todo sigue entrando`() {
         abrir(); assertTrue(bitacora.ui.Paleta.oscuro)
         tocar("Llegué"); tocar("Llegué antes"); tocar("Guardar"); son("12:00"); tocar("Me voy"); tocar("Mi diciembre"); tocar("Lunes 14"); tocar("Volver"); tocar("Ayuda")
-        hay("Tus datos quedan en este teléfono")
+        hay("Mis datos")
     }
 }

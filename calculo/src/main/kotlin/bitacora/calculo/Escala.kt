@@ -1,6 +1,6 @@
 package bitacora.calculo
 
-enum class Categoria { GENERALES, CUIDADO, ESPECIFICAS, SUPERVISION, CASEROS }
+enum class Categoria(val nombre: String) { GENERALES("Tareas generales"), CUIDADO("Cuidado de personas"), ESPECIFICAS("Tareas específicas"), SUPERVISION("Supervisión"), CASEROS("Caseros") }
 
 /** Valor por hora de una categoría. Caseros no tiene «con retiro». */
 data class Par(val conRetiro: Double?, val sinRetiro: Double?)
@@ -27,6 +27,11 @@ sealed class Decision {
 }
 
 object Escalas {
+    /** La escala con la que arranca la app sin internet: ARCA, diciembre de 2026. La reemplaza la primera que lea. */
+    const val MES_INICIAL = "2026-12"
+    val INICIAL: Escala = mapOf(Categoria.GENERALES to Par(4237.25, 4518.27), Categoria.CUIDADO to Par(4518.27, 4997.36), Categoria.ESPECIFICAS to Par(4770.72, 5175.33),
+        Categoria.SUPERVISION to Par(5002.21, 5424.5), Categoria.CASEROS to Par(null, 4518.27))
+
     private val CON_DOS = listOf(Categoria.GENERALES, Categoria.CUIDADO, Categoria.ESPECIFICAS, Categoria.SUPERVISION)
 
     private fun numero(n: Double): String = if (n == Math.rint(n)) n.toLong().toString() else n.toString()

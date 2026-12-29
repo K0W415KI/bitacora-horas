@@ -156,6 +156,24 @@ class Kit(private val a: Activity) {
         setOnClickListener { alTocar() }
     }
 
+    /** Un dato con su valor a la derecha. [fuerte] para el total. */
+    fun dato(nombre: CharSequence, valor: CharSequence, fuerte: Boolean = false): LinearLayout = LinearLayout(a).apply {
+        gravity = Gravity.CENTER_VERTICAL; layoutParams = ancho(if (fuerte) 10 else 7)
+        addView(texto(nombre, if (fuerte) 17f else 15f, if (fuerte) 600 else 400, if (fuerte) Paleta.tinta else Paleta.suave, 0).apply { layoutParams = parte(); maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        addView(texto(valor, if (fuerte) 18f else 15f, if (fuerte) 700 else 500, Paleta.tinta, 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(10) } })
+    }
+
+    /** Dos renglones en un botón: arriba chico, abajo grande. */
+    fun dosRenglones(arriba: String, abajo: String): CharSequence = android.text.SpannableString("$arriba\n$abajo").apply {
+        setSpan(android.text.style.RelativeSizeSpan(0.8f), 0, arriba.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(android.text.style.StyleSpan(Typeface.BOLD), arriba.length + 1, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    /** Un botón de menú: qué es y cómo está. Se corta si no entra; al tocarlo se ve completo. */
+    fun opcion(nombre: String, valor: String, alTocar: () -> Unit): Button = boton(if (valor.isEmpty()) nombre else dosRenglones(nombre, valor), Estilo.TONAL, alTocar).apply {
+        textSize = 15f; minHeight = dp(52); minimumHeight = dp(52); maxLines = 2; ellipsize = TextUtils.TruncateAt.END; contentDescription = if (valor.isEmpty()) nombre else "$nombre: $valor"
+    }
+
     /** Un hueco que empuja lo que sigue hacia abajo. */
     fun resorte(): View = View(a).apply { layoutParams = elastico() }
 

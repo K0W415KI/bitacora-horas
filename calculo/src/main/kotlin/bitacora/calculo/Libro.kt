@@ -81,24 +81,25 @@ class Libro(asientos: List<Asiento> = emptyList()) {
     fun corregido(fecha: String): Boolean = historial(fecha).size > 1
 
     /**
-     * El número del último asiento que quien paga tiene que revisar, o 0. Marcar la llegada y la salida
-     * en el día no es una corrección; sí lo es anotar o cambiar un día más tarde, o tocar una entrada
-     * que ya estaba completa.
+     * Los asientos que quien paga tiene que revisar. Marcar la llegada y la salida en el día no es una
+     * corrección; sí lo es anotar o cambiar un día más tarde, o tocar una entrada que ya estaba completa.
      */
-    fun correccion(fecha: String, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): Int {
-        val h = historial(fecha); var ultimo = 0
-        h.forEachIndexed { i, a ->
+    fun correcciones(fecha: String, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<Asiento> {
+        val h = historial(fecha)
+        return h.filterIndexed { i, a ->
             val tarde = java.time.Instant.ofEpochMilli(a.creado).atZone(zona).toLocalDate().toString() > fecha
-            val antes = h.getOrNull(i - 1)?.dia
-            val cerrados = antes?.tramos?.filter { it.sale != null } ?: emptyList()
-            val toca = antes != null && a.dia != antes && (a.dia == null || antes.tipo != a.dia.tipo || cerrados != a.dia.tramos.take(cerrados.size))
-            if (tarde || toca) ultimo = a.n
+            val antes = h.getOrNull(i - 1)?.dia; val cerrados = antes?.tramos?.filter { it.sale != null } ?: emptyList()
+            tarde || antes != null && a.dia != antes && (a.dia == null || antes.tipo != a.dia.tipo || cerrados != a.dia.tramos.take(cerrados.size))
         }
-        return ultimo
     }
+    /** El número de la última corrección, o 0. */
+    fun correccion(fecha: String): Int = correcciones(fecha).lastOrNull()?.n ?: 0
 
-    /** Cómo estaba ese día antes del asiento [n]. */
-    fun antesDe(fecha: String, n: Int): Dia? = lista.lastOrNull { it.fecha == fecha && it.n < n }?.dia
+    /** Cómo estaba ese día la última vez que quien paga lo vio: hasta el asiento [visto], o antes de la primera corrección. */
+    fun antesDeCorregir(fecha: String, visto: Int): Dia? {
+        val h = historial(fecha); val limite = if (visto > 0) visto + 1 else correcciones(fecha).firstOrNull()?.n ?: return null
+        return h.lastOrNull { it.n < limite }?.dia
+    }
     fun dudosa(fecha: String): Boolean = lista.lastOrNull { it.fecha == fecha }?.dudosa ?: false
 
     /** Recorre la cadena entera. false si alguien tocó, sacó o reordenó un asiento. */

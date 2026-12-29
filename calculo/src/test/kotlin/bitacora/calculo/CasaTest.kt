@@ -47,7 +47,7 @@ class CasaTest {
         l.anotar(t(f, "08:00", null), ms(f, 8)); l.anotar(t(f, "07:50", null), ms(f, 9)); l.anotar(t(f, "07:50", "12:00"), ms(f, 12))
         assertEquals(0, l.correccion(f)); assertTrue(Cuentas(casa(), l).porRevisar().isEmpty())
         val a = l.anotar(t(f, "07:50", "12:30"), ms("2026-12-04")); assertEquals(a.n, l.correccion(f))
-        assertEquals("12:00", l.antesDe(f, a.n)!!.tramos.single().sale)
+        assertEquals("12:00", l.antesDeCorregir(f, 0)!!.tramos.single().sale)
         var c = casa(); assertEquals(listOf(f), Cuentas(c, l).porRevisar())
         assertTrue(Cuentas(c.con { copy(vistos = mapOf(f to a.n)) }, l).porRevisar().isEmpty())
         c = c.con { copy(preguntas = mapOf(f to a.n)) }; assertTrue(Cuentas(c, l).porRevisar().isEmpty())

@@ -1,0 +1,99 @@
+package bitacora.app
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import bitacora.calculo.Textos
+import bitacora.enlace.Novedades
+import bitacora.nucleo.Rol
+import kotlin.concurrent.thread
+
+/** Une los caminos con los datos: qué mandar, qué hacer con lo que llega y cuándo insistir. */
+object Sincro {
+    /** La app está abierta y a la vista. */
+    @Volatile var aLaVista = false
+    /** La pantalla se anota acá para volver a pintarse cuando llega algo. */
+    @Volatile var alCambiar: (() -> Unit)? = null
+    private fun pintar() { Handler(Looper.getMainLooper()).post { alCambiar?.invoke() } }
+
+    /** El mensaje para el otro teléfono, sin cerrar. */
+    fun mensaje(c: Context, v: Vinculo): ByteArray = v.nodo.armar(Reloj.hoy(), Red.dirs(), Servidores.enUso(c))
+
+    /** Llegó algo por un camino, ya abierto. Devuelve las novedades, o null si no servía. */
+    fun llego(c: Context, v: Vinculo, claro: ByteArray, por: String): Novedades? {
+        val n = v.nodo.recibir(claro, por, Reloj.ms()) ?: return null
+        if (n.hay) contar(c, v, n)
+        pintar(); return n
+    }
+
+    private fun contar(c: Context, v: Vinculo, n: Novedades) {
+        val casa = v.casa
+        if (v.rol == Rol.ENVIA) {
+            val antes = n.casaAntes; val ahora = n.casa ?: return
+            val hoy = Reloj.hoy(); val va = antes?.valorEn(hoy); val vn = ahora.valorEn(hoy)
+            if (va != null && va != vn) {
+                v.p.edit().putString("valorNuevo", "Tu hora ahora vale ${Textos.plata(vn, 2)}. Antes valía ${Textos.plata(va, 2)}.").apply()
+                Avisos.mostrar(c, v, "valor", "Cambió el valor de tu hora", if (ahora.veMonto) "Ahora vale ${Textos.plata(vn, 2)}." else "Abrí la app para verlo.")
+            }
+            ahora.preguntas.filter { (f, x) -> antes?.preguntas?.get(f) != x && (v.nodo.estado.respuestas[f] ?: 0) < x }.keys.firstOrNull()?.let { Avisos.mostrar(c, v, "pregunta", "${ahora.paga} pregunta por un día", "¿El ${Textos.bajo(it)} está bien?") }
+        } else {
+            val corregidos = n.fechas.filter { it in (v.cuentas?.porRevisar() ?: emptyList()) }
+            if (corregidos.isNotEmpty()) Avisos.mostrar(c, v, "correccion", "${v.otro} corrigió ${if (corregidos.size == 1) "el " + Textos.bajo(corregidos[0]) else "${corregidos.size} días"}", "Abrí la app para revisarlo.")
+            if (n.respuestas.isNotEmpty()) {
+                v.configurar { k -> k.con { copy(vistos = vistos + n.respuestas.mapNotNull { f -> preguntas[f]?.let { f to it } }) } }
+                Avisos.mostrar(c, v, "respuesta", "${v.otro} contestó", "El ${Textos.bajo(n.respuestas.first())} está bien.")
+            }
+            if (n.conflicto) Avisos.mostrar(c, v, "conflicto", "Los registros no coinciden", "Lo que llegó de ${casa?.trabaja ?: v.otro} no sigue a lo que ya tenías. Lo tuyo no se cambió.")
+        }
+    }
+
+    /**
+     * Algo cambió en este teléfono. Durante la jornada se le da tiempo a la WiFi, al Bluetooth y a la
+     * conexión directa; si el otro no confirma, sale por el buzón.
+     */
+    fun cambio(c: Context, v: Vinculo) {
+        pintar()
+        if (!v.nodo.vinculado) return
+        Pendiente.programar(c, if (v.trabajando || Jornada.activa == v.id) 10 * 60_000L else 20_000L)
+    }
+
+    /** Al abrir la app: buscar lo que haya y mandar lo que falte, sin esperar. */
+    fun ahora(c: Context) {
+        val ap = c.applicationContext
+        thread(name = "sincro") {
+            try {
+                Datos.vinculos(ap).filter { it.nodo.vinculado }.forEach { v ->
+                    if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
+                    if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(ap, v) }
+                    if (v.rol == Rol.RECIBE && v.nodo.pendiente) Internet.probar(ap, v)
+                }
+                Escaneo.armar(ap); Tarea.programar(ap); Actualizador.revisar(ap)
+            } catch (e: RuntimeException) { }
+        }
+    }
+}
+
+/** Insiste con lo que el otro teléfono todavía no confirmó. Espera a que haya internet y sobrevive a un reinicio. */
+class Pendiente : JobService() {
+    override fun onStartJob(p: JobParameters): Boolean {
+        thread(name = "pendiente") {
+            var falta = false
+            try { Datos.vinculos(applicationContext).filter { it.nodo.pendiente && it.nodo.usaBuzon }.forEach { if (!Buzones.dejar(applicationContext, it)) falta = true } } catch (e: RuntimeException) { falta = true }
+            jobFinished(p, falta)
+        }
+        return true
+    }
+    override fun onStopJob(p: JobParameters): Boolean = true
+
+    companion object {
+        fun programar(c: Context, esperaMs: Long) {
+            val js = c.getSystemService(JobScheduler::class.java) ?: return
+            try { js.schedule(JobInfo.Builder(8, ComponentName(c, Pendiente::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setMinimumLatency(esperaMs).setPersisted(true).build()) } catch (e: RuntimeException) { }
+        }
+    }
+}

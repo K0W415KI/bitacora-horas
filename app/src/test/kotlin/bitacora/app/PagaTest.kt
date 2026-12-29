@@ -1,0 +1,135 @@
+package bitacora.app
+
+import android.app.NotificationManager
+import android.content.Intent
+import bitacora.calculo.Escala
+import bitacora.calculo.Feriado
+import bitacora.calculo.Par
+import bitacora.calculo.Tipo
+import bitacora.enlace.Cuadros
+import bitacora.nucleo.Rol
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** Quien paga, y los dos teléfonos juntos: alta, vinculación, preguntas, ajustes, cierre y actualización. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi")
+class PagaTest : Base() {
+    @Before fun permisos() = conPermisos()
+    private fun Vinculo.dia(f: String, e: String, s: String, cuando: String = f) = cuaderno.anotarDia(f, e, s, "2026-12-31", "23:00", ms(cuando))
+
+    @Test fun `primer uso de quien trabaja, hasta quedar vinculada`() {
+        abrir(); hay("¿Para qué vas a usar la app?"); tocar("Para anotar mis horas", "Seguir"); hay("Completá los dos nombres."); escribir("Ana", "Pablo"); tocar("Seguir"); hay("Listo, Ana", "No usa tu ubicación")
+        tocar("Vincular con el teléfono de Pablo"); hay("servidores públicos, de terceros"); tocar("Usar el buzón"); hay("Mostrale este código a Pablo")
+        val t = Datos.elegido(ctx)!!; val p = pagador(); assertNull(p.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo")); Datos.elegir(ctx, t)
+        tocar("Ya lo escaneó"); hay("Escaneá el código del teléfono de Pablo"); a.alta.leido("cualquier cosa"); hay("Ese código no es de esta app."); sinScroll()
+        a.alta.leido(p.nodo.invitacion("Pablo").texto()); hay("Listo, ya están vinculados"); tocar("Seguir"); hay("Son las 08:00"); assertTrue(t.nodo.vinculado); noHay("Vincular con")
+    }
+
+    @Test fun `primer uso de quien paga, con el valor de la escala`() {
+        abrir(); tocar("Para saber cuánto pagar"); escribir("Pablo", "Ana"); tocar("Seguir", "No, es la primera vez"); hay("¿Qué trabajo hace Ana?"); tocar("Cuidado de personas", "No, vuelve a su casa", "Empieza ahora", "Usar el buzón"); hay("Escaneá el código del teléfono de Ana")
+        val p = Datos.elegido(ctx)!!; assertEquals(4518.27, p.casa!!.valorEn(hoy), 0.0); val t = trabajadora(); Datos.elegir(ctx, p)
+        a.alta.leido(t.nodo.invitacion("Ana").texto()); hay("Ahora mostrale este a Ana"); tocar("Ya lo escaneó"); hay("te llegan solas"); tocar("Seguir"); hay("Diciembre", "A pagar con lo recibido, estimado", "$ 0", "Todavía no llegó nada")
+    }
+
+    @Test fun `las horas llegan, se corrigen, se preguntan y se contestan`() {
+        val (t, p) = par(); t.cuaderno.llegar(hoy, "08:00", ms(hoy, 8)); pasar(p, t); pasar(t, p)
+        abrir(p); hay("Hoy llegó a las 08:00", "Último dato: hoy, 08:00, por la WiFi de la casa.", "Sin novedades de 5 días"); t.cuaderno.salir(hoy, "12:30", ms(hoy)); pasar(t, p)
+        for (d in listOf("02", "04", "09", "11")) t.dia("2026-12-$d", "08:00", "12:30"); t.cuaderno.marcar("2026-12-07", Tipo.NOVINO, 0.0, hoy, ms("2026-12-07")); pasar(t, p); abrir(p)
+        hay("22 h 30 min", "$ 104.711"); noHay("corrigió"); noHay("Sin novedades") // 5 jornadas de 4,5 h más 3% de antigüedad
+        t.cuaderno.cambiarHora("2026-12-09", 0, true, "13:30", hoy, "14:00", ms(hoy)); pasar(t, p); abrir(p); hay("Ana corrigió el miércoles 9"); tocar("Revisar"); hay("08:00 a 13:30", "08:00 a 12:30"); tocar("Preguntarle"); hay("Le preguntamos a Ana")
+        pasar(p, t); a.aviso = ""; abrir(t); hay("Pablo pregunta por el miércoles 9"); tocar("Contestar"); hay("08:00 a 13:30"); tocar("Sí, está bien"); hay("Respondido."); noHay("pregunta por")
+        pasar(t, p); abrir(p); noHay("corrigió"); tocar("Día por día", "←", "Miércoles 9"); hay("Lo que se anotó", "14/12 13:00"); assertTrue(p.cuentas!!.porRevisar().isEmpty())
+        pasar(p, t); abrir(t); hay("Pablo ya tiene todo lo que anotaste."); hay("Mi diciembre\n23 h 30 min · $ 109.365")
+    }
+
+    @Test fun `cerrar el mes y pasar la diferencia al siguiente`() {
+        val (t, p) = par(); for (d in listOf("02", "04", "07", "09", "11")) t.dia("2026-12-$d", "08:00", "12:30"); pasar(t, p); son("20:00", 31)
+        abrir(p); tocar("Cerrar diciembre"); hay("Todavía no se puede cerrar diciembre", "días sin novedades"); tocar("Volver")
+        for (d in listOf("14", "16", "18", "21", "23", "28", "30")) t.dia("2026-12-$d", "08:00", "12:30"); pasar(t, p); abrir(p); tocar("Cerrar diciembre", "Cerrar diciembre"); hay("Diciembre quedó cerrado.", "Total, cerrado", "Guardar en PDF")
+        val fijo = p.casa!!.cierres.getValue("2026-12").total
+        Reloj.ahora = { java.time.LocalDateTime.parse("2027-01-04T10:00:00") }; t.cuaderno.borrar("2026-12-30", ms("2027-01-04")); pasar(t, p)
+        a.aviso = ""; abrir(p); hay("Enero", "- $ 20.942"); tocar("Revisar"); hay("sin anotar"); tocar("Está bien", "De dónde sale"); hay("Ajuste de diciembre"); tocar("Volver", "←"); hay("Diciembre 2026", bitacora.calculo.Textos.plata(fijo))
+    }
+
+    @Test fun `ajustes - todos los grupos abren, entran y guardan`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); pasar(t, p); abrir(p); tocar("Ajustes")
+        tocar("Viáticos", "Porcentaje"); tocar("1", "1", "Guardar"); hay("¿Desde cuándo rige?", "Si rige este mes: Con lo recibido, diciembre pasaría de"); tocar("Este mes"); hay("11%"); assertEquals(11.0, p.casa!!.reglasDe("2026-12").via, 0.0)
+        tocar("Cómo se pagan", "Monto por jornada", "Desde enero"); assertEquals(bitacora.calculo.Viatico.PORCENTAJE, p.casa!!.reglasDe("2026-12").viaTipo); assertEquals(bitacora.calculo.Viatico.POR_JORNADA, p.casa!!.reglasDe("2027-02").viaTipo); tocar("Volver")
+        tocar("Recargos", "Hora extra", "2", "0"); hay("La ley fija 50% en días comunes. Es menos."); tocar("Guardar"); hay("Lo que pusiste es menos."); tocar("Este mes"); assertEquals(20.0, p.casa!!.reglasDe("2026-12").ext, 0.0); tocar("Antigüedad y viáticos sobre", "Volver", "Volver")
+        tocar("Valor hora", "Cargar un valor a mano", "Escribir el valor nuevo"); tocar("4", "0", "0", "0"); hay("Es menos que el mínimo de la escala"); tocar("⌫", "⌫", "⌫", "⌫", "5", "2", "0", "0", ",", "5", "Guardar"); hay("$ 5.200,50 la hora"); tocar("Desde el 1 de diciembre"); assertEquals(5200.5, p.casa!!.valorEn(hoy), 0.0)
+        tocar("Categoría", "Supervisión"); hay("La hora pasaría a $ 5.002,21"); tocar("Dejar el valor como está"); assertEquals(5200.5, p.casa!!.valorEn(hoy), 0.0); tocar("Cómo se actualiza", "Solo a mano", "Zona desfavorable", "Volver", "Volver")
+        tocar("Días habituales", "Martes", "4", ",", "5", "Guardar"); assertEquals(4.5, p.casa!!.habituales[2]!!, 0.0); tocar("Hora de llegada", "+ 5 min", "Guardar"); assertEquals("08:05", p.casa!!.llegada); tocar("Volver")
+        tocar("Feriados", "enero →"); hay("Año Nuevo"); tocar("← diciembre", "Navidad", "Es un puente"); assertTrue(p.casa!!.feriados["2026-12-25"]!!.puente); tocar("Navidad", "Quitar"); assertFalse("2026-12-25" in p.casa!!.feriados); tocar("Volver")
+        tocar("Cómo pasan los datos", "2. Bluetooth", "Servidores"); hay("relay.damus.io", "De repuesto"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver"); assertFalse(p.casa!!.bluetooth)
+        tocar("Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Actualización", "Volver", "Antigüedad", "Volver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
+        tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Mi nombre"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
+        pasar(p, t); abrir(t); noHay("$"); hay("Mi diciembre"); tocar("Ayuda", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Cambié", "Volver", "Recordarme la salida"); hay("sí")
+    }
+
+    private fun escala(f: Double): Escala = bitacora.calculo.Escalas.INICIAL.mapValues { (_, p) -> Par(p.conRetiro?.let { bitacora.calculo.Calculo.r2(it * f) }, p.sinRetiro?.let { bitacora.calculo.Calculo.r2(it * f) }) }
+
+    @Test fun `la escala nueva se aplica sola, avisa a los dos y se puede volver atras`() {
+        val (t, p) = par(); pasar(p, t); Reloj.ahora = { java.time.LocalDateTime.parse("2027-01-04T10:00:00") }
+        abrir(p); hay("Falta el valor hora de enero"); tocar("Ver"); hay("Mientras tanto rige $ 4.518,27"); tocar("Volver")
+        val pedidos = ArrayList<String>(); Actualizador.fuente = object : Actualizador.Fuente { override fun escala(mes: String) = escala(1.02).also { pedidos += mes }; override fun feriados(anio: Int) = mapOf("2027-01-15" to Feriado("Feriado de ejemplo"), "2027-01-01" to Feriado("Año Nuevo")) }
+        Actualizador.correr(ctx); assertEquals(listOf("2027-01"), pedidos); assertEquals(4608.64, p.casa!!.valorEn("2027-01-04"), 0.0); assertEquals(4518.27, p.casa!!.valorEn("2026-12-31"), 0.0)
+        abrir(p); hay("La hora se actualizó sola"); noHay("Falta el valor hora"); tocar("Ver"); hay("Pasó todos los controles"); tocar("Entendido"); hay("Se agregó un feriado nacional"); tocar("Ver", "Entendido")
+        pasar(p, t); abrir(t); hay("Cambió el valor de tu hora"); tocar("Ver"); hay("Tu hora ahora vale $ 4.608,64. Antes valía $ 4.518,27."); tocar("Entendido"); noHay("Cambió el valor")
+        // Una que no cierra no se aplica; volver atrás restaura el valor.
+        Reloj.ahora = { java.time.LocalDateTime.parse("2027-02-02T10:00:00") }; Actualizador.aplicarEscala(ctx, p, escala(1.5), "2027-02"); assertEquals(4608.64, p.casa!!.valorEn("2027-02-02"), 0.0); abrir(p); hay("Llegó la escala de febrero, pero no cierra"); tocar("Ver", "Entendido")
+        Actualizador.aplicarEscala(ctx, p, escala(1.03), "2027-02"); assertTrue(p.casa!!.valorEn("2027-02-02") > 4608.64); abrir(p); tocar("Ver", "Volver al anterior"); assertEquals(4608.64, p.casa!!.valorEn("2027-02-02"), 0.0); assertTrue(p.casa!!.historial.last().startsWith("Se volvió"))
+    }
+
+    @Test fun `varias casas y personas - no se mezclan y no se esta en dos a la vez`() {
+        val (t, p) = par(); val eva = Datos.nuevo(ctx, Rol.ENVIA, "Ana", "Eva"); abrir(t); tocar("Llegué"); hay("Casa de Pablo"); tocar("Casa de Pablo"); hay("¿Cuál querés ver?", "Casa de Eva"); tocar("Casa de Eva"); hay("Son las 08:00")
+        son("09:00"); tocar("Llegué"); hay("Todavía figurás en Casa de Pablo"); tocar("Marcar la salida y entrar acá"); hay("Llegaste a las 09:00"); assertEquals("09:00", t.nodo.libro.vigente(hoy)!!.tramos.single().sale); assertTrue(eva.trabajando)
+        pasar(t, p); val otro = Datos.nuevo(ctx, Rol.RECIBE, "Pablo", "Luz", casa().copy(trabaja = "Luz")); abrir(otro); tocar("Luz  ▾"); hay("Entre todas las personas", "le pago"); assertEquals(4, Datos.vinculos(ctx).size)
+        tocar("Agregar otra"); hay("Otra casa donde trabajo"); tocar("Volver", "Ajustes", "Más", "Dejar de usar"); hay("¿Dejar de usar la app con Luz?"); tocar("Borrar de este teléfono"); assertEquals(3, Datos.vinculos(ctx).size)
+    }
+
+    @Test fun `quien trabaja contesta por los dias vacios y los feriados`() {
+        val (t, p) = par(); pasar(p, t); son("08:00", 25); abrir(t); hay("Hoy es feriado: Navidad", "Hoy es feriado. ¿Trabajás?"); tocar("Contestar", "No, es feriado"); hay("Anotado: viernes 25, fue feriado."); assertEquals(4.5, t.nodo.libro.vigente("2026-12-25")!!.horas, 0.0)
+        hay("El miércoles 2 no anotaste nada"); tocar("Contestar", "No trabajé"); hay("El viernes 4 no anotaste nada"); tocar("Contestar", "Sí, anotarlo", "Guardar", "Guardar"); assertEquals("12:30", t.nodo.libro.vigente("2026-12-04")!!.tramos.single().sale)
+    }
+
+    @Test fun `pasar con la camara y cambiar de telefono`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:00"); val j = Cuadros.Junta(); var b: ByteArray? = null
+        for (x in Cuadros.partir(t.nodo.llaves!!.cifrar("paquete", Sincro.mensaje(ctx, t)))) { assertEquals(x, leerQr(x)); b = j.sumar(x) ?: b }; Sincro.llego(ctx, p, p.nodo.llaves!!.abrir("paquete", b!!)!!, "un código en pantalla"); assertEquals(1, p.nodo.libro.dias().size)
+        assertEquals(t.nodo.invitacion("Ana").texto(), leerQr(t.nodo.invitacion("Ana").texto())); abrir(t); tocar("Ayuda", "Pasar mis horas", "Mostrar el mío"); hay("Que Pablo lo escanee")
+        // Pablo reinstala: arranca sin valores y le vuelven.
+        val p2 = pagador(null); assertNull(p2.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo")); pasar(p, t); assertNull(p2.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo")); abrir(p2); hay("Esperando los datos de Ana")
+        assertNull(t.nodo.vincular(p2.nodo.invitacion("Pablo").texto(), "Ana")); pasar(p2, t); pasar(t, p2); abrir(p2); hay("A pagar con lo recibido"); assertEquals(1, p2.nodo.libro.dias().size)
+    }
+    /** Con la cámara cada cuadro sale distinto; acá se imita girando un poco la imagen y cambiando el tamaño. */
+    private fun leerQr(t: String): String? {
+        val b = Codigos.imagen(t)
+        for (e in listOf(4.0, 4.7, 5.6)) for (g in listOf(0.0, 0.03, -0.05)) {
+            val w = (b.width * e * 1.15).toInt(); val c = Math.cos(g); val s = Math.sin(g)
+            val px = IntArray(w * w) { val x = it % w - w / 2.0; val y = it / w - w / 2.0; val u = ((x * c - y * s) / e + b.width / 2.0).toInt(); val v = ((x * s + y * c) / e + b.width / 2.0).toInt(); if (u in 0 until b.width && v in 0 until b.width) b.getPixel(u, v) else -1 }
+            Codigos.leer(com.google.zxing.RGBLuminanceSource(w, w, px))?.let { return it }
+        }
+        return null
+    }
+
+    @Test fun `los codigos se leen siempre`() { val r = java.util.Random(5); repeat(25) { val t = Cuadros.partir(ByteArray(300).also { r.nextBytes(it) }).single(); assertEquals(t, leerQr(t)) } }
+
+    @Test fun `el aviso de la jornada aparece, pregunta y se va`() {
+        val (t, _) = par(); t.cuaderno.llegar(hoy, "08:00", 1); val s = Robolectric.buildService(Jornada::class.java, Intent().putExtra("v", t.id)).create().startCommand(0, 1); val sh = shadowOf(s.get())
+        assertEquals("Estás trabajando", sh.lastForegroundNotification.extras.getString("android.title")); assertEquals("Me voy", sh.lastForegroundNotification.actions.single().title); assertEquals(t.id, Jornada.activa)
+        son("12:00"); s.withIntent(Intent("bitacora.app.ME_VOY").putExtra("v", t.id)).startCommand(0, 2); assertFalse(t.trabajando); assertEquals("Te fuiste", sh.lastForegroundNotification.extras.getString("android.title")); s.destroy(); assertEquals("", Jornada.activa)
+    }
+
+    @Test fun `con la app cerrada, las novedades avisan`() {
+        val (t, p) = par(); pasar(p, t); t.dia("2026-12-02", "08:00", "12:00", hoy); pasar(t, p); val nm = shadowOf(ctx.getSystemService(NotificationManager::class.java)); assertTrue(nm.allNotifications.any { it.extras.getString("android.title") == "Ana corrigió el miércoles 2" })
+    }
+}

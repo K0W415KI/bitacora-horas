@@ -1,0 +1,30 @@
+package bitacora.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+
+/** Avisos del sistema: lo que cambió mientras la app estaba cerrada. */
+object Avisos {
+    const val JORNADA = "jornada"
+    private const val NOVEDADES = "novedades"
+
+    fun canales(c: Context) {
+        c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
+            NotificationChannel(JORNADA, "Mientras trabajás", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(NOVEDADES, "Novedades", NotificationManager.IMPORTANCE_DEFAULT)))
+    }
+    fun abrir(c: Context, v: Vinculo?): PendingIntent = PendingIntent.getActivity(c, (v?.id ?: "").hashCode(), Intent(c, MainActivity::class.java).putExtra("v", v?.id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** [clave] identifica el aviso: uno nuevo con la misma clave reemplaza al anterior. Con la app a la vista no hace falta. */
+    fun mostrar(c: Context, v: Vinculo, clave: String, titulo: String, texto: String) {
+        if (Sincro.aLaVista) return
+        canales(c)
+        c.getSystemService(NotificationManager::class.java).notify("${v.id}-$clave", 2, Notification.Builder(c, NOVEDADES).setSmallIcon(R.drawable.ic_aviso).setContentTitle(titulo).setContentText(texto)
+            .setStyle(Notification.BigTextStyle().bigText(texto)).setContentIntent(abrir(c, v)).setAutoCancel(true).build())
+    }
+}
