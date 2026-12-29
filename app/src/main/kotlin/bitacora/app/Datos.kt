@@ -75,6 +75,11 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
         Nodo(rol, json("estado.json")?.let { Estado.de(it) } ?: Estado(), libro, json("casa.json")?.let { Casa.de(it) }, Boveda.actual.firmante(id), secretos) { guardar(it) }
     }
 
+    /** Los datos para el recibo: solo en el teléfono de quien paga, cifrados y fuera de lo que se envía. */
+    var recibo: DatosRecibo?
+        get() = archivo("recibo.bin").takeIf { it.exists() }?.let { f -> try { DatosRecibo.de(JSONObject(String(Boveda.actual.abrir(f.readBytes())))) } catch (e: java.security.GeneralSecurityException) { null } catch (e: JSONException) { null } }
+        set(x) { if (x != null) escribir("recibo.bin", Boveda.actual.cerrar(x.json().toString().toByteArray())) }
+
     private var escrito = -1; private var versionEscrita = -1
     private fun guardar(n: Nodo) {
         if (n.libro.asientos.size != escrito || cuadernoDe?.libro !== n.libro) { escribir("libro.jsonl", n.libro.lineas().toByteArray()); escrito = n.libro.asientos.size }

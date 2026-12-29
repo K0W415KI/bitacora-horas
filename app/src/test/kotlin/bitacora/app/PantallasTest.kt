@@ -45,6 +45,8 @@ class PantallasTest : Base() {
         pasar(t, p); pasar(p, t); abrir(p); foto("p1-principal"); tocar("Revisar"); foto("p2-revisar"); tocar("Volver", "De dónde sale"); foto("p3-detalle"); tocar("Volver", "Mes"); foto("p4-dias")
         tocar("Volver", "Ajustes"); foto("p5-ajustes"); tocar("Valor hora"); foto("p6-valor"); tocar("Cargar un valor a mano", "Escribir el valor nuevo"); foto("p7-numero"); tocar("Volver", "Volver", "Volver", "Días habituales"); foto("p8-habituales")
         abrir(t); tocar("Ajustes", "Pantalla"); foto("t10-pantalla"); tocar("En el centro", "Volver", "Volver"); foto("t11-calendario"); abrir(p); tocar("Ajustes", "Pantalla", "En el centro", "Volver", "Volver"); foto("p9-calendario")
+        p.recibo = DatosRecibo("Pérez Pablo", "20-12345678-6", "Calle Inventada 123, Buenos Aires", "Gómez Ana", "27-12345678-0"); val antes = p.casa!!; p.configurar { bitacora.calculo.Cuentas(it, p.nodo.libro).cerrar("2026-12", hoy) }
+        abrir(p); tocar("Mes", "Recibo de sueldo"); foto("p10-recibo"); tocar("Cambiar"); foto("p11-datos"); p.configurar { antes.copy(v = it.v + 1) }
         val n = Datos.nuevo(ctx, bitacora.nucleo.Rol.ENVIA, "Ana", "Eva"); abrir(n); tocar("Vincular con el teléfono de Eva"); foto("v1-buzon"); tocar("Usar el buzón"); foto("v2-codigo")
         tocar("Volver"); tocar("Casa de Eva"); foto("v3-elegir")
     }

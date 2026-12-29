@@ -6,15 +6,15 @@ Límites del dueño: el repo es público desde el 29/12 (lo decidió para que la
 
 ## Estado
 
-Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. Sigue usarla en jornadas reales.
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. La 0.8 suma el recibo de sueldo y corrige el turno que pasa la medianoche. Sigue usarla en jornadas reales.
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
-| `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 27 |
+| `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 30 |
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 46 |
+| `app/` | **La app**, para los dos papeles | 48 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -25,7 +25,9 @@ Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso s
 - **Escala de ARCA:** el lector entiende los doce PDF de 2026 y todos pasan los controles encadenados. `LectorEscalaTest`.
 - **Emulador de Android 11:** ver más abajo.
 - **Dos teléfonos reales** (29/12, datos inventados, conectados por cable): ver la tabla.
-- **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y el cierre de un mes en el teléfono (solo está en las pruebas automáticas).
+- **Emulador de Android 14** (0.8, datos inventados, con el reloj cambiado): turno de 21:10 a 02:06, con el aviso puesto toda la noche y la salida con un toque; y el recibo de un mes cerrado, guardado con el selector de archivos.
+- **PDF de las horas** guardado en el Motorola: bien.
+- **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y cerrar un mes y sacar su recibo en un teléfono real.
 
 ### Medido en dos teléfonos
 
@@ -103,7 +105,9 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Calendario** (`Trabaja.calendario`). El mismo para los dos papeles: oscuro es trabajado, suave es no trabajado, amarillo pide atención. Tocar un día lo abre.
 
-**Noche.** Una salida que faltaba, si es de anoche y pasaron menos de 16 horas, se parte en dos días a medianoche (`Cuaderno.salirDeAnoche`).
+**Noche.** Una salida que faltaba, si es de anoche y pasaron menos de 16 horas, se parte en dos días a medianoche (`Cuaderno.salirDeAnoche`). La primera parte se anota hasta las 23:59 y `Calculo` la cuenta hasta las 24. De madrugada la pantalla principal sigue en «Me voy» (`Trabaja.deNoche`), salvo que haya pasado mucho más que una jornada: ahí pregunta.
+
+**Recibo de sueldo** (`Recibo.kt`, y `recibo` en `Paga.kt`). Solo quien paga y solo con el mes cerrado: Mes, «Recibo de sueldo». Una hoja A4 con original y duplicado, y en junio y diciembre también el del aguinaldo. Nombres completos, CUIT, CUIL, domicilio y ART van en `recibo.bin`, cifrado, **nunca en `Casa`**, que viaja al otro teléfono. Desde el período mayo de 2026 el recibo obligatorio es el electrónico de ARCA (RG 5850/2026): la pantalla y el PDF lo dicen, y los números sirven para cargarlo ahí.
 
  Los APK listos para instalar están en `entrega/`; hay que reemplazarlos cuando cambie la app.
 

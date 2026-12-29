@@ -10,7 +10,7 @@ Falta que la revise un abogado y completar el nombre y el contacto de quien publ
 
 ## Qué guarda la app en el teléfono
 
-Los nombres que escriben las personas, los días y horas anotados, el valor de la hora y las reglas del cálculo, los cierres de cada mes, las claves del vínculo y, de paso, las últimas direcciones de internet del otro teléfono, para intentar conectarse directo. No guarda CUIL, domicilio ni ubicación.
+Los nombres que escriben las personas, los días y horas anotados, el valor de la hora y las reglas del cálculo, los cierres de cada mes, las claves del vínculo y, de paso, las últimas direcciones de internet del otro teléfono, para intentar conectarse directo. No guarda la ubicación. Solo si quien paga usa la app para hacer el recibo de sueldo, guarda además los nombres completos, CUIT y CUIL, el domicilio de la casa y la ART: quedan cifrados en su teléfono y no se envían a nadie, tampoco al otro teléfono.
 
 ## Cómo pasan los datos de un teléfono al otro
 
@@ -39,4 +39,4 @@ En «Ajustes», «Más», «Dejar de usar» borra ese vínculo del teléfono. Al
 
 ## Fuentes y alcance
 
-Los valores salen de las escalas que publica ARCA. La app no pertenece a ARCA ni al Estado. El cálculo es orientativo y no reemplaza un recibo de sueldo ni asesoramiento profesional.
+Los valores salen de las escalas que publica ARCA. La app no pertenece a ARCA ni al Estado. El cálculo es orientativo y no reemplaza el recibo de sueldo electrónico de ARCA ni asesoramiento profesional.

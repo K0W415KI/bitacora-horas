@@ -127,7 +127,9 @@ class Cuentas(val casa: Casa, val libro: Libro) {
     fun dias(mes: String): List<Dia> = libro.dias().filter { it.fecha.startsWith(mes) }
 
     fun ajustes(mes: String): Ajustes = casa.reglasDe(mes).let { r ->
-        Ajustes(casa.valores, r.ingreso, r.antPct, r.viaTipo, r.via, r.viaMonto, r.redondeo, casa.feriados, r.recFer, r.recDom, r.ext, r.tope, r.baseRec, r.pagaFer, r.pagaEnf, casa.unicas[mes] ?: 0.0)
+        // Un día anterior al primer valor cargado se paga con ese primero, igual que en [Casa.valorEn]: nunca a cero.
+        val primero = casa.valores.minByOrNull { it.desde }
+        Ajustes(casa.valores.map { if (it === primero) it.copy(desde = "0000-01-01") else it }, r.ingreso, r.antPct, r.viaTipo, r.via, r.viaMonto, r.redondeo, casa.feriados, r.recFer, r.recDom, r.ext, r.tope, r.baseRec, r.pagaFer, r.pagaEnf, casa.unicas[mes] ?: 0.0)
     }
 
     fun liquidar(mes: String, dias: List<Dia> = dias(mes)): Liquidacion = Calculo.liquidar(dias, ajustes(mes), fin(mes))

@@ -34,6 +34,31 @@ object Textos {
     fun plata(n: Double, decimales: Int = 0): String = (if (n < 0) "- " else "") + "$ " +
         String.format(java.util.Locale("es", "AR"), "%,.${decimales}f", abs(n))
 
+    /** «ciento cuatro mil setecientos diez con 91/100», para el recibo. */
+    fun enLetras(n: Double): String {
+        val c = Math.round(abs(n) * 100); val cent = c % 100
+        return entero(c / 100) + if (cent != 0L) " con %02d/100".format(cent) else ""
+    }
+    private val HASTA_29 = "cero un dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiún veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve".split(' ')
+    private val DECENAS = "treinta cuarenta cincuenta sesenta setenta ochenta noventa".split(' ')
+    private val CIENTOS = "ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos".split(' ')
+    private fun entero(n: Long): String = when {
+        n < 30 -> HASTA_29[n.toInt()]
+        n < 100 -> DECENAS[(n / 10 - 3).toInt()] + if (n % 10 != 0L) " y " + entero(n % 10) else ""
+        n == 100L -> "cien"
+        n < 1000 -> CIENTOS[(n / 100 - 1).toInt()] + resto(n % 100)
+        n < 1_000_000 -> (if (n / 1000 == 1L) "mil" else entero(n / 1000) + " mil") + resto(n % 1000)
+        else -> (if (n / 1_000_000 == 1L) "un millón" else entero(n / 1_000_000) + " millones") + resto(n % 1_000_000)
+    }
+    private fun resto(n: Long) = if (n == 0L) "" else " " + entero(n)
+
+    /** Un CUIT o CUIL como «20-12345678-6», o null si no tiene once números o no cierra su dígito de control. */
+    fun cuit(s: String): String? {
+        val x = s.filter { it.isDigit() }; if (x.length != 11 || s.any { !it.isDigit() && it !in "-. " }) return null
+        val z = 11 - "5432765432".indices.sumOf { (x[it] - '0') * ("5432765432"[it] - '0') } % 11
+        return if ((if (z == 11) 0 else z) == x[10] - '0') "${x.take(2)}-${x.substring(2, 10)}-${x[10]}" else null
+    }
+
     fun numero(n: Double): String = java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols(java.util.Locale("es", "AR"))).format(n)
     fun dia(semana: Int): String = DIAS[semana - 1]
 

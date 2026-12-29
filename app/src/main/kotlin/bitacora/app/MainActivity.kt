@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private var avisoDesde = 0L; private var avisoDe: String? = null
     var deshacer = ""
     /** Las pruebas la reemplazan: el Android simulado no sabe hacer PDF. */
+    var recibo: (java.io.OutputStream, Vinculo, String, Boolean) -> Unit = Recibo::escribir
     var informe: (java.io.OutputStream, Vinculo, String) -> Unit = Informe::escribir
     /** Qué hacer con «atrás». null en la pantalla principal. */
     var atras: (() -> Unit)? = null
@@ -234,17 +235,17 @@ class MainActivity : Activity() {
 
     // Guardar un archivo donde la persona elija
 
-    /** De quién y de qué mes es el PDF. Se recuerda aparte: Android puede cerrar la app mientras se elige la carpeta. */
+    /** De quién, de qué mes y qué PDF es: las horas, el recibo o el del aguinaldo. Se recuerda aparte: Android puede cerrar la app mientras se elige la carpeta. */
     private var pdfDe: String? = null
-    fun guardarPdf(nombre: String, mes: String) {
-        pdfDe = "${v.id} $mes"
+    fun guardarPdf(nombre: String, mes: String, que: String = "horas") {
+        pdfDe = "${v.id} $mes $que"
         try { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE, nombre), 3) } catch (e: RuntimeException) { listo("Este teléfono no tiene dónde guardar archivos.") }
     }
     @Deprecated("Alcanza para un solo uso, sin bibliotecas")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
         val u = data?.data; val de = pdfDe?.split(' '); pdfDe = null; val x = de?.let { Datos.conId(this, it[0]) }
-        if (requestCode == 3 && resultCode == RESULT_OK && u != null) listo(if (x?.casa == null) "No se pudo guardar el archivo." else try { contentResolver.openOutputStream(u)!!.use { informe(it, x, de[1]) }; "Guardado." } catch (e: java.io.IOException) { "No se pudo guardar el archivo." })
+        if (requestCode == 3 && resultCode == RESULT_OK && u != null) listo(if (x?.casa == null) "No se pudo guardar el archivo." else try { contentResolver.openOutputStream(u)!!.use { if (de[2] == "horas") informe(it, x, de[1]) else recibo(it, x, de[1], de[2] == "aguinaldo") }; "Guardado." } catch (e: java.io.IOException) { "No se pudo guardar el archivo." })
     }
 
     private companion object { const val DURA = 2 * 60_000L }

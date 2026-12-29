@@ -56,7 +56,7 @@ class PagaTest : Base() {
     @Test fun `cerrar el mes y pasar la diferencia al siguiente`() {
         val (t, p) = par(); for (d in listOf("02", "04", "07", "09", "11")) t.dia("2026-12-$d", "08:00", "12:30"); pasar(t, p); son("20:00", 31)
         abrir(p); tocar("Mes", "Cerrar diciembre"); hay("Todavía no se puede cerrar diciembre", "días sin novedades"); tocar("Volver")
-        for (d in listOf("14", "16", "18", "21", "23", "28", "30")) t.dia("2026-12-$d", "08:00", "12:30"); pasar(t, p); abrir(p); tocar("Mes", "Cerrar diciembre", "Cerrar diciembre"); hay("Diciembre quedó cerrado.", "Diciembre, cerrado"); tocar("Mes"); hay("Guardar en PDF")
+        for (d in listOf("14", "16", "18", "21", "23", "28", "30")) t.dia("2026-12-$d", "08:00", "12:30"); pasar(t, p); abrir(p); tocar("Mes", "Cerrar diciembre", "Cerrar diciembre"); hay("Diciembre quedó cerrado.", "Diciembre, cerrado"); tocar("Mes"); hay("Recibo de sueldo")
         val fijo = p.casa!!.cierres.getValue("2026-12").total
         Reloj.ahora = { java.time.LocalDateTime.parse("2027-01-04T10:00:00") }; t.cuaderno.borrar("2026-12-30", ms("2027-01-04")); pasar(t, p)
         a.aviso = ""; abrir(p); hay("Enero", "- $ 20.942"); tocar("Revisar"); hay("sin anotar"); tocar("Está bien", "De dónde sale"); hay("Ajuste de diciembre"); tocar("Volver", "Mes", "Mes anterior"); hay("Diciembre 2026", bitacora.calculo.Textos.plata(fijo))
@@ -218,6 +218,11 @@ class PagaTest : Base() {
         assertEquals("¿A qué hora te fuiste?", aviso(s2, "title")); assertTrue("no se inventa la hora", t.trabajando); s2.destroy()
     }
 
+    @Test fun `de madrugada la puerta sigue abierta y se sale con un toque`() {
+        val t = trabajadora(); son("21:00", 13); abrir(t); tocar("Llegué"); son("02:00"); abrir(t); hay("Llegaste ayer a las 21:00", "Me voy"); noHay("Falta la salida"); noHay("Llegué")
+        tocar("Me voy"); hay("Anotamos tu salida: hoy, 02:00.", "Listo por hoy"); assertEquals(5.0, t.horasDelMes("2026-12"), 0.0); tocar("Borrar esta salida"); hay("Llegaste ayer a las 21:00")
+    }
+
     @Test fun `trabajar de noche - la salida es del dia siguiente`() {
         val t = trabajadora(); son("21:00", 13); abrir(t); tocar("Llegué"); son("06:00"); abrir(t); hay("Falta la salida del domingo 13"); tocar("Contestar", "Recién ahora, 06:00"); hay("Anotamos tu salida: hoy, 06:00.", "Diciembre, hasta hoy", "9 h")
         tocar("Borrar esta salida"); assertNull(t.nodo.libro.vigente(hoy)); assertNull(t.nodo.libro.vigente("2026-12-13")!!.tramos.single().sale)
@@ -257,6 +262,20 @@ class PagaTest : Base() {
         val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); pasar(t, p); Datos.elegir(ctx, p); val uno = Robolectric.buildActivity(MainActivity::class.java).setup(); a = uno.get(); tocar("De dónde sale", "Guardar en PDF")
         val estado = android.os.Bundle(); uno.saveInstanceState(estado).pause().stop().destroy(); val dos = Robolectric.buildActivity(MainActivity::class.java).create(estado).start(); a = dos.get(); var hecho = ""; a.informe = { _, x, m -> hecho = "${x.id} $m" }
         val u = android.net.Uri.parse("content://prueba/x.pdf"); shadowOf(ctx.contentResolver).registerOutputStream(u, java.io.ByteArrayOutputStream()); shadowOf(a).receiveResult(shadowOf(uno.get()).nextStartedActivityForResult.intent, android.app.Activity.RESULT_OK, Intent().setData(u)); dos.resume(); hay("Guardado."); assertEquals("${p.id} 2026-12", hecho)
+    }
+
+    @Test fun `el recibo de un mes cerrado pide los datos una vez y suma justo`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); t.dia("2026-12-09", "08:00", "12:00"); pasar(t, p); p.configurar { bitacora.calculo.Cuentas(it, p.nodo.libro).cerrar("2026-12", hoy) }
+        abrir(p); tocar("Mes", "Recibo de sueldo"); hay("Tus datos para el recibo"); tocar("Seguir"); hay("Completá los datos.")
+        escribir("Pérez Pablo", "20-12345678-9", "Calle 1"); tocar("Seguir"); hay("no es válido"); escribir("Pérez Pablo", "20123456786", "Calle 1"); tocar("Seguir"); hay("Los datos de Ana")
+        escribir("Gómez Ana", "27-12345678-0"); tocar("Seguir"); hay("Recibo de diciembre", "8 h 30 min", "Total"); assertEquals("20-12345678-6", p.recibo!!.cuit)
+        for (x in listOf(false, true)) assertEquals(Recibo.total(p, "2026-12", x), Recibo.conceptos(p, "2026-12", x).sumOf { it.second }, 0.005)
+        assertEquals(p.cuentas!!.total("2026-12"), Recibo.total(p, "2026-12", false), 0.0)
+        assertFalse("los datos del recibo no viajan", "12345678" in String(Sincro.mensaje(ctx, p)))
+        var hecho = ""; a.recibo = { _, _, m, ag -> hecho = "$m $ag" }; val u = android.net.Uri.parse("content://prueba/r.pdf")
+        for ((boton, espera) in listOf("Guardar el recibo" to "2026-12 false", "Recibo\ndel aguinaldo" to "2026-12 true")) {
+            shadowOf(ctx.contentResolver).registerOutputStream(u, java.io.ByteArrayOutputStream()); tocar(boton); shadowOf(a).receiveResult(shadowOf(a).nextStartedActivityForResult.intent, android.app.Activity.RESULT_OK, Intent().setData(u)); assertEquals(espera, hecho); hay("Guardado."); tocar("Mes", "Recibo de sueldo")
+        }
     }
 
     @Test fun `el tamano de la letra se elige en los ajustes de los dos papeles`() {

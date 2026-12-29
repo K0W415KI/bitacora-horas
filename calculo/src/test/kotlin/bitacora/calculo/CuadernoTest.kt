@@ -90,4 +90,18 @@ class CuadernoTest {
         assertEquals("Lunes 14", Textos.largo(hoy)); assertEquals("domingo 13", Textos.bajo("2026-12-13")); assertEquals("diciembre", Textos.mes(hoy))
         assertEquals("4 h", Textos.horas(4.0)); assertEquals("30 min", Textos.horas(0.5)); assertEquals("0 h", Textos.horas(0.0)); assertEquals("103 h 30 min", Textos.horas(103.5))
     }
+    @Test fun `la medianoche no se come el ultimo minuto`() {
+        val d = Dia("2026-12-13", Tipo.TRABAJO, listOf(Tramo("21:00", "23:59")))
+        for (r in Redondeo.values()) assertEquals(3.0, Calculo.horasDia(d, r), 0.0)
+    }
+
+    @Test fun `el total en letras y el digito del CUIT`() {
+        for ((n, t) in listOf(380035.0 to "trescientos ochenta mil treinta y cinco", 104710.91 to "ciento cuatro mil setecientos diez con 91/100", 21001.0 to "veintiún mil un", 100.0 to "cien", 1000.05 to "mil con 05/100", 1_000_000.0 to "un millón", 2_131_516.0 to "dos millones ciento treinta y un mil quinientos dieciséis")) assertEquals(t, Textos.enLetras(n))
+        assertEquals("20-12345678-6", Textos.cuit("20 12345678 6")); for (m in listOf("20-12345678-9", "2012345678", "", "20-12345678-6x")) assertNull(Textos.cuit(m))
+    }
+    @Test fun `un dia anterior al primer valor hora no se paga a cero`() {
+        val casa = Casa.nueva("Ana", "Pablo", Categoria.CUIDADO, true, "2023-06-01", "2026-12-14", Escalas.MES_INICIAL, Escalas.INICIAL); val l = Libro(); val c = Cuaderno(l) {}
+        c.anotarDia("2026-11-30", "08:00", "12:00", hoy, "08:00", 1)
+        assertEquals(Calculo.r2(4 * casa.valorEn("2026-11-30")), Cuentas(casa, l).liquidar("2026-11").basico, 0.0)
+    }
 }

@@ -52,9 +52,12 @@ class Trabaja(private val a: MainActivity) {
         }
     }
 
+    /** Entró anoche y puede seguir adentro. Si pasó mucho más que una jornada, lo probable es que se haya olvidado: ahí se pregunta. */
+    private fun deNoche(): Dia? = c.deAnoche(Reloj.hoy(), hora())?.takeIf { !v.demasiado(it.tramos.last().entra) }
+
     /** Hoy: la puerta en el centro y un solo botón grande. Abajo, cómo va el mes y lo que falte. */
     fun principal(animar: Boolean = true) {
-        val hoy = Reloj.hoy(); val dia = c.dia(hoy); val adentro = c.enCurso(hoy); val hecho = dia != null && !adentro; val n = v.nodo; val enCentro = a.inicio.calendario
+        val hoy = Reloj.hoy(); val dia = c.dia(hoy); val noche = deNoche(); val adentro = c.enCurso(hoy) || noche != null; val hecho = dia != null && !adentro; val n = v.nodo; val enCentro = a.inicio.calendario
         val pared = if (adentro) Paleta.profundo else Paleta.salmon; val sobre = if (adentro) Color.WHITE else Paleta.sobreSalmon
         val col = k.pantalla(arriba = pared, abajo = Paleta.fondo, relleno = false, animar = animar, barra = a.barra(Lugar.HOY)).apply { setBackgroundColor(pared); setPadding(0, k.dp(16), 0, k.dp(16)) }
         // La pared no tiene relleno a los costados: el piso del dibujo llega de borde a borde.
@@ -62,7 +65,7 @@ class Trabaja(private val a: MainActivity) {
 
         val feriado = v.casa?.feriados?.get(hoy)
         poner(a.encabezado(Textos.largo(hoy), v.titulo, sobre))
-        when { adentro -> "Llegaste a las ${dia!!.tramos.last().entra}"; feriado != null && !feriado.puente -> "Hoy es feriado: ${feriado.nombre}"; else -> "" }.let { if (it.isNotEmpty()) poner(k.texto(it, 17f, 500, sobre)) }
+        when { noche != null -> "Llegaste ayer a las ${noche.tramos.last().entra}"; adentro -> "Llegaste a las ${dia!!.tramos.last().entra}"; feriado != null && !feriado.puente -> "Hoy es feriado: ${feriado.nombre}"; else -> "" }.let { if (it.isNotEmpty()) poner(k.texto(it, 17f, 500, sobre)) }
 
         val rotulo = if (adentro) "Me voy" else "Llegué"
         if (enCentro) { poner(a.inicio.mes(hoy.take(7), faltan(hoy.take(7))) { miMes(hoy.take(7)) }); col.addView(k.resorte()) }
@@ -82,7 +85,7 @@ class Trabaja(private val a: MainActivity) {
 
         // Lo secundario, en un renglón: corregir lo que se acaba de marcar o deshacerlo.
         val otras = listOfNotNull(
-            when { adentro -> k.enlace("Llegué antes", sobre) { llegueAntes(hoy, dia!!) }; hecho && dia!!.tipo == Tipo.TRABAJO -> k.enlace("Volví a entrar", sobre) { entrar() }; hecho -> k.enlace("Al final trabajo", sobre) { entrar() }; else -> null },
+            when { noche != null -> null; adentro -> k.enlace("Llegué antes", sobre) { llegueAntes(hoy, dia!!) }; hecho && dia!!.tipo == Tipo.TRABAJO -> k.enlace("Volví a entrar", sobre) { entrar() }; hecho -> k.enlace("Al final trabajo", sobre) { entrar() }; else -> null },
             if (a.aviso.isNotEmpty() && a.deshacer.isNotEmpty() && c.sePuedeDeshacer) k.enlace(a.deshacer, sobre) { a.hacer { synchronized(n) { c.deshacer(Reloj.ms()) } } } else null)
         if (otras.isNotEmpty()) poner(k.fila(*otras.onEach { it.textSize = 16f; it.setPadding(0, 0, 0, 0) }.toTypedArray<View>(), arriba = 8))
         fun nota(s: String) = k.texto(s, if (a.aviso.isNotEmpty()) 17f else 15f, 500, sobre, 12).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; if (a.aviso.isEmpty()) tag = Kit.OPCIONAL }
@@ -104,7 +107,7 @@ class Trabaja(private val a: MainActivity) {
         if (valor.isNotEmpty() && casa?.veMonto == true) add(Falta("Cambió el valor de tu hora", "Ver") {
             val col = a.hoja("Cambió el valor de tu hora", valor); a.pie(col, k.boton("Entendido") { v.p.edit().remove("valorNuevo").apply(); a.inicio() }, volver = false)
         })
-        c.abiertos(hoy).let { l -> l.firstOrNull()?.let { d -> add(Falta("Falta la salida del ${Textos.bajo(d.fecha)}") { preguntarSalida(l) }) } }
+        c.abiertos(hoy).filter { it.fecha != deNoche()?.fecha }.let { l -> l.firstOrNull()?.let { d -> add(Falta("Falta la salida del ${Textos.bajo(d.fecha)}") { preguntarSalida(l) }) } }
         casa?.let { k0 -> bitacora.calculo.Cuentas(k0, v.nodo.libro).sinContestar(v.nodo.estado.respuestas).firstOrNull()?.let { f -> add(Falta("${v.otro} pregunta por el ${Textos.bajo(f)}") { responder(f) }) } }
         if (casa != null && c.dia(hoy) == null && Calculo.esFeriado(v.cuentas!!.ajustes(hoy.take(7)), hoy)) add(Falta("Hoy es feriado. ¿Trabajás?") {
             val col = a.hoja("Hoy es feriado. ¿Trabajás?", casa.feriados[hoy]!!.nombre)
@@ -166,7 +169,7 @@ class Trabaja(private val a: MainActivity) {
     }
 
     private fun tocarPuerta() {
-        val hoy = Reloj.hoy(); if (!c.enCurso(hoy)) { entrar(); return }
+        val hoy = Reloj.hoy(); if (deNoche() != null) { a.hacer { synchronized(v.nodo) { c.salirDeAnoche(hoy, hora(), hora(), Reloj.ms()) } }; return }; if (!c.enCurso(hoy)) { entrar(); return }
         val dia = c.dia(hoy)!!; val entra = dia.tramos.last().entra
         if (v.demasiado(entra)) {
             // Pasó mucho más que una jornada: puede que se haya olvidado de marcar la salida.

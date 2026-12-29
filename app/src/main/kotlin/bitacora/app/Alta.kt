@@ -58,12 +58,12 @@ class Alta(private val a: MainActivity) {
     }
 
     /** Pide uno o dos textos. Corta y arriba, para que entre completa por encima del teclado. */
-    fun pedirTextos(titulo: String, campos: List<Pair<String, String>>, volver: () -> Unit, guardar: (List<String>) -> Unit) {
-        val col = a.hoja(titulo, volver = volver); val c = campos.map { (r, x) -> campo(col, r, x) }
+    fun pedirTextos(titulo: String, campos: List<Pair<String, String>>, volver: () -> Unit, max: Int = 24, opcionales: Set<Int> = emptySet(), revisar: (List<String>) -> String? = { null }, guardar: (List<String>) -> Unit) {
+        val col = a.hoja(titulo, volver = volver); val c = campos.map { (r, x) -> campo(col, r, x).apply { if (r.startsWith("CUI")) inputType = InputType.TYPE_CLASS_PHONE } }
         val error = k.texto("", 16f, 500, Paleta.rojo, 6); col.addView(error)
         fun seguir() {
-            val t = c.map { it.text.toString().trim().take(24) }; val falta = c.firstOrNull { it.text.isBlank() }
-            if (falta == null) guardar(t) else { error.text = if (t.size > 1) "Completá los nombres." else "Completá este dato."; falta.requestFocus() }
+            val t = c.map { it.text.toString().trim().take(max) }; val falta = c.filterIndexed { i, _ -> i !in opcionales }.firstOrNull { it.text.isBlank() }; val mal = if (falta == null) revisar(t) else null
+            if (falta != null) { error.text = if (max > 24) "Completá los datos." else if (t.size > 1) "Completá los nombres." else "Completá este dato."; falta.requestFocus() } else if (mal != null) error.text = mal else guardar(t)
         }
         // «Siguiente» y «Listo» del teclado hacen lo mismo que tocar la pantalla.
         c.forEach { it.imeOptions = if (it === c.last()) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT }

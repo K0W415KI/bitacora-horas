@@ -151,7 +151,7 @@ class Paga(private val a: MainActivity) {
     fun dias(m: String) {
         mesVisto = if (m == Reloj.mes()) "" else m; val q = v.cuentas!!; val falta = faltan(m); val cerrado = m in v.casa!!.cierres
         a.trabaja.calendario(nombre(m).replaceFirstChar { it.uppercase() } + if (m.take(4) != Reloj.hoy().take(4)) " ${m.take(4)}" else "", Textos.horas((v.casa!!.cierres[m]?.l ?: q.liquidar(m)).horas) + " · " + Textos.plata(q.total(m)), m, falta, false, ::dias, ::marcaDe,
-            listOf(k.opcion("De dónde sale", "") { detalle { dias(m) } }, if (cerrado) k.opcion("Guardar en PDF", "") { pdf() } else k.opcion("Cerrar ${nombre(m)}", "") { cerrar() })) { unDia(it) }
+            listOf(k.opcion("De dónde sale", "") { detalle { dias(m) } }, if (cerrado) k.opcion("Recibo de sueldo", "") { recibo(m) } else k.opcion("Cerrar ${nombre(m)}", "") { cerrar() })) { unDia(it) }
     }
 
     private fun unDia(f: String) {
@@ -173,7 +173,31 @@ class Paga(private val a: MainActivity) {
         if (t.isNotEmpty()) { val col = a.hoja("Todavía no se puede cerrar ${nombre(m)}", volver = volver); t.forEach { col.addView(k.texto("• $it", 17f, arriba = 12)) }; a.pie(col); return }
         val col = a.hoja("Cerrar ${nombre(m)}", (if (m == hoy.take(7) && hoy < Cuentas.fin(m)) "El mes todavía no terminó. Los días que falten van a pasar como ajuste al mes siguiente. " else "") + "Al cerrar, el total queda fijo y no se reabre. Lo que cambie después pasa como ajuste al mes siguiente.", volver)
         col.addView(k.tarjeta().apply { layoutParams = k.ancho(24); addView(k.dato("Total para ${v.otro}", Textos.plata(q.total(m), 2), true)); addView(k.dato("Horas", Textos.horas(q.liquidar(m).horas))) })
-        a.pie(col, k.boton("Cerrar ${nombre(m)}") { v.configurar { Cuentas(it, v.nodo.libro).cerrar(m, hoy) }; a.listo("${nombre(m).replaceFirstChar { it.uppercase() }} quedó cerrado.") })
+        a.pie(col, k.boton("Cerrar ${nombre(m)}") { v.configurar { Cuentas(it, v.nodo.libro).cerrar(m, hoy) }; a.listo("${nombre(m).replaceFirstChar { it.uppercase() }} quedó cerrado. El recibo se hace desde Mes.") })
+    }
+
+    // Recibo de sueldo
+
+    private fun recibo(m: String) {
+        val d = v.recibo; if (d == null || !d.completo) { datosRecibo(m); return }
+        val l = v.casa!!.cierres.getValue(m).l; val extras = Calculo.r2(Recibo.total(v, m, false) - l.basico - l.antiguedad)
+        val col = a.hoja("Recibo de ${nombre(m)}", "El recibo obligatorio se emite en ARCA, en «Personal de Casas Particulares». Estos son los números para cargar ahí.") { dias(m) }
+        col.addView(k.dato("Horas", Textos.horas(l.horas)).apply { layoutParams = k.ancho(16) }); col.addView(k.dato("Básico", Textos.plata(l.basico, 2))); col.addView(k.dato("Antigüedad", Textos.plata(l.antiguedad, 2)))
+        if (extras != 0.0) col.addView(k.dato("Recargos, viáticos y ajustes", Textos.plata(extras, 2)))
+        col.addView(k.dato("Total", Textos.plata(Recibo.total(v, m, false), 2), true))
+        a.pie(col, k.boton("Guardar el recibo") { a.guardarPdf("Recibo ${v.otro} $m.pdf", m, "recibo") },
+            if (Recibo.llevaAguinaldo(m)) k.fila(k.opcion("Recibo", "del aguinaldo") { a.guardarPdf("Recibo aguinaldo ${v.otro} $m.pdf", m, "aguinaldo") }, k.opcion("Cambiar", "los datos") { datosRecibo(m) }) else k.boton("Cambiar los datos", Estilo.TONAL) { datosRecibo(m) })
+    }
+
+    /** Se piden una sola vez, en dos pasos cortos, y no salen de este teléfono. */
+    private fun datosRecibo(m: String) {
+        val d = v.recibo ?: DatosRecibo("", "", "", "", ""); val mal = "Ese CUIT o CUIL no es válido. Revisá los once números."
+        a.alta.pedirTextos("Tus datos para el recibo", listOf("Tu apellido y nombre" to d.empleador, "CUIT o CUIL" to d.cuit, "Domicilio de la casa" to d.domicilio), { dias(m) }, 70, revisar = { if (Textos.cuit(it[1]) == null) mal else null }) { t ->
+            val n = d.copy(empleador = t[0], cuit = Textos.cuit(t[1])!!, domicilio = t[2]); v.recibo = n
+            a.alta.pedirTextos("Los datos de ${v.otro}", listOf("Su apellido y nombre" to n.trabaja, "CUIL" to n.cuil, "ART, si la sabés" to n.art), { datosRecibo(m) }, 70, setOf(2), { if (Textos.cuit(it[1]) == null) mal else null }) { x ->
+                v.recibo = n.copy(trabaja = x[0], cuil = Textos.cuit(x[1])!!, art = x[2]); recibo(m)
+            }
+        }
     }
 
     private fun pdf() { val m = mes; a.guardarPdf("Horas de ${v.otro} $m.pdf", m) }

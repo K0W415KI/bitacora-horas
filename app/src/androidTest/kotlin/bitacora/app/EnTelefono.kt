@@ -69,6 +69,12 @@ class EnTelefono : Instrumentation() {
         ver("leer la escala de ARCA") { LectorEscala.leer(context.assets.open("esc-12.pdf").readBytes()) == Escalas.MES_INICIAL to Escalas.INICIAL && LectorEscala.leer(context.assets.open("esc-11.pdf").readBytes())?.first == "2026-11" }
         ver("feriados") { Feriados.nacionales(2027).size == 16 }
         ver("PDF del mes") { ByteArrayOutputStream().also { Informe.escribir(it, p, hoy.take(7)) }.toByteArray().let { b -> if (String(b.copyOf(5)) == "%PDF-") "${b.size} bytes" else false } }
+        ver("recibo de sueldo") {
+            val m = bitacora.calculo.Cuentas.anterior(hoy.take(7)); for ((d, a, b) in listOf(Triple("02", "08:00", "12:30"), Triple("04", "08:00", "12:30"), Triple("09", "08:00", "17:30"))) t.cuaderno.anotarDia("$m-$d", a, b, hoy, "08:00", Reloj.ms())
+            Sincro.llego(c, p, p.nodo.llaves!!.abrir("paquete", t.nodo.llaves!!.cifrar("paquete", Sincro.mensaje(c, t)))!!, "prueba"); p.configurar { bitacora.calculo.Cuentas(it, p.nodo.libro).cerrar(m, hoy) }
+            p.recibo = DatosRecibo("Pérez Pablo", "20-12345678-6", "Calle Inventada 123, Buenos Aires", "Gómez Ana", "27-12345678-0", "Aseguradora de prueba"); Datos.soltar(); p = Datos.de(c, Rol.RECIBE).single()
+            java.io.File(c.filesDir, "recibo.pdf").also { f -> f.outputStream().use { Recibo.escribir(it, p, m, false) } }.length().let { "$it bytes, ${bitacora.calculo.Textos.plata(Recibo.total(p, m, false), 2)}" to (Recibo.total(p, m, false) > 0) }
+        }
         if (Red.hay(c) && args.getString("internet") == "si") {
             ver("escala, desde ARCA") { FuenteOficial.escala(Escalas.MES_INICIAL)?.second == Escalas.INICIAL }; ver("feriados, desde ArgentinaDatos") { FuenteOficial.feriados(2027)?.size }
             ver("buzón, ida y vuelta") { t.cuaderno.salir(hoy, "00:30", Reloj.ms()); Buzones.dejar(c, t, true) && Buzones.leer(c, p) && p.nodo.libro.vigente(hoy)!!.tramos.last().sale == "00:30" }

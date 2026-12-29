@@ -74,8 +74,11 @@ object Calculo {
     /** El valor vigente ese día. 0 si todavía no había ninguno. */
     fun valorEn(fecha: String, valores: List<Valor>): Double = valores.filter { it.desde <= fecha }.maxByOrNull { it.desde }?.valor ?: 0.0
 
+    /** Una jornada que pasa la medianoche se parte y su primera parte se anota hasta las 23:59: ese último minuto también se trabajó. */
+    private fun hasta(sale: String): Int = if (sale == "23:59") 1440 else minutos(sale)
+
     fun completo(d: Dia): Boolean = d.tipo != Tipo.TRABAJO || d.tramos.all { it.sale != null }
-    fun minutos(d: Dia): Int = d.tramos.sumOf { t -> t.sale?.let { minutos(it) - minutos(t.entra) } ?: 0 }
+    fun minutos(d: Dia): Int = d.tramos.sumOf { t -> t.sale?.let { hasta(it) - minutos(t.entra) } ?: 0 }
 
     /** Una entrada sin su salida no suma hasta que se complete. Si ese día hubo otra ya completa, esa sí cuenta. */
     fun horasDia(d: Dia, modo: Redondeo): Double = if (d.tipo != Tipo.TRABAJO) d.horas else redondear(minutos(d), modo)
@@ -90,7 +93,7 @@ object Calculo {
     fun esFeriado(c: Ajustes, fecha: String): Boolean = c.feriados[fecha]?.let { !it.puente } ?: false
 
     /** Horas trabajadas después de las 13, que el sábado llevan recargo. */
-    fun tras13(d: Dia): Double = d.tramos.sumOf { t -> t.sale?.let { max(0, minutos(it) - max(780, minutos(t.entra))) } ?: 0 } / 60.0
+    fun tras13(d: Dia): Double = d.tramos.sumOf { t -> t.sale?.let { max(0, hasta(it) - max(780, minutos(t.entra))) } ?: 0 } / 60.0
 
     /** [fin] es el último día del mes que se liquida: fija la antigüedad. */
     fun liquidar(dias: List<Dia>, c: Ajustes, fin: String): Liquidacion {

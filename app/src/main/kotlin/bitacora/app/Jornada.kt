@@ -164,7 +164,6 @@ class Jornada : Service() {
         /** Pone el aviso al día con lo anotado: lo muestra al llegar, lo cambia al irse. */
         fun actualizar(c: Context, v: Vinculo) {
             if (!v.adentro && activa != v.id) return
-            if (!Permisos.bluetooth(c) && Build.VERSION.SDK_INT >= 34) return // sin ese permiso Android 14 no permite este aviso
             try { c.startForegroundService(intento(c, v, null)) } catch (e: RuntimeException) { }
         }
     }
