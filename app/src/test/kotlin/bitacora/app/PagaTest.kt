@@ -74,7 +74,7 @@ class PagaTest : Base() {
         tocar("Cómo pasan los datos", "2. Bluetooth", "Servidores"); hay("nos.lol", "De repuesto: relay.damus.io"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver"); assertFalse(p.casa!!.bluetooth); assertTrue("los caminos no son parte de la cuenta", p.casa!!.historial.none { "Bluetooth" in it })
         tocar("Cómo se calcula", "Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Antigüedad", "Volver", "Volver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
         tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Actualización", "Volver", "Nombres"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
-        pasar(p, t); abrir(t); noHay("$"); hay("Mi diciembre"); tocar("Ayuda", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Cambié", "Volver", "Recordarme la salida"); hay("sí")
+        pasar(p, t); abrir(t); noHay("$"); hay("Mi diciembre"); tocar("Ayuda", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Cambié", "Volver", "Recordar la salida"); hay("sí")
     }
 
     private fun escala(f: Double): Escala = bitacora.calculo.Escalas.INICIAL.mapValues { (_, p) -> Par(p.conRetiro?.let { bitacora.calculo.Calculo.r2(it * f) }, p.sinRetiro?.let { bitacora.calculo.Calculo.r2(it * f) }) }
@@ -149,6 +149,11 @@ class PagaTest : Base() {
     @Test fun `en el PDF un renglon largo sigue abajo y no se sale de la hoja`() {
         val t = "Martes 29   08:00 a 09:00 y 10:00 a 11:00 y 12:00 a 13:00 y 14:00 a 15:00"; val r = Informe.partir(t, 30f) { it.length.toFloat() }
         assertTrue(r.size > 1); assertTrue(r.all { it.length <= 30 }); assertEquals(t, r.joinToString(" ")); assertEquals(listOf("corto"), Informe.partir("corto", 30f) { it.length.toFloat() })
+    }
+
+    @Test fun `un dia con muchas entradas entra en la pantalla`() {
+        val t = trabajadora(); for (h in 8..15) { son("%02d:00".format(h)); t.cuaderno.llegar(hoy, "%02d:00".format(h), ms(hoy, h)); t.cuaderno.salir(hoy, "%02d:30".format(h), ms(hoy, h)) }
+        son("16:00"); abrir(t); tocar("Mi diciembre", "Lunes 14"); hay("Entradas 5 a 8, de 8", "15:30"); tocar("Ver las anteriores"); hay("Entradas 1 a 4, de 8", "08:30"); tocar("Ver las últimas", "Volver")
     }
 
     @Test fun `guardar encima de lo que ya habia`() {

@@ -28,6 +28,13 @@ Para compilar: JDK 21, SDK de Android (plataforma 35, build-tools 35.0.0) y `loc
 
 Escanear los códigos (un teléfono frente al otro), aceptar los permisos si no se pueden tocar por adb, alejar los teléfonos y sacar la tarjeta o cambiar de red. Pedirlo de a una cosa por vez.
 
+## Trampas
+
+- Si el teléfono tiene clave, al apagar la pantalla se bloquea y hay que pedir que lo desbloqueen. `run-as` sigue leyendo los datos.
+- «Volví a entrar» no se anota en el mismo minuto de la salida: conviene confirmar que hay un asiento nuevo antes de medir.
+- Para no esperar los 15 minutos: `adb -s X shell cmd jobscheduler run -f bitacora.horas 7`. Eso mide el camino, no cada cuánto Android corre la tarea.
+- «Guardar en PDF» abre el selector de archivos, que muestra lo que haya en Descargas.
+
 ## Orden sugerido
 
 Las dos pantallas y la vinculación primero; después cada camino **solo**, apagando los otros en Ajustes, «Cómo pasan los datos», del teléfono de quien paga. Ese cambio tiene que llegar al otro teléfono antes de medir.

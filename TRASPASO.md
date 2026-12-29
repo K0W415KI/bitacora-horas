@@ -6,15 +6,15 @@ Límites del dueño: el repo es privado y sigue privado; no tocar otros repos, a
 
 ## Estado
 
-Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Sigue probarla en teléfonos reales y pulir.
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. La versión 0.3 se probó en dos teléfonos reales el 29/12; sigue usarla en jornadas reales.
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
 | `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 26 |
-| `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 16 |
+| `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 26 |
+| `app/` | **La app**, para los dos papeles | 31 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -24,7 +24,39 @@ Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso s
 - **Buzón, contra servidores públicos reales** (29/12, datos inventados): cinco de diez aceptaron y devolvieron todo, dos veces. Son los que quedaron en la lista. `BuzonRealTest` lo repite.
 - **Escala de ARCA:** el lector entiende los doce PDF de 2026 y todos pasan los controles encadenados. `LectorEscalaTest`.
 - **Emulador de Android 11:** ver más abajo.
-- **Nada se probó en teléfonos físicos:** Bluetooth, cámara, pantalla apagada, batería, internet directo entre dos redes, ni Android 12 o posterior.
+- **Dos teléfonos reales** (29/12, datos inventados, conectados por cable): ver la tabla.
+- **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y el cierre de un mes en el teléfono (solo está en las pruebas automáticas).
+
+### Medido en dos teléfonos
+
+Samsung A05 (Android 14) de quien trabaja y Motorola Edge 60 Fusion (Android 16) de quien paga. Cada camino solo, con los otros apagados. Es una medición por condición, no un promedio.
+
+| Camino | Condición | Tardó |
+|---|---|---|
+| Vincular | Con las dos cámaras | Bien |
+| WiFi | Al abrir la app de quien paga | 0,8 s |
+| WiFi | App a la vista, sin tocar nada | 12,4 s (como mucho, un minuto) |
+| WiFi | App cerrada y pantalla apagada | 3,1 s desde que corre la tarea, que Android corre cada 15 minutos. Se forzó; antes del arreglo no llegaba |
+| Bluetooth | Al abrir la app | 4,9 s |
+| Bluetooth | Las dos pantallas apagadas | 9,2 s |
+| Bluetooth | Proceso cerrado y pantalla apagada, «Me voy» | 4,2 s |
+| Bluetooth | Reposo profundo forzado | 3,5 s |
+| Buzón | Quien paga en modo avión, app cerrada y pantalla apagada | «Me voy» quedó en el buzón a los 17 s; con internet, 10,5 s desde que corre la tarea (forzada) |
+| Buzón | De quien paga a quien trabaja, app a la vista | 77 s |
+| Internet directo | Los dos en la misma WiFi | Conectó en la primera ronda |
+| Internet directo | Uno en datos móviles (IPv4 compartida de la operadora) y otro en WiFi, con direcciones recién pasadas | **0 de 6** |
+| Código en pantalla | Los dos en modo avión | Llegó; no se midió el tiempo |
+
+No se probó con los dos en datos móviles: el Samsung no tiene tarjeta.
+
+### Lo que enseñó la prueba
+
+- **Android 15 y posteriores cortan la red a una tarea de fondo que no declara que la usa** (`setRequiredNetworkType`). Sin eso, con la app cerrada no andaban WiFi, buzón ni internet, y no daba ningún error. Se ve en `dumpsys netpolicy`: `blocked=APP_BACKGROUND`.
+- **Con la pantalla apagada, el Motorola no oye la búsqueda en la WiFi**, ni con `MulticastLock`. Por eso cada vínculo usa siempre el mismo puerto y quien paga llama primero a la última dirección.
+- **El anuncio de Bluetooth cambia cuando hay algo nuevo.** Así la pausa después de un encuentro no hace perder un «Me voy».
+- **En la jornada siempre se atiende por WiFi**, aunque ese camino esté apagado en Ajustes; si no, volver a prenderlo no llegaba al otro teléfono.
+- **Una VPN dice que también es WiFi:** hay que pedir `NOT_VPN`.
+- En Windows, `File.renameTo` no reemplaza: se usa `Files.move`.
 
 ## Comandos
 
@@ -53,7 +85,7 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Caminos** (en `app/`):
 - `Jornada.kt`: mientras se trabaja, aviso fijo, anuncio por WiFi y Bluetooth e intento directo cada tres minutos si hay algo sin entregar. Tras «Me voy» sigue siete minutos; si el directo no alcanzó, deja en el buzón.
-- `Recepcion.kt`: quien paga busca por Bluetooth con la app cerrada; al encontrar prueba primero la WiFi. `Tarea`, cada 15 minutos, prueba WiFi y buzón (el buzón seguido solo si se espera algo).
+- `Recepcion.kt`: quien paga busca por Bluetooth con la app cerrada; al encontrar prueba primero la última dirección en la WiFi. `Tarea`, cada 15 minutos, prueba WiFi y buzón (el buzón seguido solo si se espera algo); una segunda tarea, sin red, solo rearma el Bluetooth.
 - `Internet.kt`: buzón e internet directo. `Sincro.kt` une todo; `Pendiente` insiste cuando vuelve internet.
 - `Alta.conCodigo`: pasar los datos con la cámara, en códigos que se muestran uno tras otro.
 
@@ -65,7 +97,8 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 ## Qué falta
 
-1. La prueba en los dos teléfonos reales. Conectados a una PC: [docs/PRUEBA-CON-PC.md](docs/PRUEBA-CON-PC.md). A mano: [docs/PRUEBA.md](docs/PRUEBA.md) para los caminos, y la app misma. Si internet directo conecta menos de la mitad de las veces, el plan dice sacarlo.
+1. **Decidir si se saca internet directo.** El plan pide que conecte al menos la mitad de 20 intentos; entre datos y WiFi dio 0 de 6. Con direcciones recién pasadas por el buzón tampoco conectó, y si el buzón anda, los datos ya llegaron.
+1. Jornadas reales sin cable: batería, reposo largo, y si Android corre la tarea cada 15 minutos. Guía: [docs/PRUEBA.md](docs/PRUEBA.md); con una PC, [docs/PRUEBA-CON-PC.md](docs/PRUEBA-CON-PC.md).
 2. Un mes en paralelo con el papel (etapa 6).
 3. Avisar si aparece una norma que modifica la ley del sector: está en el plan y **no está hecho**. No hay una fuente que una app pueda interpretar; habría que elegir cuál mirar.
 4. Contraste con recibos reales de octubre y noviembre: no van al repo. Se puede hacer cargando los valores en la app.
@@ -103,7 +136,7 @@ Para el emulador: `sdkmanager "emulator" "system-images;android-30;default;x86_6
 ## Riesgos que la prueba tiene que contestar
 
 - **Escaneo con la pantalla apagada.** En un foro de Nordic, un desarrollador cuenta que en un Xiaomi 12T y un OnePlus con Android 15 el escaneo con `PendingIntent` se frenó al apagar la pantalla, y que con `reportDelay` de 10 s volvió a funcionar, con demoras de hasta 5 minutos. Conviene probar las dos variantes y anotar cuál despertó la app.
-- **Red en reposo.** Android corta la red de las apps en Doze. Un servicio en primer plano queda exento; el teléfono que recibe no tiene uno.
+- **Red en reposo.** Android corta la red de las apps en Doze. Un servicio en primer plano queda exento; el teléfono que recibe no tiene uno. Con reposo forzado el Bluetooth llegó igual; WiFi y buzón en reposo no se midieron.
 - **Dirección guardada.** Para saber la IPv4 externa hay que consultar un servidor público (STUN), que ve esa dirección. Con la IP compartida de las operadoras es probable que la dirección guardada casi no sirva. Si solo conecta con la dirección recién pasada por el buzón, el camino directo aporta poco: el buzón ya entregaba los datos.
 
 ## Decisiones tomadas

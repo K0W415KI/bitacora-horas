@@ -269,16 +269,18 @@ class Trabaja(private val a: MainActivity) {
         }
     }
 
-    /** Un renglón por entrada del día, con su llegada y su salida. */
-    private fun corregir(f: String) {
-        val d = c.dia(f) ?: return a.inicio(); val col = a.hoja(Textos.largo(f), Textos.detalle(d) + if (d.noRecuerda) ". Queda para hablarlo con ${v.otro}." else "")
-        if (d.tipo == Tipo.TRABAJO) d.tramos.forEachIndexed { i, t ->
+    /** Un renglón por entrada del día, con su llegada y su salida. Si hay muchas van de a cuatro, empezando por las últimas. */
+    private fun corregir(f: String, hasta: Int = Int.MAX_VALUE) {
+        val d = c.dia(f) ?: return a.inicio(); val fin = minOf(hasta, d.tramos.size); val desde = maxOf(0, fin - 4); val muchas = d.tipo == Tipo.TRABAJO && d.tramos.size > 4
+        val col = a.hoja(Textos.largo(f), (if (muchas) "Entradas ${desde + 1} a $fin, de ${d.tramos.size}" else Textos.detalle(d)) + if (d.noRecuerda) ". Queda para hablarlo con ${v.otro}." else "")
+        if (d.tipo == Tipo.TRABAJO) d.tramos.withIndex().toList().subList(desde, fin).forEach { (i, t) ->
             col.addView(k.fila(
                 k.boton(k.dosRenglones("Llegada", t.entra)) { pedirHora("El ${Textos.bajo(f)}, ¿a qué hora llegaste?", emptyList(), t.entra) { h -> a.listo(cambiar(f, i, false, h)) } },
                 k.boton(t.sale?.let { k.dosRenglones("Salida", it) } ?: "Anotar la salida") {
                     val s = sugeridas(f, t.entra); pedirHora("El ${Textos.bajo(f)}, ¿a qué hora te fuiste?", if (t.sale == null) s else emptyList(), t.sale ?: s[s.size / 2]) { h -> a.listo(cambiar(f, i, true, h)) }
-                }, arriba = if (i == 0) 18 else 10))
+                }, arriba = if (i == desde) 18 else 10))
         }
+        if (muchas) col.addView(k.boton(if (desde > 0) "Ver las anteriores" else "Ver las últimas", Estilo.TONAL) { corregir(f, if (desde > 0) desde else Int.MAX_VALUE) })
         col.addView(k.boton(if (d.tipo == Tipo.TRABAJO) "No trabajé ese día" else "Cambiar lo que pasó", Estilo.TONAL) { queAnotamos(f) }); col.addView(k.resorte())
         col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { a.inicio() }, k.boton("Borrar este día", Estilo.PELIGRO) { a.hacer { synchronized(v.nodo) { c.borrar(f, Reloj.ms()) } } }))
     }
@@ -293,7 +295,7 @@ class Trabaja(private val a: MainActivity) {
             k.opcion("Copiar", "mis horas") { copiar(); nota.text = "Copiado. Lo podés pegar donde quieras." },
             if (n.vinculado) k.opcion("Pasar mis horas", "con un código") { a.alta.conCodigo { ayuda() } } else k.opcion("Vincular con", v.otro) { a.alta.buzon { a.alta.vincular() } },
             k.opcion("Buzón", if (v.casa?.buzon == false) "apagado por ${v.otro}" else if (n.estado.buzonMio) "encendido" else "apagado") { buzon() },
-            k.opcion("Recordarme la salida", if (Datos.marca(a, "recordar")) "sí" else "no") { Datos.marca(a, "recordar", !Datos.marca(a, "recordar")); ayuda() },
+            k.opcion("Recordar la salida", if (Datos.marca(a, "recordar")) "sí" else "no") { Datos.marca(a, "recordar", !Datos.marca(a, "recordar")); ayuda() },
             k.opcion("Cambié", "de teléfono") { cambie() },
             k.opcion("Los nombres", "") { a.alta.pedirTextos("Los nombres", listOfNotNull("Tu nombre" to v.yo, if (v.casa == null) "Nombre de quien te paga" to v.otro else null), { ayuda() }) { t -> v.yo = t[0]; if (t.size > 1) v.otro = t[1]; a.inicio() } },
             k.opcion("Agregar", "otra casa") { a.alta.agregar() },
