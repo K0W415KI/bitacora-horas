@@ -36,23 +36,40 @@ class Ajustes(private val a: MainActivity) {
 
     fun menu() {
         val col = a.hoja("Ajustes")
-        a.grilla(col, listOf(
-            k.opcion("Valor hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)) { valor() }, k.opcion("Antigüedad", n(Calculo.aniosAl(r.ingreso, Cuentas.fin(mes)) * r.antPct) + "%") { antiguedad() },
-            k.opcion("Viáticos", if (r.viaTipo == Viatico.PORCENTAJE) n(r.via) + "%" else Textos.plata(r.viaMonto) + " por día") { viaticos() }, k.opcion("Recargos", "fer. ${n(r.recFer)}%, extra ${n(r.ext)}%") { recargos() },
-            k.opcion("Feriados", casa.feriados.keys.count { it.startsWith(mes) }.let { if (it == 0) "ninguno este mes" else "$it este mes" }) { feriados(mes) }, k.opcion("Días habituales", if (casa.habituales.isEmpty()) "sin definir" else casa.habituales.keys.sorted().joinToString(" ") { Textos.dia(it).take(3).lowercase() }) { habituales() },
-            k.opcion("Redondeo", REDONDEOS.getValue(r.redondeo)) { redondeo() }, k.opcion("Aguinaldo y sumas", "${n(r.sacPct)}% del mejor mes") { aguinaldo() },
-            k.opcion("Feriado y enfermedad", "se pagan al ${n(r.pagaFer)}% y ${n(r.pagaEnf)}%") { licencias() }, k.opcion("Cómo pasan los datos", listOf(casa.wifi, casa.bluetooth, casa.directo, casa.buzon).count { it }.let { "$it de 4 caminos" }) { caminos() },
-            k.opcion("Actualización", if (casa.autoValor) "automática" else "a mano") { actualizacion() }, k.opcion("Qué ve ${v.otro}", if (casa.veMonto) "horas y monto" else "solo horas") { v.configurar { c -> c.con(if (c.veMonto) "${c.trabaja} ve solo las horas." else "${c.trabaja} ve las horas y el monto.") { copy(veMonto = !veMonto) } }; menu() },
-            k.opcion("Nombres", casa.nombre) { nombres() }, k.opcion("Más", "historial, personas") { mas() },
-        ), 10); a.pie(col)
+        listOf(
+            k.ajuste("Valor hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)) { valor() },
+            k.ajuste("Días habituales", if (casa.habituales.isEmpty()) "sin definir" else casa.habituales.keys.sorted().joinToString(" ") { Textos.dia(it).take(3).lowercase() }) { habituales() },
+            k.ajuste("Feriados", casa.feriados.keys.count { it.startsWith(mes) }.let { if (it == 0) "ninguno este mes" else "$it este mes" }) { feriados(mes) },
+            k.ajuste("Cómo se calcula", "recargos, viáticos…") { calculo() },
+            k.ajuste("Cómo pasan los datos", caminosEnUso().let { "$it de 4 caminos" }) { caminos() },
+            k.ajuste("Qué ve ${v.otro}", if (casa.veMonto) "horas y monto" else "solo horas") { v.configurar { c -> c.con(if (c.veMonto) "${c.trabaja} ve solo las horas." else "${c.trabaja} ve las horas y el monto.") { copy(veMonto = !veMonto) } }; menu() },
+            k.ajuste("Más", "nombres, historial…") { mas() },
+        ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
+        a.pie(col)
     }
+
+    /** Lo que se toca una vez y casi nunca más: las reglas con las que se saca la cuenta. */
+    private fun calculo() {
+        val col = a.hoja("Cómo se calcula", "Viene con lo que fija la ley.", ::menu)
+        listOf(
+            k.ajuste("Antigüedad", n(Calculo.aniosAl(r.ingreso, Cuentas.fin(mes)) * r.antPct) + "%") { antiguedad() },
+            k.ajuste("Viáticos", if (r.viaTipo == Viatico.PORCENTAJE) n(r.via) + "%" else Textos.plata(r.viaMonto) + " por día") { viaticos() },
+            k.ajuste("Recargos", "feriado ${n(r.recFer)}%, extra ${n(r.ext)}%") { recargos() },
+            k.ajuste("Feriado y enfermedad", if (r.pagaFer == r.pagaEnf) "se pagan al ${n(r.pagaFer)}%" else "al ${n(r.pagaFer)}% y ${n(r.pagaEnf)}%") { licencias() },
+            k.ajuste("Redondeo", REDONDEOS.getValue(r.redondeo)) { redondeo() },
+            k.ajuste("Aguinaldo y sumas", "${n(r.sacPct)}% del mejor mes") { aguinaldo() },
+        ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
+        a.pie(col)
+    }
+    private fun buzonPrendido() = casa.buzon && v.nodo.estado.buzonMio
+    private fun caminosEnUso() = listOf(casa.wifi, casa.bluetooth, casa.directo, buzonPrendido()).count { it }
 
     private fun mas() {
         val col = a.hoja("Más") { menu() }
         a.grilla(col, listOf(k.opcion("Historial", "de cambios") { historial(0) }, k.opcion("Agregar", "otra persona") { a.alta.agregar() },
             if (v.nodo.vinculado) k.opcion("Pasar los datos", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.alta.buzon { a.alta.vincular() } },
             k.opcion("${v.otro} cambió", "de teléfono") { val c = a.hoja("${v.otro} cambió de teléfono", "Con la app instalada en el teléfono nuevo, vinculalos otra vez. Le vuelven sus horas desde tu copia. El teléfono viejo deja de poder entrar.") { mas() }; a.pie(c, k.boton("Vincular el nuevo") { a.alta.vincular() }) },
-            k.opcion("Mi nombre", v.yo) { nombres() }, k.opcion("Dejar de usar", "con ${v.otro}") { quitar() }), 16)
+            k.opcion("Nombres", casa.nombre) { nombres() }, k.opcion("Actualización", if (casa.autoValor) "automática" else "a mano") { actualizacion() }, k.opcion("Dejar de usar", "con ${v.otro}") { quitar() }), 16)
         col.addView(k.texto("${v.otro} ve los valores y el historial. Los valores salen de las escalas que publica ARCA. Esta app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.", 15f, color = Paleta.suave, arriba = 16)); a.pie(col)
     }
     private fun quitar() = a.confirmar("¿Dejar de usar la app con ${v.otro}?", "Se borran de este teléfono sus horas, los cierres y los ajustes. Guardá antes los PDF que necesites. ${v.otro} conserva su copia.", "Borrar de este teléfono", { mas() }) { Datos.quitar(a, v); a.paga.mesVisto = ""; a.inicio() }
@@ -63,8 +80,8 @@ class Ajustes(private val a: MainActivity) {
         a.pie(col, *listOfNotNull(if (l.size > desde + 6) k.boton("Anteriores", Estilo.TONAL) { historial(desde + 6) } else null).toTypedArray())
     }
 
-    private fun nombres() = a.alta.pedirTextos("Los nombres", listOf("Quién trabaja" to casa.trabaja, "Quién paga" to casa.paga, "Nombre de la casa" to casa.nombre), { menu() }) { t ->
-        v.yo = t[1]; v.configurar { c -> c.con("Nombres: ${t[0]}, ${t[1]}, ${t[2]}.") { copy(trabaja = t[0], paga = t[1], nombre = t[2]) } }; menu()
+    private fun nombres() = a.alta.pedirTextos("Los nombres", listOf("Quién trabaja" to casa.trabaja, "Quién paga" to casa.paga, "Nombre de la casa" to casa.nombre), { mas() }) { t ->
+        v.yo = t[1]; v.configurar { c -> c.con("Nombres: ${t[0]}, ${t[1]}, ${t[2]}.") { copy(trabaja = t[0], paga = t[1], nombre = t[2]) } }; mas()
     }
 
     // Piezas: elegir de una lista, escribir un número con teclado propio, y desde cuándo rige
@@ -140,18 +157,18 @@ class Ajustes(private val a: MainActivity) {
     }
 
     private fun antiguedad() {
-        val col = a.hoja("Antigüedad", "Se actualiza sola al cumplirse cada año.", ::menu)
+        val col = a.hoja("Antigüedad", "Se actualiza sola al cumplirse cada año.", ::calculo)
         col.addView(k.opcion("Fecha de ingreso", fecha(r.ingreso)) { a.alta.fecha(r.ingreso, Reloj.hoy()) { f -> regla("Fecha de ingreso: ${fecha(f)}", volver = ::antiguedad) { it.copy(ingreso = f) } } }.apply { layoutParams = k.ancho(16) })
         col.addView(k.opcion("Por año cumplido", n(r.antPct) + "%") { pct("Antigüedad por año", r.antPct, 10.0, 1.0, "La norma fija 1% por año.", ::antiguedad) { copy(antPct = it) } }); a.pie(col)
     }
     private fun viaticos() {
-        val porc = r.viaTipo == Viatico.PORCENTAJE; val col = a.hoja("Viáticos", "Es un acuerdo entre ustedes.", ::menu)
+        val porc = r.viaTipo == Viatico.PORCENTAJE; val col = a.hoja("Viáticos", "Es un acuerdo entre ustedes.", ::calculo)
         col.addView(k.opcion("Cómo se pagan", if (porc) "porcentaje del básico" else "monto por jornada") { elegir("Cómo se pagan", "", listOf(Viatico.PORCENTAJE to "Porcentaje del básico", Viatico.POR_JORNADA to "Monto por jornada"), r.viaTipo, ::viaticos) { x -> regla("Viáticos: ${if (x == Viatico.PORCENTAJE) "porcentaje del básico" else "monto por jornada"}", volver = ::viaticos) { it.copy(viaTipo = x) } } }.apply { layoutParams = k.ancho(16) })
         if (porc) col.addView(k.opcion("Porcentaje", n(r.via) + "%") { pct("Viáticos", r.via, 100.0, 0.0, "", ::viaticos) { copy(via = it) } })
         else col.addView(k.opcion("Monto por jornada", Textos.plata(r.viaMonto, 2)) { numero("Viáticos por jornada", "", r.viaMonto, "$", 1e6, volver = ::viaticos, previa = { x -> previa(casa.conReglas(mes, "") { it.copy(viaMonto = x) }) }) { x -> regla("Viáticos por jornada: ${Textos.plata(x, 2)}", volver = ::viaticos) { it.copy(viaMonto = x) } } }); a.pie(col)
     }
     private fun recargos() {
-        val col = a.hoja("Recargos", "", ::menu)
+        val col = a.hoja("Recargos", "", ::calculo)
         a.grilla(col, listOf(k.opcion("Feriado trabajado", n(r.recFer) + "%") { pct("Feriado trabajado", r.recFer, 300.0, 100.0, "La ley fija 100% en feriados.", ::recargos) { copy(recFer = it) } }, k.opcion("Hora extra", n(r.ext) + "%") { pct("Hora extra en día común", r.ext, 300.0, 50.0, "La ley fija 50% en días comunes.", ::recargos) { copy(ext = it) } },
             k.opcion("Domingo y sábado tarde", n(r.recDom) + "%") { pct("Domingo, y sábado después de las 13", r.recDom, 300.0, 100.0, "La ley fija 100% esos días.", ::recargos) { copy(recDom = it) } },
             k.opcion("Extra después de", n(r.tope) + " h por día") { numero("Hora extra después de", "Cuántas horas por día son comunes.", r.tope, "h", 12.0, 1.0, ::recargos) { x -> regla("Hora extra después de ${n(x)} h", if (x > 8) "La jornada legal es de 8 horas." else "", ::recargos) { it.copy(tope = x) } } }))
@@ -159,14 +176,14 @@ class Ajustes(private val a: MainActivity) {
         col.addView(k.texto("Vienen con lo que fija la ley. Si la ley cambia hay que ajustarlos acá.", 15f, color = Paleta.suave, arriba = 12)); a.pie(col)
     }
     private fun licencias() {
-        val col = a.hoja("Feriado y enfermedad", "Qué parte del día se paga.", ::menu)
+        val col = a.hoja("Feriado y enfermedad", "Qué parte del día se paga.", ::calculo)
         col.addView(k.opcion("Feriado no trabajado", n(r.pagaFer) + "%") { pct("Feriado no trabajado", r.pagaFer, 100.0, 100.0, "Corresponde pagar el feriado completo.", ::licencias) { copy(pagaFer = it) } }.apply { layoutParams = k.ancho(16) })
         col.addView(k.opcion("Enfermedad", n(r.pagaEnf) + "%") { pct("Enfermedad", r.pagaEnf, 100.0, 100.0, "La ley mantiene el pago durante la enfermedad.", ::licencias) { copy(pagaEnf = it) } }); a.pie(col)
     }
-    private fun redondeo() = elegir("Redondeo", "Cómo se cuenta cada jornada.", listOf(Redondeo.CERCANA to "Media hora más cercana", Redondeo.ABAJO to "Media hora hacia abajo", Redondeo.EXACTO to "Minuto exacto"), r.redondeo, ::menu) { x -> regla("Redondeo: ${REDONDEOS.getValue(x)}", volver = ::menu) { it.copy(redondeo = x) } }
+    private fun redondeo() = elegir("Redondeo", "Cómo se cuenta cada jornada.", listOf(Redondeo.CERCANA to "Media hora más cercana", Redondeo.ABAJO to "Media hora hacia abajo", Redondeo.EXACTO to "Minuto exacto"), r.redondeo, ::calculo) { x -> regla("Redondeo: ${REDONDEOS.getValue(x)}", volver = ::calculo) { it.copy(redondeo = x) } }
 
     private fun aguinaldo() {
-        val u = casa.unicas[mes] ?: 0.0; val col = a.hoja("Aguinaldo y sumas", "El aguinaldo es una parte del mejor mes del semestre.", ::menu)
+        val u = casa.unicas[mes] ?: 0.0; val col = a.hoja("Aguinaldo y sumas", "El aguinaldo es una parte del mejor mes del semestre.", ::calculo)
         col.addView(k.opcion("Porcentaje del mejor mes", n(r.sacPct) + "%") { pct("Aguinaldo", r.sacPct, 100.0, 50.0, "La ley fija el 50%.", ::aguinaldo) { copy(sacPct = it) } }.apply { layoutParams = k.ancho(16) })
         col.addView(k.opcion("Mejor mes antes de usar la app", Textos.plata(casa.mejorMes, 2)) { numero("Mejor mes del semestre", "Si hubo uno mejor antes de empezar a usar la app.", casa.mejorMes, "$", 1e8, volver = ::aguinaldo) { x -> v.configurar { c -> c.con("Mejor mes del semestre: ${Textos.plata(x, 2)}.") { copy(mejorMes = x) } }; aguinaldo() } })
         if (mes !in casa.cierres) col.addView(k.opcion("Suma por única vez, ${nombre(mes)}", Textos.plata(u, 2)) { numero("Suma por única vez", "Se agrega solo al total de ${nombre(mes)}.", u, "$", 1e8, volver = ::aguinaldo) { x -> v.configurar { c -> c.con("Suma por única vez en ${nombre(mes)}: ${Textos.plata(x, 2)}.") { copy(unicas = unicas + (mes to x)) } }; aguinaldo() } }); a.pie(col)
@@ -175,7 +192,7 @@ class Ajustes(private val a: MainActivity) {
     private fun feriados(m: String) {
         val col = a.hoja("Feriados de ${nombre(m)}", "Los nacionales se agregan solos. Los provinciales y municipales, acá.", ::menu); val l = casa.feriados.filterKeys { it.startsWith(m) }.toSortedMap()
         if (l.isEmpty()) col.addView(k.texto("No hay ninguno este mes.", 16f, arriba = 16))
-        l.entries.take(6).forEachIndexed { i, (f, x) -> col.addView(k.renglon(k.texto(Textos.largo(f), 16f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) }, x.nombre + if (x.puente) ", puente" else "", "›") { feriado(f, x) }.apply { if (i == 0) layoutParams = k.ancho(14) }) }
+        l.entries.take(6).forEachIndexed { i, (f, x) -> col.addView(k.renglon(k.texto(Textos.largo(f), 16f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) }, x.nombre + if (x.puente && "puente" !in x.nombre.lowercase()) ", puente" else "", "›") { feriado(f, x) }.apply { if (i == 0) layoutParams = k.ancho(14) }) }
         a.pie(col, k.fila(k.boton("← ${nombre(Cuentas.anterior(m))}", Estilo.TONAL) { feriados(Cuentas.anterior(m)) }, k.boton("${nombre(Cuentas.siguiente(m))} →", Estilo.TONAL) { feriados(Cuentas.siguiente(m)) }), k.boton("Agregar un feriado", Estilo.TONAL) {
             a.alta.fecha(if (m == mes) Reloj.hoy() else "$m-01", null) { f -> a.alta.pedirTextos("Feriado del ${Textos.bajo(f)}", listOf("Nombre" to ""), { feriados(m) }) { t ->
                 elegir("¿De dónde es?", "", listOf("Provincial", "Municipal", "Nacional", "Acuerdo").map { it to it }, "", { feriados(m) }) { al -> v.configurar { c -> c.con("Feriado agregado: ${t[0]}, ${fecha(f).take(5)}.") { copy(feriados = feriados + (f to Feriado(t[0], al))) } }; feriados(f.take(7)) }
@@ -196,10 +213,9 @@ class Ajustes(private val a: MainActivity) {
     }
 
     private fun caminos() {
-        val c = casa; val col = a.hoja("Cómo pasan los datos", "La app prueba en este orden, sola.", ::menu); val sn = { x: Boolean -> if (x) "sí" else "no" }
-        fun op(t: String, x: Boolean, f: Casa.() -> Casa) = k.opcion(t, sn(x)) { v.configurar { it.con("$t: ${sn(!x)}.", f) }; Escaneo.armar(a); caminos() }
-        a.grilla(col, listOf(op("1. WiFi de la casa", c.wifi) { copy(wifi = !wifi) }, op("2. Bluetooth", c.bluetooth) { copy(bluetooth = !bluetooth) }, op("3. Internet, directo", c.directo) { copy(directo = !directo) }, op("4. Buzón cifrado", c.buzon) { copy(buzon = !buzon) }))
-        if (c.buzon) a.grilla(col, listOf(k.opcion("El buzón, en este teléfono", sn(v.nodo.estado.buzonMio)) { v.nodo.buzonMio(!v.nodo.estado.buzonMio); Sincro.cambio(a, v); caminos() }, k.opcion("Servidores", "del buzón") { servidores() }), 8)
+        val c = casa; val col = a.hoja("Cómo pasan los datos", "La app prueba en este orden, sola.", ::menu); val sn = { x: Boolean -> if (x) "sí" else "no" }; val buzon = buzonPrendido()
+        fun op(t: String, x: Boolean, f: Casa.() -> Casa) = k.ajuste(t, sn(x)) { v.configurar { it.con(f = f) }; Escaneo.armar(a); caminos() }
+        listOf(op("1. WiFi de la casa", c.wifi) { copy(wifi = !wifi) }, op("2. Bluetooth", c.bluetooth) { copy(bluetooth = !bluetooth) }, op("3. Internet, directo", c.directo) { copy(directo = !directo) }, k.ajuste("4. Buzón cifrado", sn(buzon)) { v.nodo.buzonMio(!buzon); v.configurar { it.con { copy(buzon = !buzon) } }; caminos() }, if (buzon) k.ajuste("Servidores del buzón", "") { servidores() } else null).filterNotNull().forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
         col.addView(k.texto(QUE_ES_EL_BUZON, 15f, color = Paleta.suave, arriba = 12)); if (!v.nodo.estado.buzonOtro) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que no se usa.", 15f, 500)); a.pie(col)
     }
     private fun servidores() {
@@ -211,7 +227,7 @@ class Ajustes(private val a: MainActivity) {
     private fun quitarServidor() { val l = Servidores.lista(a); val col = a.hoja("¿Cuál quitar?", volver = ::servidores); a.grilla(col, l.take(12).map { s -> k.opcion(s.removePrefix("wss://"), "") { Servidores.cambiar(a, l - s); servidores() } }); a.pie(col) }
 
     private fun actualizacion() {
-        val c = casa; val col = a.hoja("Actualización automática", "Una vez por día se busca la escala nueva y los feriados. Todo cambio avisa y se puede volver atrás.", ::menu); val nota = k.texto(Actualizador.ultima(a), 15f, color = Paleta.suave, arriba = 14)
+        val c = casa; val col = a.hoja("Actualización automática", "Una vez por día se busca la escala nueva y los feriados. Todo cambio avisa y se puede volver atrás.", ::mas); val nota = k.texto(Actualizador.ultima(a), 15f, color = Paleta.suave, arriba = 14)
         col.addView(k.opcion("Aplicar sola la escala nueva", if (c.autoValor) "sí" else "no") { v.configurar { it.con("Aplicar sola la escala: ${if (c.autoValor) "no" else "sí"}.") { copy(autoValor = !autoValor) } }; actualizacion() }.apply { layoutParams = k.ancho(16) })
         col.addView(k.opcion("Agregar solos los feriados nacionales", if (c.autoFeriados) "sí" else "no") { v.configurar { it.con("Agregar solos los feriados: ${if (c.autoFeriados) "no" else "sí"}.") { copy(autoFeriados = !autoFeriados) } }; actualizacion() })
         col.addView(k.opcion("Preguntarme si el aumento supera", n(c.salto) + "%") { numero("Preguntarme si el aumento supera", "", c.salto, "%", 50.0, 1.0, ::actualizacion) { x -> v.configurar { it.con("Tope de aumento sin preguntar: ${n(x)}%.") { copy(salto = x) } }; actualizacion() } })

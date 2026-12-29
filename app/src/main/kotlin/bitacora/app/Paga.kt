@@ -28,7 +28,7 @@ class Paga(private val a: MainActivity) {
         val q = v.cuentas!!; val hoy = Reloj.hoy(); val m = mes; val actual = m == hoy.take(7); val cierre = casa.cierres[m]; val l = cierre?.l ?: q.liquidar(m); val total = q.total(m)
         val col = k.pantalla(arriba = Paleta.profundo, abajo = Paleta.fondo, relleno = false, animar = animar).apply { setBackgroundColor(Paleta.profundo) }
         val arriba = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(10), k.dp(20), k.dp(14)) }
-        fun blanco(s: String, sp: Float, peso: Int = 400, arriba: Int = 4) = k.texto(s, sp, peso, Color.WHITE, arriba)
+        fun blanco(s: String, sp: Float, peso: Int = 400, arriba: Int = 4) = k.texto(s, sp, peso, Color.WHITE, arriba).apply { gravity = Gravity.CENTER }
         arriba.addView(k.enlace(v.otro + if (Datos.vinculos(a).size > 1) "  ▾" else "", Color.WHITE) { if (Datos.vinculos(a).size > 1) a.elegir() else a.ajustes.menu() }.apply { paintFlags = 0; textSize = 19f; typeface = k.letra(600); setSingleLine() })
         // El mes, con flechas para mirar los anteriores.
         val primero = minOf(casa.desde.take(7), v.nodo.libro.dias().firstOrNull()?.fecha?.take(7) ?: "9999")
@@ -152,7 +152,7 @@ class Paga(private val a: MainActivity) {
     }
 
     private fun unDia(f: String, enSemana: String) {
-        val l = v.nodo.libro; val d = l.vigente(f)!!; val col = a.hoja(Textos.largo(f), Textos.detalleOtro(d) + ". " + Textos.cuenta(d, v.redondeo(f.take(7)))) { dias(enSemana) }; val h = l.historial(f)
+        val l = v.nodo.libro; val d = l.vigente(f)!!; val col = a.hoja(Textos.largo(f), listOf(Textos.detalleOtro(d), Textos.cuenta(d, v.redondeo(f.take(7)))).filter { it.isNotEmpty() }.joinToString(" · ")) { dias(enSemana) }; val h = l.historial(f)
         if (l.dudosa(f)) col.addView(k.texto("Hora a revisar: el reloj del teléfono estaba cambiado cuando lo anotó.", 16f, 500, arriba = 12))
         col.addView(k.tarjeta().apply {
             layoutParams = k.ancho(16); addView(k.texto(if (h.size > 4) "Lo último que se anotó" else "Lo que se anotó", 15f, 600, arriba = 0))

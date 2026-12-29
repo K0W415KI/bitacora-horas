@@ -40,7 +40,7 @@ object Textos {
     private val QUE_PASO = mapOf(Tipo.FERIADO to "Fue feriado", Tipo.ENFERMA to "Falté por enfermedad", Tipo.VACACIONES to "Estuve de vacaciones", Tipo.NOVINO to "No trabajé")
     fun quePaso(t: Tipo): String = QUE_PASO[t] ?: ""
 
-    private fun tramos(d: Dia, llegaste: String) = d.tramos.joinToString(" y ") { if (it.sale != null) "${it.entra} a ${it.sale}" else "$llegaste ${it.entra}" }
+    private fun tramos(d: Dia, llegaste: String) = d.tramos.mapIndexed { i, t -> if (t.sale != null) "${t.entra} a ${t.sale}" else "${if (i == 0) llegaste else llegaste.lowercase()} ${t.entra}" }.joinToString(" y ")
 
     /** El día contado a quien trabaja. */
     fun detalle(d: Dia): String = when {

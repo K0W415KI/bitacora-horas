@@ -81,7 +81,7 @@ class TareasTest : Base() {
         abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy")
         son("14:00"); tocar("Volví a entrar")
         hay("Llegaste a las 14:00"); hay("Anotamos que volviste: 14:00.")
-        son("15:30"); tocar("Me voy"); hay("08:00 a 12:00 y 14:00 a 15:30"); hay("5 h 30 min")
+        son("15:30"); tocar("Me voy"); hay("08:00 a 12:00\n14:00 a 15:30"); hay("5 h 30 min")
         tocar("Mi diciembre"); tocar("Lunes 14"); hay("Llegada\n08:00"); hay("Salida\n12:00"); hay("Llegada\n14:00"); hay("Salida\n15:30")
     }
 
@@ -119,7 +119,7 @@ class TareasTest : Base() {
     @Test fun `copiar mis horas y cambio de dia`() {
         abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy"); tocar("Ayuda"); tocar("Copiar")
         val copiado = ctx.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
-        assertEquals("Diciembre 2026\nLunes 14: 08:00 a 12:00. 4 h\nTotal: 4 h", copiado)
+        assertEquals("Diciembre 2026\nLunes 14: 08:00 a 12:00, 4 h\nTotal: 4 h", copiado)
         son("08:05", dia = 15); abrir()
         hay("Martes 15 de diciembre"); hay("Son las 08:05"); hay("Llegué"); hay("Mi diciembre\n4 h"); assertEquals("Lunes 14", Textos.largo(hoy))
     }

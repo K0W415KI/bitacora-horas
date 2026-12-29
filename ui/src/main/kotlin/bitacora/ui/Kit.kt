@@ -156,6 +156,11 @@ class Kit(private val a: Activity) {
         setOnClickListener { alTocar() }
     }
 
+    /** Un ajuste: el nombre, cómo está ahora y una flecha. Uno por renglón, para leerlos de corrido. */
+    fun ajuste(nombre: String, valor: CharSequence, alTocar: () -> Unit): LinearLayout = renglon(texto(nombre, 16f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) }, valor, "›", alTocar).apply {
+        minimumHeight = dp(52); layoutParams = ancho(6); (getChildAt(1) as TextView).gravity = Gravity.END; contentDescription = "$nombre: $valor"
+    }
+
     /** Un dato con su valor a la derecha. [fuerte] para el total. */
     fun dato(nombre: CharSequence, valor: CharSequence, fuerte: Boolean = false): LinearLayout = LinearLayout(a).apply {
         gravity = Gravity.CENTER_VERTICAL; layoutParams = ancho(if (fuerte) 10 else 7)

@@ -59,7 +59,7 @@ object Escaneo {
      * Qué anuncios se esperan. El de «tengo algo nuevo», siempre, salvo un rato después de una falla. El otro
      * hace falta solo si hay algo para darle, o si pasó mucho desde el último encuentro.
      */
-    private fun buscados(c: Context): List<java.util.UUID> = System.currentTimeMillis().let { t -> Datos.de(c, Rol.RECIBE).filter { it.nodo.vinculado && it.casa?.bluetooth != false }.flatMap { v ->
+    internal fun buscados(c: Context): List<java.util.UUID> = System.currentTimeMillis().let { t -> Datos.de(c, Rol.RECIBE).filter { it.nodo.vinculado && it.casa?.bluetooth != false }.flatMap { v ->
         val k = v.nodo.llaves
         listOfNotNull(k?.takeIf { t >= v.p.getLong("falla", 0) }?.let { anuncioBt(it, true) }, k?.takeIf { t >= maxOf(v.p.getLong("falla", 0), v.p.getLong("pausa", 0)) && (v.nodo.pendiente || t - v.nodo.estado.recibido > SIN_NOVEDAD) }?.let { anuncioBt(it, false) })
     } }

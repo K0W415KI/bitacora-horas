@@ -95,7 +95,7 @@ object Actualizador {
         val cuales = nuevos.keys.sorted().take(4).joinToString(", ") { "${Textos.bajo(it)} de ${Textos.mes(it)}" } + if (nuevos.size > 4) " y ${nuevos.size - 4} más" else ""
         if (!casa.autoFeriados) { if (v.p.getString("ferAviso", "") != cuales) { v.p.edit().putString("ferAviso", cuales).apply(); avisar(c, v, "Hay feriados nacionales nuevos", "$cuales. Agregalos en Ajustes, Feriados. La carga automática está apagada.") }; return }
         v.configurar { x -> x.con("Feriados agregados solos: $cuales.") { copy(feriados = (feriados + nuevos).toSortedMap()) } }
-        avisar(c, v, if (nuevos.size == 1) "Se agregó un feriado nacional" else "Se agregaron feriados nacionales", "$cuales. Si ${v.otro} trabaja un feriado, se paga con recargo; los puentes no llevan.", antes = casa)
+        avisar(c, v, if (nuevos.size == 1) "Se agregó un feriado nacional" else "Se agregaron feriados nacionales", "${cuales.replaceFirstChar { it.uppercase() }}. Si ${v.otro} trabaja un feriado, se paga con recargo; los puentes no llevan.", antes = casa)
     }
 }
 

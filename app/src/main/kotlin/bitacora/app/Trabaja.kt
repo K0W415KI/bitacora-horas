@@ -76,7 +76,7 @@ class Trabaja(private val a: MainActivity) {
         if (hecho) {
             arriba.addView(k.resorte())
             arriba.addView(conMargen(k.tarjeta(Paleta.fondo, 22, 18).apply {
-                addView(k.etiqueta("✓ Hoy", Paleta.verde, Paleta.verdeSuave)); addView(k.texto(Textos.detalle(dia!!), 23f, 600, arriba = 10))
+                addView(k.etiqueta("✓ Hoy", Paleta.verde, Paleta.verdeSuave)); addView(k.texto(Textos.detalle(dia!!).let { if (dia.tramos.size == 2) it.replace(" y ", "\n") else it }, 23f, 600, arriba = 10))
                 Textos.cuenta(dia, redondeo(hoy)).let { if (it.isNotEmpty()) addView(k.texto(it, 17f, color = Paleta.suave, arriba = 4)) }
             }))
             arriba.addView(k.resorte()); puerta = 0f
@@ -232,7 +232,7 @@ class Trabaja(private val a: MainActivity) {
         if (domingo.toString() >= hoy) despues.visibility = View.INVISIBLE
         col.addView(LinearLayout(a).apply {
             layoutParams = k.ancho(10); gravity = Gravity.CENTER_VERTICAL; addView(antes)
-            addView(k.texto("Semana del ${lunes.dayOfMonth} al ${domingo.dayOfMonth}", 16f, 500, arriba = 0).apply { gravity = Gravity.CENTER; setSingleLine(); layoutParams = k.parte() }); addView(despues)
+            addView(k.texto(if (lunes.month == domingo.month) "Semana del ${lunes.dayOfMonth} al ${domingo.dayOfMonth}" else "Semana del ${lunes.dayOfMonth}/${lunes.monthValue} al ${domingo.dayOfMonth}/${domingo.monthValue}", 16f, 500, arriba = 0).apply { gravity = Gravity.CENTER; setSingleLine(); layoutParams = k.parte() }); addView(despues)
         })
         val dias = todos.filter { it.fecha >= lunes.toString() && it.fecha <= domingo.toString() }
         if (dias.size <= 4) col.addView(k.texto(if (dias.isEmpty()) "Esta semana no hay nada anotado." else vacio, 15f, color = Paleta.suave, arriba = 8))
@@ -338,7 +338,7 @@ class Trabaja(private val a: MainActivity) {
     }
     private fun copiar() {
         val hoy = Reloj.hoy(); val dias = c.delMes(hoy)
-        val t = "${Textos.mes(hoy).replaceFirstChar { it.uppercase() }} ${hoy.take(4)}\n" + dias.joinToString("\n") { d -> "${Textos.largo(d.fecha)}: ${Textos.detalle(d)}" + Textos.cuenta(d, redondeo(d.fecha)).let { if (it.isEmpty()) "" else ". $it" } } +
+        val t = "${Textos.mes(hoy).replaceFirstChar { it.uppercase() }} ${hoy.take(4)}\n" + dias.joinToString("\n") { d -> "${Textos.largo(d.fecha)}: ${Textos.detalle(d)}" + Textos.cuenta(d, redondeo(d.fecha)).let { if (it.isEmpty()) "" else ", $it" } } +
             "\nTotal: ${Textos.horas(v.horasDelMes(hoy.take(7)))}"
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Mis horas", t))
     }

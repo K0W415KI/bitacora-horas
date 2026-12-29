@@ -10,6 +10,7 @@ import bitacora.enlace.Cuadros
 import bitacora.nucleo.Rol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -62,17 +63,17 @@ class PagaTest : Base() {
     }
 
     @Test fun `ajustes - todos los grupos abren, entran y guardan`() {
-        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); pasar(t, p); abrir(p); tocar("Ajustes")
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); pasar(t, p); abrir(p); tocar("Ajustes", "Cómo se calcula")
         tocar("Viáticos", "Porcentaje"); tocar("1", "1", "Guardar"); hay("¿Desde cuándo rige?", "Si rige este mes: Con lo recibido, diciembre pasaría de"); tocar("Este mes"); hay("11%"); assertEquals(11.0, p.casa!!.reglasDe("2026-12").via, 0.0)
         tocar("Cómo se pagan", "Monto por jornada", "Desde enero"); assertEquals(bitacora.calculo.Viatico.PORCENTAJE, p.casa!!.reglasDe("2026-12").viaTipo); assertEquals(bitacora.calculo.Viatico.POR_JORNADA, p.casa!!.reglasDe("2027-02").viaTipo); tocar("Volver")
-        tocar("Recargos", "Hora extra", "2", "0"); hay("La ley fija 50% en días comunes. Es menos."); tocar("Guardar"); hay("Lo que pusiste es menos."); tocar("Este mes"); assertEquals(20.0, p.casa!!.reglasDe("2026-12").ext, 0.0); tocar("Antigüedad y viáticos sobre", "Volver", "Volver")
+        tocar("Recargos", "Hora extra", "2", "0"); hay("La ley fija 50% en días comunes. Es menos."); tocar("Guardar"); hay("Lo que pusiste es menos."); tocar("Este mes"); assertEquals(20.0, p.casa!!.reglasDe("2026-12").ext, 0.0); tocar("Antigüedad y viáticos sobre", "Volver", "Volver", "Volver")
         tocar("Valor hora", "Cargar un valor a mano", "Escribir el valor nuevo"); tocar("4", "0", "0", "0"); hay("Es menos que el mínimo de la escala"); tocar("⌫", "⌫", "⌫", "⌫", "5", "2", "0", "0", ",", "5", "Guardar"); hay("$ 5.200,50 la hora"); tocar("Desde el 1 de diciembre"); assertEquals(5200.5, p.casa!!.valorEn(hoy), 0.0)
         tocar("Categoría", "Supervisión"); hay("La hora pasaría a $ 5.002,21"); tocar("Dejar el valor como está"); assertEquals(5200.5, p.casa!!.valorEn(hoy), 0.0); tocar("Cómo se actualiza", "Solo a mano", "Zona desfavorable", "Volver", "Volver")
         tocar("Días habituales", "Martes", "4", ",", "5", "Guardar"); assertEquals(4.5, p.casa!!.habituales[2]!!, 0.0); tocar("Hora de llegada", "+ 5 min", "Guardar"); assertEquals("08:05", p.casa!!.llegada); tocar("Volver")
         tocar("Feriados", "enero →"); hay("Año Nuevo"); tocar("← diciembre", "Navidad", "Es un puente"); assertTrue(p.casa!!.feriados["2026-12-25"]!!.puente); tocar("Navidad", "Quitar"); assertFalse("2026-12-25" in p.casa!!.feriados); tocar("Volver")
-        tocar("Cómo pasan los datos", "2. Bluetooth", "Servidores"); hay("nos.lol", "De repuesto: relay.damus.io"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver"); assertFalse(p.casa!!.bluetooth)
-        tocar("Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Actualización", "Volver", "Antigüedad", "Volver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
-        tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Mi nombre"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
+        tocar("Cómo pasan los datos", "2. Bluetooth", "Servidores"); hay("nos.lol", "De repuesto: relay.damus.io"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver"); assertFalse(p.casa!!.bluetooth); assertTrue("los caminos no son parte de la cuenta", p.casa!!.historial.none { "Bluetooth" in it })
+        tocar("Cómo se calcula", "Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Antigüedad", "Volver", "Volver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
+        tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Actualización", "Volver", "Nombres"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
         pasar(p, t); abrir(t); noHay("$"); hay("Mi diciembre"); tocar("Ayuda", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Cambié", "Volver", "Recordarme la salida"); hay("sí")
     }
 
@@ -127,6 +128,20 @@ class PagaTest : Base() {
         val (t, _) = par(); t.cuaderno.llegar(hoy, "08:00", 1); val s = Robolectric.buildService(Jornada::class.java, Intent().putExtra("v", t.id)).create().startCommand(0, 1); val sh = shadowOf(s.get())
         assertEquals("Estás trabajando", sh.lastForegroundNotification.extras.getString("android.title")); assertEquals("Me voy", sh.lastForegroundNotification.actions.single().title); assertEquals(t.id, Jornada.activa)
         son("12:00"); s.withIntent(Intent("bitacora.app.ME_VOY").putExtra("v", t.id)).startCommand(0, 2); assertFalse(t.trabajando); assertEquals("Te fuiste", sh.lastForegroundNotification.extras.getString("android.title")); s.destroy(); assertEquals("", Jornada.activa)
+    }
+
+    @Test fun `despues de un encuentro se deja de buscar, pero lo nuevo se sigue esperando`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:00"); pasar(t, p); pasar(p, t); pasar(t, p); assertFalse(p.nodo.pendiente)
+        val nuevo = anuncioBt(p.nodo.llaves!!, true); val tranquilo = anuncioBt(p.nodo.llaves!!, false); assertNotEquals(nuevo, tranquilo)
+        Escaneo.pausar(ctx, p, true); assertEquals("un «Me voy» no se puede perder", listOf(nuevo), Escaneo.buscados(ctx))
+        p.p.edit().remove("encuentroT").commit(); p.configurar { c -> c.con { copy(veMonto = false) } }; assertEquals("en la pausa no se insiste con lo propio", listOf(nuevo), Escaneo.buscados(ctx))
+        Escaneo.sinPausa(ctx); assertEquals("con algo para darle, sirve cualquiera", listOf(nuevo, tranquilo), Escaneo.buscados(ctx))
+        Escaneo.pausar(ctx, p, false); assertTrue("después de una falla se espera", Escaneo.buscados(ctx).isEmpty())
+        Escaneo.sinPausa(ctx); p.configurar { c -> c.con { copy(bluetooth = false) } }; assertTrue(Escaneo.buscados(ctx).isEmpty())
+    }
+
+    @Test fun `guardar encima de lo que ya habia`() {
+        val (t, _) = par(); t.dia("2026-12-02", "08:00", "12:00"); t.dia("2026-12-04", "08:00", "12:30"); Datos.soltar(); assertEquals(2, Datos.vinculos(ctx).first { it.id == t.id }.nodo.libro.dias().size)
     }
 
     @Test fun `con la app cerrada, las novedades avisan`() {

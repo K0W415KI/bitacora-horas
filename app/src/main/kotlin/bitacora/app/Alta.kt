@@ -166,7 +166,7 @@ class Alta(private val a: MainActivity) {
         val v = a.v; val col = a.hoja("Listo, ya están vinculados", if (v.rol == Rol.ENVIA) "Lo que anotes le llega solo a ${v.otro}." else "${v.otro} anota sus horas y te llegan solas. Las horas las cambia ${v.otro}; vos podés preguntar y ajustar los valores.")
         val fondo = android.os.Build.VERSION.SDK_INT in 29..30 && v.rol == Rol.RECIBE
         if (Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a)) col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(16); addView(k.texto("Falta un permiso", 17f, 600, arriba = 0))
+            layoutParams = k.ancho(16); addView(k.texto("Un último paso", 17f, 600, arriba = 0))
             addView(k.texto(when {
                 android.os.Build.VERSION.SDK_INT >= 31 -> "El teléfono va a pedir «Dispositivos cercanos» y «Notificaciones». Con eso los dos se encuentran cuando están en la casa."
                 fondo -> "El teléfono va a pedir la ubicación, y después «Permitir todo el tiempo». En este Android hace falta para usar el Bluetooth. La app no usa tu ubicación."
