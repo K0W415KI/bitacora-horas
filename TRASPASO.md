@@ -6,15 +6,15 @@ Límites del dueño: el repo es público desde el 29/12 (lo decidió para que la
 
 ## Estado
 
-Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2, publicada ese mismo día, suma la actualización desde GitHub, probada en los dos. Sigue usarla en jornadas reales.
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. Sigue usarla en jornadas reales.
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
-| `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 26 |
+| `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 27 |
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 34 |
+| `app/` | **La app**, para los dos papeles | 46 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -97,7 +97,15 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Actualización** (`Actualizador.kt`). Una vez por día. La escala se aplica solo si pasa los controles; si no, pregunta. Nunca baja el valor sola, avisa a los dos y se puede volver atrás. Si pasaron varios meses sin leerla, el tope de aumento vale por cada mes. A los feriados trasladables se les aplica la regla de la Ley 27.399, porque la lista de un año futuro los trae en su fecha original.
 
-**Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. Imágenes en `docs/pantallas/`. Los APK listos para instalar están en `entrega/`; hay que reemplazarlos cuando cambie la app.
+**Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. También las repiten con la letra al máximo. Imágenes en `docs/pantallas/`.
+
+**Pantalla principal a elección** (`Inicio.kt`). Cada uno elige en Ajustes, «Pantalla», qué va en el centro (la puerta o el total, o el calendario) y hasta tres datos; se guarda por papel y no viaja al otro teléfono. Lo opcional lleva la marca `Kit.OPCIONAL`: si no entra, `Kit.Columna` lo saca antes de achicar la letra, y así nunca hay scroll. El tamaño de la letra (`Letra`, en `LaApp.kt`) se multiplica por el del teléfono.
+
+**Calendario** (`Trabaja.calendario`). El mismo para los dos papeles: oscuro es trabajado, suave es no trabajado, amarillo pide atención. Tocar un día lo abre.
+
+**Noche.** Una salida que faltaba, si es de anoche y pasaron menos de 16 horas, se parte en dos días a medianoche (`Cuaderno.salirDeAnoche`).
+
+ Los APK listos para instalar están en `entrega/`; hay que reemplazarlos cuando cambie la app.
 
 ## Qué falta
 
