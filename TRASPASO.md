@@ -14,32 +14,30 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 
 | Parte | Estado |
 |---|---|
-| `nucleo/`: vínculo, cifrado, firma, buzón, red local, conexión directa, registro y resumen | Escrito. En la sesión anterior compilaba (Kotlin 2.1.21) y pasaba sus 10 pruebas |
-| `nucleo/Mensajes.kt` y `MensajesTest.kt`: paquete del encuentro, direcciones y calendario de rondas | Escrito el 29/12. **Nunca compilado** |
-| Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Escrito el 29/12. **Nunca compilado ni ejecutado** |
+| `nucleo/`: vínculo, cifrado, firma, buzón, red local, conexión directa, registro, resumen, paquete del encuentro y calendario de rondas | Compila. **Pasan sus 13 pruebas** en computadora |
+| Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Compila. Lint: 0 errores. **Pasan 4 pruebas** en un Android simulado (Robolectric): primer uso de cada papel, resumen y compartir, aviso fijo de la jornada |
+| APK de prueba | Se genera: `prueba/build/outputs/apk/debug/prueba-debug.apk` (1,5 MB) |
 | `docs/PRUEBA.md`: pasos para instalar y hacer la prueba | Escrito |
-| APK | No existe todavía |
 
-Nada se probó en teléfonos ni contra servidores reales.
-
-**Lo primero que hay que hacer:** `sh gradlew :nucleo:test :prueba:assembleDebug` y corregir lo que no compile. El dueño pidió no ejecutar el código del traspaso hasta revisarlo: hace falta su visto bueno.
+**Nada se probó en teléfonos ni contra servidores reales.** El Android simulado no tiene Bluetooth, WiFi ni internet: esas pruebas confirman que las pantallas y el servicio no se caen, no que los datos pasen. Eso lo contesta la prueba en los dos teléfonos.
 
 ## Comandos
 
 ```
-gradle wrapper --gradle-version 8.14.9   # una vez: regenera gradle/wrapper/gradle-wrapper.jar, que no viajó en el traspaso
-sh gradlew :nucleo:test
-sh gradlew :prueba:assembleDebug         # deja prueba/build/outputs/apk/debug/prueba-debug.apk
+sh gradlew :nucleo:test :prueba:testDebugUnitTest   # 13 + 4 pruebas
+sh gradlew :prueba:assembleDebug                    # deja prueba/build/outputs/apk/debug/prueba-debug.apk
+sh gradlew :prueba:lintDebug
 node docs/prueba-calculo.js
 ```
 
-Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complemento de Android 8.11.1, compileSdk 35, OkHttp 4.12.0, org.json 20240303 (en el teléfono la trae Android).
+Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complemento de Android 8.11.1, compileSdk 35, OkHttp 4.12.0, org.json 20240303 (en el teléfono la trae Android), Robolectric 4.14.1 solo para pruebas.
 
 **Entorno en la nube:**
 
-- Maven Central contesta 429 (demasiados pedidos) cada tanto. Se resuelve esperando y reintentando.
-- `dl.google.com` ya está permitido en el entorno Default. El SDK se instala con `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"` y `ANDROID_HOME` apuntando a esa carpeta (o `sdk.dir` en `local.properties`).
+- Maven Central contesta 429 (demasiados pedidos) muy seguido, y un 429 hace que Gradle deje de buscar en los demás repositorios. Por eso `settings.gradle.kts` pone primero el repositorio de Google (solo para sus grupos) y el espejo de Maven Central que mantiene Google (`maven-central.storage-download.googleapis.com`). Robolectric baja su Android simulado del mismo espejo.
+- `dl.google.com` ya está permitido en el entorno Default. El SDK se instala con `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"`, y `local.properties` (no va al repo) lleva `sdk.dir=` con esa carpeta.
 - `prueba/prueba.keystore` es una clave **solo para pruebas** (contraseña `android`), guardada en el repo para que una versión nueva se instale encima de la anterior. La app definitiva se firma con otra, que no va al repo.
+- `android.useAndroidX=true` está solo porque lo piden las bibliotecas de prueba. La app no usa AndroidX.
 
 ## Qué hay en `prueba/`
 
@@ -60,6 +58,7 @@ Decisiones de esta etapa que conviene revisar al compilar y probar:
 - Una falla de WiFi se anota solo si el otro teléfono se acaba de ver por Bluetooth; si no, no encontrarlo puede ser que no esté.
 - El teléfono que recibe atiende el Bluetooth dentro de `goAsync()` con un bloqueo de 45 s, sin servicio en primer plano.
 - En Android 13 y posteriores se usa la devolución nueva de lectura GATT; en anteriores, la vieja.
+- La lista de servidores del buzón y los de STUN siguen sin verificar: desde este entorno no se llega a ellos.
 
 ## Qué hay en `nucleo/`
 
@@ -72,9 +71,8 @@ Decisiones de esta etapa que conviene revisar al compilar y probar:
 
 ## Qué falta
 
-1. Compilar, corregir y generar el APK (ver arriba).
-2. La prueba en los dos teléfonos reales, con [docs/PRUEBA.md](docs/PRUEBA.md).
-3. Con ese resultado, seguir con las etapas de PLAN.md en su orden: cálculo y registros, pantalla de quien trabaja, vinculación y envío, pantalla de quien paga.
+1. La prueba en los dos teléfonos reales, con [docs/PRUEBA.md](docs/PRUEBA.md). La hace el dueño.
+2. Con ese resultado, seguir con las etapas de PLAN.md en su orden: cálculo y registros, pantalla de quien trabaja, vinculación y envío, pantalla de quien paga.
 
 ## Riesgos que la prueba tiene que contestar
 
