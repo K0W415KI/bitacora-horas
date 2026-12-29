@@ -16,6 +16,7 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 |---|---|
 | `nucleo/`: vínculo, cifrado, firma, buzón, red local, conexión directa, registro, resumen, paquete del encuentro y calendario de rondas | Compila. **Pasan sus 13 pruebas** en computadora |
 | Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Compila. Lint: 0 errores. **Pasan 4 pruebas** en un Android simulado (Robolectric): primer uso de cada papel, resumen y compartir, aviso fijo de la jornada |
+| `calculo/`: cálculo del mes, controles de la escala y libro de registros (etapa 2 del plan) | Compila. **Pasan sus 7 pruebas**. Da lo mismo que el prototipo, al centavo, en 300 meses inventados y 27 controles de escala |
 | APK de prueba | Se genera: `prueba/build/outputs/apk/debug/prueba-debug.apk` (1,5 MB) |
 | `docs/PRUEBA.md`: pasos para instalar y hacer la prueba | Escrito |
 
@@ -24,10 +25,11 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 ## Comandos
 
 ```
-sh gradlew :nucleo:test :prueba:testDebugUnitTest   # 13 + 4 pruebas
+sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest   # 13 + 7 + 4 pruebas
 sh gradlew :prueba:assembleDebug                    # deja prueba/build/outputs/apk/debug/prueba-debug.apk
 sh gradlew :prueba:lintDebug
 node docs/prueba-calculo.js
+node docs/casos-calculo.js                           # rehace calculo/src/test/resources/casos.json desde el prototipo
 ```
 
 Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complemento de Android 8.11.1, compileSdk 35, OkHttp 4.12.0, org.json 20240303 (en el teléfono la trae Android), Robolectric 4.14.1 solo para pruebas.
@@ -69,10 +71,25 @@ Decisiones de esta etapa que conviene revisar al compilar y probar:
 - `Directo.kt`: sondas UDP simultáneas, rondas de 20 s con puerto distinto en cada una, y consulta STUN de la IPv4 externa.
 - `Registro.kt`: una línea por intento (camino, hora, resultado, demora, si llegó sin abrir la app, si la pantalla estaba apagada) y el resumen en palabras simples. No guarda direcciones IP.
 
+## Qué hay en `calculo/`
+
+Kotlin puro, sin Android. Todavía no lo usa ninguna pantalla.
+
+- `Calculo.kt`: `liquidar()` y sus piezas, copiadas paso a paso del prototipo y en el mismo orden de operaciones, con números `Double` como allá. Así da lo mismo al centavo.
+- `Escala.kt`: `controlar()` (los controles contra una lectura equivocada), mínimo, valor sugerido y `decidir()`, que es la única puerta por la que el valor cambia solo. Nunca lo baja.
+- `Libro.kt`: el registro que solo crece. Una corrección o un borrado son asientos nuevos, cada uno con la huella SHA-256 del anterior. La copia del otro teléfono acepta un asiento solo si encadena. El campo `firma` queda vacío hasta la etapa de vinculación.
+
+Pendiente de esta etapa, para cuando se junten las piezas:
+
+- El plan dice «con octubre y noviembre como pruebas». Esos meses son recibos reales y no van al repo: el contraste se hizo con casos inventados. Quien tenga los recibos puede cargarlos en el prototipo y comparar a mano.
+- Una escala repetida (la del mes anterior presentada como la nueva) pasa los controles si el mes declarado coincide. El control del mes depende de leer bien el mes del PDF.
+- Cada envío tiene que llevar completos el mes en curso y el anterior: falta definir cómo la copia verifica un tramo del libro sin tener el principio.
+
 ## Qué falta
 
 1. La prueba en los dos teléfonos reales, con [docs/PRUEBA.md](docs/PRUEBA.md). La hace el dueño.
-2. Con ese resultado, seguir con las etapas de PLAN.md en su orden: cálculo y registros, pantalla de quien trabaja, vinculación y envío, pantalla de quien paga.
+2. Etapa 3 del plan: la pantalla de quien trabaja, sobre `calculo/`.
+3. Etapas 4 y 5: vinculación y envío con los caminos que pasen la prueba; pantalla de quien paga, ajustes y actualización automática.
 
 ## Riesgos que la prueba tiene que contestar
 
