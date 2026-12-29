@@ -77,7 +77,7 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Sacar una versión nueva.** Subir `versionCode` y `versionName`, compilar con `sh gradlew test :app:assembleRelease` en la PC que tiene la clave, renombrar el resultado a `bitacora-horas.apk`, copiarlo a `entrega/` y crear el release con la etiqueta `v` + `versionName` y ese archivo: `gh release create v0.5 entrega/bitacora-horas.apk`. El nombre del archivo y el de la etiqueta no pueden cambiar: la app los busca así.
 
-**Cómo se actualiza la app** (`Version.kt`). Cada seis horas como mucho mira a qué etiqueta redirige `releases/latest`. Si es más nueva, aparece «Hay una versión nueva» en la pantalla principal, después de lo que falta anotar. La primera vez hay que dar el permiso de instalar y confirmar. Desde ahí, con Android 12 o posterior, se instala sola con la app cerrada, por WiFi y nunca en plena jornada. Google Play no permite esto: ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
+**Cómo se actualiza la app** (`Version.kt`). Cada seis horas como mucho mira a qué etiqueta redirige `releases/latest`. Si es más nueva, aparece «Hay una versión nueva» en la pantalla principal, después de lo que falta anotar. La primera vez hay que dar el permiso de instalar y confirmar. Desde ahí, con Android 12 o posterior, se instala sola por WiFi, con la pantalla apagada y nunca en plena jornada. Con la pantalla prendida, Play Protect puede abrir un cartel (pasó en el Motorola el 29/12). Google Play no permite esto: ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
 
 ## Cómo funciona
 

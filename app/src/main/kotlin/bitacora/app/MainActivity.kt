@@ -100,7 +100,7 @@ class MainActivity : Activity() {
         pie(col, k.boton("Actualizar") {
             if (bajando) return@boton
             if (!permitida()) try { startActivity(Version.permiso(this)) } catch (e: android.content.ActivityNotFoundException) { ajustesDelTelefono() }
-            else { bajando = true; nota.text = "Bajando…"; Version.actualizar(this, { x -> nota.text = if (x < 100) "Bajando… $x%" else "Lista. Si Android pregunta, tocá «Actualizar»." }) { x -> bajando = false; nota.text = x } }
+            else { bajando = true; nota.text = "Bajando…"; Version.actualizar(this, { x -> nota.text = if (x < 100) "Bajando… $x%" else "Lista. Si Android o Play Protect preguntan, aceptá. La app se cierra: volvé a abrirla." }) { x -> bajando = false; nota.text = x } }
         })
     }
     fun faltaVersion(): Falta? = Version.disponible(this)?.let { Falta("Hay una versión nueva", "Ver") { versionNueva() } }

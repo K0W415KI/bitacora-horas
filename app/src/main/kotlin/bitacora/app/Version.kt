@@ -22,7 +22,7 @@ import kotlin.concurrent.thread
  * actualización si está firmada con la misma clave que la instalada, así que un APK ajeno no puede entrar.
  *
  * La primera vez la persona toca «Actualizar» y confirma. Desde entonces la app figura como su propio instalador y,
- * en Android 12 y posteriores, se actualiza sola cuando nadie está trabajando, por WiFi y con la app cerrada.
+ * en Android 12 y posteriores, se actualiza sola cuando nadie está trabajando, por WiFi y con la pantalla apagada.
  */
 object Version {
     private const val RELEASES = "https://github.com/K0W415KI/bitacora-horas/releases"
@@ -84,8 +84,8 @@ object Version {
         if (!puede || molesta(c) || Red.wifi(c) == null || System.currentTimeMillis() - p(c).getLong("solaT", 0) < CADA) return
         p(c).edit().putLong("solaT", System.currentTimeMillis()).apply(); traer(c, v, { !molesta(c) }) { }
     }
-    /** Instalar cierra la app: no se hace en plena jornada ni mientras alguien la mira. */
-    private fun molesta(c: Context) = Sincro.aLaVista || Jornada.activa.isNotEmpty() || Datos.vinculos(c).any { it.trabajando }
+    /** Instalar cierra la app: no se hace en plena jornada. Y con la pantalla prendida Play Protect puede abrir un cartel encima de lo que la persona esté haciendo. */
+    fun molesta(c: Context) = c.getSystemService(android.os.PowerManager::class.java).isInteractive || Sincro.aLaVista || Jornada.activa.isNotEmpty() || Datos.vinculos(c).any { it.trabajando }
 
     /** Lo que hace el botón «Actualizar». [avance] y [falla] llegan en el hilo de la pantalla. */
     fun actualizar(c: Context, avance: (Int) -> Unit, falla: (String) -> Unit) {

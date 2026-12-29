@@ -167,6 +167,12 @@ class PagaTest : Base() {
         ctx.getSharedPreferences("version", 0).edit().putString("nueva", "0.1").commit(); assertNull("una más vieja no se ofrece", Version.disponible(ctx))
     }
 
+    @Test fun `no se actualiza sola con la pantalla prendida ni en plena jornada`() {
+        val luz = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.os.PowerManager::class.java)); val (t, _) = par()
+        luz.turnScreenOn(true); assertTrue(Version.molesta(ctx)); luz.turnScreenOn(false); assertFalse(Version.molesta(ctx))
+        t.cuaderno.llegar(hoy, "08:00", ms(hoy, 8)); assertTrue("en plena jornada", Version.molesta(ctx))
+    }
+
     @Test fun `guardar encima de lo que ya habia`() {
         val (t, _) = par(); t.dia("2026-12-02", "08:00", "12:00"); t.dia("2026-12-04", "08:00", "12:30"); Datos.soltar(); assertEquals(2, Datos.vinculos(ctx).first { it.id == t.id }.nodo.libro.dias().size)
     }
