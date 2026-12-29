@@ -71,6 +71,13 @@ class NucleoTest {
         assertNull(ClienteLan.pedir(v, InetSocketAddress(lo, 1), ByteArray(1), 500))
     }
 
+    @Test fun `en la casa cada vinculo tiene su puerto, y si esta ocupado usa otro`() {
+        assertEquals(v.puertoLan, Vinculo(codigo).puertoLan); assertTrue(v.puertoLan in 20_000 until 30_000)
+        ServidorLan(v, 0, { ByteArray(1) }, { }).use { a -> ServidorLan(v, a.puerto, { "hola".toByteArray() }, { }).use { b ->
+            assertTrue(a.puerto != b.puerto); assertEquals("hola", String(ClienteLan.pedir(v, InetSocketAddress(lo, b.puerto), ByteArray(1))!!))
+        } }
+    }
+
     private fun par(destinoB: Int? = null, codigoB: String = codigo, bloquear: Boolean = false): Pair<Conexion, Conexion> {
         val a = DatagramSocket(0, lo); val b = DatagramSocket(0, lo); val hasta = System.currentTimeMillis() + 1500
         lateinit var rb: Conexion

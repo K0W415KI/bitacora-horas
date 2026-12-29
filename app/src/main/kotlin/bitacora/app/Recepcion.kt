@@ -25,6 +25,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import bitacora.nucleo.ClienteLan
 import bitacora.nucleo.Rol
+import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -124,37 +125,53 @@ object Encuentro {
         val k = v.nodo.llaves ?: return
         val despierto = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bitacora:encuentro").apply { acquire(45_000) }
         try {
-            // La WiFi primero: es más rápida y no molesta al Bluetooth.
+            // La WiFi primero, si ya se sabe dónde está: es más rápida. Buscarlo en la red demoraría al Bluetooth, que ya lo tiene enfrente.
             var version = 0
-            val bien = porWifi(c, v) || Central.pedir(c, k, d, 20_000, { v.nodo.cambiar { e -> if (e.pide) e else e.copy(otroVersion = version) } }) { version = v.casa?.v ?: 0; atender(c, v, it, "Bluetooth") }
+            val bien = porWifi(c, v, buscar = false) || Central.pedir(c, k, d, 20_000, { v.nodo.cambiar { e -> if (e.pide) e else e.copy(otroVersion = version) } }) { version = v.casa?.v ?: 0; atender(c, v, it, "Bluetooth") }
             fin = SystemClock.elapsedRealtimeNanos(); Escaneo.pausar(c, v, bien)
         } finally { if (despierto.isHeld) despierto.release() }
     }
 
-    /** Devuelve si encontró al otro teléfono en la WiFi y se pasaron los datos. */
-    @Synchronized fun porWifi(c: Context, v: Vinculo): Boolean {
+    /**
+     * Devuelve si encontró al otro teléfono en la WiFi y se pasaron los datos. Primero lo llama donde estaba la
+     * última vez: es más rápido, y con la pantalla apagada muchos teléfonos no oyen la búsqueda.
+     */
+    @Synchronized fun porWifi(c: Context, v: Vinculo, buscar: Boolean = true): Boolean {
         val k = v.nodo.llaves ?: return false; if (v.casa?.wifi == false) return false
-        val red = Red.wifi(c) ?: return false; val destino = Nsd.buscar(c, k.nombreLan, 5_000) ?: return false
-        fun pedir() = ClienteLan.pedir(k, destino, 5_000, { red.bindSocket(it) }) { atender(c, v, it, "la WiFi de la casa") } != null
+        val red = Red.wifi(c) ?: return false
+        fun pedir(d: InetSocketAddress, ms: Int = 5_000) = ClienteLan.pedir(k, d, ms, { red.bindSocket(it) }) { atender(c, v, it, "la WiFi de la casa") } != null
         // Si le dejamos algo nuestro, una segunda vuelta trae la confirmación de que lo recibió.
-        return pedir().also { if (it && v.nodo.pendiente) pedir() }
+        fun pasar(d: InetSocketAddress, ms: Int) = pedir(d, ms).also { if (it && v.nodo.pendiente) pedir(d) }
+        val antes = v.p.getString("lan", null)?.split(' ')?.let { InetSocketAddress(it[0], it[1].toInt()) }
+        if (antes != null && pasar(antes, 2_500)) return true
+        if (!buscar) return false
+        val hallado = Nsd.buscar(c, k.nombreLan, 5_000) ?: return false
+        if (hallado == antes) return false
+        return pasar(hallado, 5_000).also { if (it) v.p.edit().putString("lan", "${hallado.address.hostAddress} ${hallado.port}").apply() }
     }
 }
 
-/** Cada 15 minutos, también con la app cerrada y después de reiniciar: vuelve a buscar por los caminos que correspondan. */
+/**
+ * Cada 15 minutos, también con la app cerrada y después de reiniciar: vuelve a buscar por los caminos que correspondan.
+ * Son dos tareas. La que usa la red lo tiene que declarar: desde Android 15, a una que no lo dice se le corta toda
+ * conexión con la app cerrada, incluso la WiFi de la casa. La otra corre aunque no haya red, para el Bluetooth.
+ */
 class Tarea : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
-        thread(name = "tarea") { try { correr(applicationContext) } catch (e: RuntimeException) { } finally { jobFinished(p, false) } }
+        thread(name = "tarea") { try { if (p.jobId == SIN_RED) Escaneo.armar(applicationContext) else correr(applicationContext) } catch (e: RuntimeException) { } finally { jobFinished(p, false) } }
         return true
     }
     override fun onStopJob(p: JobParameters): Boolean = false
 
     companion object {
-        private const val ID = 7
+        const val ID = 7
+        const val SIN_RED = 9
         fun programar(c: Context) {
             val js = c.getSystemService(JobScheduler::class.java) ?: return
-            if (Datos.vinculos(c).none { it.nodo.vinculado || it.rol == Rol.RECIBE }) { js.cancel(ID); return }
-            if (js.allPendingJobs.none { it.id == ID }) js.schedule(JobInfo.Builder(ID, ComponentName(c, Tarea::class.java)).setPeriodic(15 * 60_000L).setPersisted(true).build())
+            if (Datos.vinculos(c).none { it.nodo.vinculado || it.rol == Rol.RECIBE }) { js.cancel(ID); js.cancel(SIN_RED); return }
+            // Se compara la red y no solo el número, para reemplazar la que dejó programada una versión anterior.
+            @Suppress("DEPRECATION") fun poner(id: Int, red: Int) { if (js.allPendingJobs.none { it.id == id && it.networkType == red }) js.schedule(JobInfo.Builder(id, ComponentName(c, Tarea::class.java)).setPeriodic(15 * 60_000L).setRequiredNetworkType(red).setPersisted(true).build()) }
+            poner(ID, JobInfo.NETWORK_TYPE_ANY); poner(SIN_RED, JobInfo.NETWORK_TYPE_NONE)
         }
 
         /** Si hoy puede haber algo nuevo: está trabajando, o es un día habitual y todavía no se supo que terminó. */

@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import bitacora.calculo.NoSePuede
 import bitacora.nucleo.ServidorLan
+import bitacora.nucleo.puertoLan
 import java.io.IOException
 import kotlin.concurrent.thread
 
@@ -97,7 +98,7 @@ class Jornada : Service() {
     @Synchronized private fun caminos() {
         val x = v ?: return; val llaves = x.nodo.llaves ?: return; if (!viva) return
         if (x.casa?.wifi == false) sinWifi()
-        else if (lan == null) try { val s = ServidorLan(llaves, 0, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "la WiFi de la casa") }; lan = s; nsd = Nsd.anunciar(this, llaves.nombreLan, s.puerto) } catch (e: IOException) { }
+        else if (lan == null) try { val s = ServidorLan(llaves, llaves.puertoLan, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "la WiFi de la casa") }; lan = s; nsd = Nsd.anunciar(this, llaves.nombreLan, s.puerto) } catch (e: IOException) { }
         if (x.casa?.bluetooth == false) { periferico?.parar(); periferico = null } else bluetooth()
         periferico?.revisar()
     }

@@ -140,6 +140,12 @@ class PagaTest : Base() {
         Escaneo.sinPausa(ctx); p.configurar { c -> c.con { copy(bluetooth = false) } }; assertTrue(Escaneo.buscados(ctx).isEmpty())
     }
 
+    @Suppress("DEPRECATION") @Test fun `la tarea de fondo declara que usa la red y reemplaza a la que no lo decia`() {
+        par(); val js = ctx.getSystemService(android.app.job.JobScheduler::class.java); js.cancelAll()
+        js.schedule(android.app.job.JobInfo.Builder(Tarea.ID, android.content.ComponentName(ctx, Tarea::class.java)).setPeriodic(15 * 60_000L).build())
+        Tarea.programar(ctx); assertEquals(android.app.job.JobInfo.NETWORK_TYPE_ANY, js.getPendingJob(Tarea.ID)!!.networkType); assertEquals(android.app.job.JobInfo.NETWORK_TYPE_NONE, js.getPendingJob(Tarea.SIN_RED)!!.networkType)
+    }
+
     @Test fun `guardar encima de lo que ya habia`() {
         val (t, _) = par(); t.dia("2026-12-02", "08:00", "12:00"); t.dia("2026-12-04", "08:00", "12:30"); Datos.soltar(); assertEquals(2, Datos.vinculos(ctx).first { it.id == t.id }.nodo.libro.dias().size)
     }

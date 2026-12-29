@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import bitacora.nucleo.Directo
 import bitacora.nucleo.Dirs
 import java.io.IOException
@@ -86,9 +87,13 @@ object Nsd {
                 } catch (e: RuntimeException) { resolviendo.set(false) }
             }
         }
+        // Con la pantalla apagada la WiFi descarta los mensajes de búsqueda, salvo que se le pida lo contrario.
+        val oir = c.applicationContext.getSystemService(WifiManager::class.java)?.createMulticastLock("bitacora:busqueda")?.apply { setReferenceCounted(false); acquire() }
+        try {
         try { nsd.discoverServices(TIPO, NsdManager.PROTOCOL_DNS_SD, l) } catch (e: RuntimeException) { return null }
         try { listo.await(esperaMs, TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { }
         try { nsd.stopServiceDiscovery(l) } catch (e: RuntimeException) { }
         return r.get()
+        } finally { if (oir?.isHeld == true) oir.release() }
     }
 }

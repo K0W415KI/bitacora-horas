@@ -8,12 +8,15 @@ import java.net.ServerSocket
 import java.net.Socket
 import kotlin.concurrent.thread
 
+/** El puerto en la WiFi de la casa: siempre el mismo para cada vínculo, así se lo puede volver a llamar sin buscarlo. */
+val Llaves.puertoLan: Int get() = 20_000 + (nombreLan.substringAfterLast('-').toLong(16) % 10_000).toInt()
+
 /**
  * Intercambio por la red de la casa: quien recibe se conecta, lee un paquete cerrado y deja el acuse.
  * [paquete] arma el mensaje en el momento; [acuse] recibe la respuesta ya abierta.
  */
 class ServidorLan(private val v: Llaves, puerto: Int, private val paquete: () -> ByteArray, private val acuse: (ByteArray) -> Unit) : AutoCloseable {
-    private val s = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(puerto)) }
+    private val s = abrir(puerto)
     val puerto: Int get() = s.localPort
 
     init {
@@ -23,6 +26,9 @@ class ServidorLan(private val v: Llaves, puerto: Int, private val paquete: () ->
             } catch (e: IOException) { if (!s.isClosed) Thread.sleep(500) }
         }
     }
+
+    /** Si otra app ya usa ese puerto sirve cualquiera: el anuncio en la red dice cuál es. */
+    private fun abrir(p: Int): ServerSocket = ServerSocket().let { s -> try { s.reuseAddress = true; s.bind(InetSocketAddress(p)); s } catch (e: IOException) { s.close(); if (p == 0) throw e; abrir(0) } }
 
     private fun atender(c: Socket) = try {
         c.use {
