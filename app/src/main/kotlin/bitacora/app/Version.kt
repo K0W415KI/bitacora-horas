@@ -1,9 +1,7 @@
 package bitacora.app
 
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -27,7 +25,6 @@ import kotlin.concurrent.thread
 object Version {
     private const val RELEASES = "https://github.com/K0W415KI/bitacora-horas/releases"
     const val APK = "bitacora-horas.apk"
-    const val RESULTADO = "bitacora.app.INSTALACION"
     private const val CADA = 6 * 3_600_000L
 
     interface Fuente {
@@ -37,8 +34,6 @@ object Version {
         fun bajar(version: String, destino: File, avance: (Int) -> Unit): Boolean
     }
     var fuente: Fuente = GitHub
-    /** Para avisar en la pantalla de actualización que Android no la aceptó. */
-    @Volatile var alFallar: ((String) -> Unit)? = null
     private val ocupado = AtomicBoolean(false)
 
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("version", Context.MODE_PRIVATE)
@@ -61,11 +56,11 @@ object Version {
     }
 
     @Suppress("DEPRECATION")
-    private fun instalador(c: Context): String? = try {
+    private fun origen(c: Context): String? = try {
         if (Build.VERSION.SDK_INT >= 30) c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName else c.packageManager.getInstallerPackageName(c.packageName)
     } catch (e: Exception) { null }
     /** Si vino de Google Play, de actualizarla se ocupa Google Play. */
-    private fun dePlay(c: Context) = instalador(c) == "com.android.vending"
+    private fun dePlay(c: Context) = origen(c) == "com.android.vending"
 
     fun disponible(c: Context): String? = p(c).getString("nueva", null)?.takeIf { esNueva(it, actual(c)) && !dePlay(c) }
 
@@ -89,50 +84,27 @@ object Version {
     /** La primera vez que se abre después de actualizarse devuelve el número nuevo. */
     fun recienActualizada(c: Context): String? {
         val antes = p(c).getString("vista", null); val hoy = actual(c); if (antes != hoy) p(c).edit().putString("vista", hoy).apply()
-        Avisos.quitarVersion(c); return hoy.takeIf { antes != null && esNueva(hoy, antes) }
+        Avisos.quitarVersion(c); if (antes != hoy) File(c.cacheDir, APK).delete(); return hoy.takeIf { antes != null && esNueva(hoy, antes) }
     }
 
-    /** Lo que hace el botón «Actualizar». [avance] y [falla] llegan en el hilo de la pantalla. */
-    fun actualizar(c: Context, avance: (Int) -> Unit, falla: (String) -> Unit) {
-        val v = disponible(c) ?: return; val ap = c.applicationContext; val h = Handler(Looper.getMainLooper()); alFallar = { x -> h.post { falla(x) } }
-        thread(name = "version") { val e = traer(ap, v) { x -> h.post { avance(x) } }; if (e != null) h.post { falla(e) } }
-    }
-
-    /** Baja e instala. Devuelve qué salió mal, o null si Android ya la tiene. */
-    private fun traer(c: Context, v: String, avance: (Int) -> Unit): String? {
-        if (!ocupado.compareAndSet(false, true)) return "Ya se está bajando."
-        val f = File(c.cacheDir, APK)
-        return try {
-            if (!fuente.bajar(v, f, avance)) "No se pudo bajar. Probá de nuevo con buena conexión." else { instalar(c, f); null }
-        } catch (e: IOException) { "No se pudo instalar. Fijate si queda lugar en el teléfono." } catch (e: RuntimeException) { "Android no dejó instalarla." } finally { f.delete(); ocupado.set(false) }
-    }
-
-    private fun instalar(c: Context, f: File) {
-        val pi = c.packageManager.packageInstaller; pi.mySessions.forEach { try { pi.abandonSession(it.sessionId) } catch (e: RuntimeException) { } }
-        val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(c.packageName); if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        })
-        pi.openSession(id).use { s ->
-            s.openWrite(APK, 0, f.length()).use { o -> f.inputStream().use { it.copyTo(o) }; s.fsync(o) }
-            s.commit(PendingIntent.getBroadcast(c, 3, Intent(c, Receptor::class.java).setAction(RESULTADO), PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)).intentSender)
+    /**
+     * Lo que hace el botón «Actualizar»: baja la última, aunque el aviso guardado sea de una anterior, y abre el instalador
+     * de Android. Ese instalador es otra app: sigue a la vista mientras esta se reemplaza y termina con «Abrir».
+     * [avance], [lista] y [falla] llegan en el hilo de la pantalla.
+     */
+    fun actualizar(c: Context, avance: (Int) -> Unit, lista: () -> Unit, falla: (String) -> Unit) {
+        val ap = c.applicationContext; val h = Handler(Looper.getMainLooper()); if (!ocupado.compareAndSet(false, true)) return
+        thread(name = "version") {
+            try {
+                fuente.ultima()?.let { p(ap).edit().putString("nueva", it).putString("avisada", it).apply() }
+                val v = disponible(ap); val f = File(ap.cacheDir, APK)
+                if (v == null) h.post { falla("Ya tenés la última versión.") }
+                else if (!fuente.bajar(v, f) { x -> h.post { avance(x) } }) { f.delete(); h.post { falla("No se pudo bajar. Probá de nuevo con buena conexión.") } }
+                else h.post(lista)
+            } catch (e: IOException) { h.post { falla("No se pudo guardar. Fijate si queda lugar en el teléfono.") } } finally { ocupado.set(false) }
         }
     }
-
-    /** Lo que contestó Android. Si pide confirmar y la app está a la vista, se abre esa pantalla; si no, queda el aviso en la app. */
-    @Suppress("DEPRECATION")
-    fun resultado(c: Context, i: Intent) {
-        when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-            PackageInstaller.STATUS_SUCCESS -> { }
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                val ver = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                if (Sincro.aLaVista && ver != null) c.startActivity(ver.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                else try { c.packageManager.packageInstaller.abandonSession(i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0)) } catch (e: RuntimeException) { }
-            }
-            PackageInstaller.STATUS_FAILURE_ABORTED -> alFallar?.invoke("No se instaló. Cuando quieras, tocá «Actualizar» otra vez.")
-            PackageInstaller.STATUS_FAILURE_STORAGE -> alFallar?.invoke("No hay lugar en el teléfono para instalarla.")
-            else -> alFallar?.invoke("Android no aceptó la versión nueva. La que tenés sigue andando.")
-        }
-    }
+    fun instalador(c: Context): Intent = Intent(Intent.ACTION_VIEW).setDataAndType(Paquete.uri(c.packageName), Paquete.TIPO).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun permiso(c: Context): Intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}"))
 

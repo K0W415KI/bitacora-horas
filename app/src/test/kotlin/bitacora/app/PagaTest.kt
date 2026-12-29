@@ -177,6 +177,15 @@ class PagaTest : Base() {
         abrir(t); hay("Listo: ya tenés la versión $esta."); abrir(t); noHay("Listo: ya tenés")
     }
 
+    @Test fun `actualizar baja la ultima aunque el aviso guardado sea de una anterior`() {
+        ctx.getSharedPreferences("version", 0).edit().putString("nueva", "98.0").commit(); var bajada = ""; var como = ""
+        Version.fuente = object : Version.Fuente { override fun ultima() = "99.0"; override fun bajar(version: String, destino: java.io.File, avance: (Int) -> Unit): Boolean { bajada = version; destino.writeText("apk"); return true } }
+        Version.actualizar(ctx, { }, { como = "lista" }) { como = it }
+        for (i in 1..100) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); if (como.isNotEmpty()) break; Thread.sleep(20) }
+        assertEquals("99.0", bajada); assertEquals("lista", como)
+        assertEquals("apk", org.robolectric.Robolectric.setupContentProvider(Paquete::class.java, "bitacora.horas.paquete").openFile(Version.instalador(ctx).data!!, "r").let { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).use { x -> String(x.readBytes()) } })
+    }
+
     @Test fun `guardar encima de lo que ya habia`() {
         val (t, _) = par(); t.dia("2026-12-02", "08:00", "12:00"); t.dia("2026-12-04", "08:00", "12:30"); Datos.soltar(); assertEquals(2, Datos.vinculos(ctx).first { it.id == t.id }.nodo.libro.dias().size)
     }

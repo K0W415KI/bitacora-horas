@@ -14,9 +14,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Actualizarse desde los releases de GitHub. Google Play no lo permite: hay que quitar los dos permisos en la versión para publicar ahí. -->
+    <!-- Actualizarse desde los releases de GitHub. Google Play no lo permite: hay que quitar este permiso y el provider en la versión para publicar ahí. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Solo para escanear el código del otro teléfono. No se guardan imágenes. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
@@ -46,6 +45,7 @@
         <service android:name=".Jornada" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".Tarea" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Pendiente" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <provider android:name=".Paquete" android:authorities="${applicationId}.paquete" android:exported="false" android:grantUriPermissions="true" />
         <receiver android:name=".Receptor" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

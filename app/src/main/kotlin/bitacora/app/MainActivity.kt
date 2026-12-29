@@ -105,12 +105,16 @@ class MainActivity : Activity() {
         val col = hoja("Hay una versión nueva", "Tus horas y tus ajustes quedan como están.", volver); val nota = k.texto("", 16f, 500, arriba = 16); var bajando = false
         fun permitida() = packageManager.canRequestPackageInstalls()
         if (!permitida()) nota.text = "La primera vez, Android pide un permiso: prendé «Permitir», volvé acá y tocá «Actualizar» otra vez."
-        else nota.text = "Si Google Play Protect pide analizar la app, aceptá y esperá.\n\nLa app se cierra sola, y un aviso te dice cuándo quedó lista."
+        else nota.text = "Android te va a preguntar si querés actualizarla: aceptá. Si Google Play Protect pide analizarla, también.\n\nAl final, tocá «Abrir»."
         col.addView(nota)
         pie(col, k.boton("Actualizar") {
             if (bajando) return@boton
             if (!permitida()) try { startActivity(Version.permiso(this)) } catch (e: android.content.ActivityNotFoundException) { ajustesDelTelefono() }
-            else { bajando = true; nota.text = "Bajando…"; Version.actualizar(this, { x -> nota.text = if (x < 100) "Bajando… $x%" else "Instalando. Si Google Play Protect pide analizar la app, aceptá y esperá.\n\nLa app se cierra sola, y un aviso te dice cuándo quedó lista." }) { x -> bajando = false; nota.text = x } }
+            else {
+                bajando = true; nota.text = "Bajando…"
+                // Si la persona se fue a otra pantalla mientras bajaba, el instalador no se le abre encima.
+                Version.actualizar(this, { x -> nota.text = "Bajando… $x%" }, { bajando = false; nota.text = "Ya se bajó. Si no se instaló, tocá «Actualizar» otra vez."; if (nota.isAttachedToWindow && Sincro.aLaVista) try { startActivity(Version.instalador(this)) } catch (e: android.content.ActivityNotFoundException) { nota.text = "Este teléfono no deja instalarla." } }) { x -> bajando = false; nota.text = x }
+            }
         })
     }
     fun faltaVersion(): Falta? = Version.disponible(this)?.let { Falta("Hay una versión nueva", "Ver") { versionNueva() } }

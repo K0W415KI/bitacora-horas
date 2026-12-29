@@ -104,7 +104,6 @@ class Receptor : BroadcastReceiver() {
                         if (v != null && r.timestampNanos > Encuentro.fin && Encuentro.ocupado.compareAndSet(false, true)) try { Encuentro.porBluetooth(ap, v, r.device) } finally { Encuentro.ocupado.set(false) }
                     }
                     Escaneo.REARMAR -> Escaneo.armar(ap)
-                    Version.RESULTADO -> Version.resultado(ap, i)
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                         if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Avisos.version(ap, "La app se actualizó", "Ya tenés la versión ${Version.actual(ap)}. Tocá para abrirla.", false)
                         Escaneo.armar(ap); Tarea.programar(ap); Datos.vinculos(ap).find { it.trabajando }?.let { Jornada.actualizar(ap, it) }

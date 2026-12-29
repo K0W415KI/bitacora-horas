@@ -12,4 +12,4 @@ Lo hace el dueño: abrir la cuenta, aceptar términos y publicar. Los requisitos
 7. **Apps que controlan empleados:** confirmar si hay que declararla. Es una bitácora que lleva quien trabaja, con un aviso siempre visible y sin ubicación.
 8. **Datos oficiales:** la ficha tiene que citar a ARCA como fuente y aclarar que la app no pertenece al Estado.
 9. **Prueba previa:** una cuenta personal nueva necesitaba, según el plan, 12 personas probando 14 días seguidos.
-10. **Quitar la actualización desde GitHub.** Google Play no permite que una app se actualice por su cuenta. En la versión para la tienda hay que sacar `Version.kt`, sus llamadas y los permisos `REQUEST_INSTALL_PACKAGES` y `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+10. **Quitar la actualización desde GitHub.** Google Play no permite que una app se actualice por su cuenta. En la versión para la tienda hay que sacar `Version.kt`, `Paquete.kt`, sus llamadas y, del manifiesto, el permiso `REQUEST_INSTALL_PACKAGES` y el provider.
