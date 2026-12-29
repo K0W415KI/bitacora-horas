@@ -37,6 +37,9 @@ object Version {
     }
     var fuente: Fuente = GitHub
     private val ocupado = AtomicBoolean(false)
+    private class Escucha(val avance: (Int) -> Unit, val lista: () -> Unit, val falla: (String) -> Unit)
+    /** La última pantalla que pidió actualizar. */
+    @Volatile private var escucha: Escucha? = null
 
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("version", Context.MODE_PRIVATE)
     fun actual(c: Context): String = c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "0"
@@ -95,15 +98,15 @@ object Version {
      * [avance], [lista] y [falla] llegan en el hilo de la pantalla.
      */
     fun actualizar(c: Context, avance: (Int) -> Unit, lista: () -> Unit, falla: (String) -> Unit) {
-        val ap = c.applicationContext; val h = Handler(Looper.getMainLooper()); if (!ocupado.compareAndSet(false, true)) return
+        val ap = c.applicationContext; val h = Handler(Looper.getMainLooper()); escucha = Escucha(avance, lista, falla); if (!ocupado.compareAndSet(false, true)) return // ya se está bajando: avisa a esta pantalla
         thread(name = "version") {
             try {
                 fuente.ultima()?.let { p(ap).edit().putString("nueva", it).putString("avisada", it).apply() }
                 val v = disponible(ap); val f = File(ap.cacheDir, APK)
-                if (v == null) h.post { falla("Ya tenés la última versión.") }
-                else if (!fuente.bajar(v, f) { x -> h.post { avance(x) } }) { f.delete(); h.post { falla("No se pudo bajar. Probá de nuevo con buena conexión.") } }
-                else h.post(lista)
-            } catch (e: IOException) { h.post { falla("No se pudo guardar. Fijate si queda lugar en el teléfono.") } } finally { ocupado.set(false) }
+                if (v == null) h.post { escucha?.falla?.invoke("Ya tenés la última versión.") }
+                else if (!fuente.bajar(v, f) { x -> h.post { escucha?.avance?.invoke(x) } }) { f.delete(); h.post { escucha?.falla?.invoke("No se pudo bajar. Probá de nuevo con buena conexión.") } }
+                else h.post { escucha?.lista?.invoke() }
+            } catch (e: IOException) { h.post { escucha?.falla?.invoke("No se pudo guardar. Fijate si queda lugar en el teléfono.") } } finally { ocupado.set(false) }
         }
     }
     fun instalador(c: Context): Intent = Intent(Intent.ACTION_VIEW).setDataAndType(Paquete.uri(c.packageName), Paquete.TIPO).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

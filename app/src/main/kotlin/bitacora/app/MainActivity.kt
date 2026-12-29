@@ -64,16 +64,18 @@ class MainActivity : Activity() {
     /** Vuelve a armar la pantalla con el tamaño elegido y queda en el mismo lugar. */
     fun conLetraNueva() { enLetra = true; recreate() }
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); k /* fija los colores de día o de noche antes de dibujar nada */; abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); irAVersion(intent); savedInstanceState?.getString("pdf")?.let { pdfDe = it }; if (savedInstanceState?.getBoolean("letra") == true && Datos.elegido(this) != null) app.letra() }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); k /* fija los colores de día o de noche antes de dibujar nada */; if (savedInstanceState == null) abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); if (savedInstanceState == null) irAVersion(intent); savedInstanceState?.getString("pdf")?.let { pdfDe = it }; if (savedInstanceState?.getBoolean("letra") == true && Datos.elegido(this) != null) app.letra() }
     override fun onSaveInstanceState(s: Bundle) { super.onSaveInstanceState(s); s.putString("pdf", pdfDe); s.putBoolean("letra", enLetra) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); abrir(i); inicio(); irAVersion(i) }
     /** Al tocar el aviso «Hay una versión nueva». */
     private fun irAVersion(i: Intent?) { if (i?.getBooleanExtra("version", false) == true && Datos.elegido(this) != null && Version.disponible(this) != null) versionNueva() }
     private fun abrir(i: Intent?) { Datos.conId(this, i?.getStringExtra("v"))?.let { ver(it) } }
     fun ver(x: Vinculo) = Datos.elegir(this, x)
+    /** De quién es lo que está dibujado. Si mientras tanto se eligió a otra persona, una hoja vieja no puede actuar sobre ella. */
+    private var dibujado: String? = null
 
     override fun onResume() {
-        super.onResume(); cuidar(); Sincro.aLaVista = true; Sincro.alCambiar = { refrescar() }
+        super.onResume(); if (dibujado != Datos.elegido(this)?.id) inicio(); cuidar(); Sincro.aLaVista = true; Sincro.alCambiar = { refrescar() }
         h.removeCallbacks(tic); vueltas = 0; h.post(tic); Sincro.ahora(this)
         // Algunas marcas cierran el aviso de la jornada para ahorrar batería: al abrir la app, vuelve.
         if (Jornada.activa.isEmpty()) Datos.vinculos(this).find { it.adentro }?.let { Jornada.actualizar(this, it) }
@@ -98,7 +100,7 @@ class MainActivity : Activity() {
 
     fun inicio(animar: Boolean = true) {
         dejar(); atras = null; minuto = Reloj.minutos()
-        val x = Datos.elegido(this)
+        val x = Datos.elegido(this); dibujado = x?.id
         if (aviso.isNotEmpty() && (avisoDe != x?.id || Reloj.ms() - avisoDesde !in 0..DURA)) { aviso = ""; deshacer = "" }
         // Hoy es siempre el mes actual: los anteriores se miran en Mes.
         paga.mesVisto = ""
@@ -107,14 +109,14 @@ class MainActivity : Activity() {
 
     /** Una hoja con un título, que ocupa toda la pantalla. [volver] es a dónde se vuelve. */
     fun hoja(titulo: String, detalle: String = "", volver: () -> Unit = { inicio() }): LinearLayout {
-        dejar(); atras = volver
+        dejar(); atras = volver; dibujado = Datos.elegido(this)?.id
         val adentro = Datos.elegido(this)?.rol == Rol.RECIBE; val col = k.hoja(bitacora.ui.ParedView(this, adentro), if (adentro) Paleta.profundo else Paleta.salmon); col.addView(k.titulo(titulo))
         if (detalle.isNotEmpty()) col.addView(k.texto(detalle, 16f, color = Paleta.suave))
         return col
     }
 
     /** La hoja de uno de los lugares de la barra. */
-    fun hojaDe(l: Lugar): LinearLayout { dejar(); atras = { inicio() }; return k.pantalla(barra = barra(l)).apply { addView(k.titulo(l.nombre)) } }
+    fun hojaDe(l: Lugar): LinearLayout { dejar(); atras = { inicio() }; dibujado = Datos.elegido(this)?.id; return k.pantalla(barra = barra(l)).apply { addView(k.titulo(l.nombre)) } }
 
     /** Las acciones de una hoja van abajo, al alcance del pulgar. «Volver» es siempre la última. */
     fun pie(col: LinearLayout, vararg antes: View, volver: Boolean = true) {
@@ -188,7 +190,7 @@ class MainActivity : Activity() {
     fun faltaVersion(): Falta? = Version.disponible(this)?.let { Falta("Hay una versión nueva", "Ver") { versionNueva() } }
 
     /** Con varias casas se ve una por vez: acá se avisa si en otra quedó algo por contestar o revisar. */
-    fun faltaEnOtra(): Falta? = Datos.vinculos(this).firstOrNull { x -> x !== v && if (x.rol == Rol.ENVIA) x.cuaderno.abiertos(Reloj.hoy()).isNotEmpty() || x.cuentas?.sinContestar(x.nodo.estado.respuestas)?.isNotEmpty() == true else x.cuentas?.porRevisar()?.isNotEmpty() == true }
+    fun faltaEnOtra(): Falta? = Datos.vinculos(this).firstOrNull { x -> x !== v && if (x.rol == Rol.ENVIA) x.cuaderno.abiertos(Reloj.hoy()).isNotEmpty() || x.cuentas?.sinContestar(x.nodo.estado.respuestas)?.isNotEmpty() == true else x.nodo.estado.conflicto || Actualizador.novedad(x) != null || x.cuentas?.let { it.porRevisar().isNotEmpty() || it.sinCerrar(Reloj.mes()) != null } == true }
         ?.let { x -> Falta(if (x.rol == Rol.ENVIA) "Falta algo en ${x.titulo}" else "Falta revisar algo de ${x.titulo}", "Ver") { ver(x); inicio() } }
 
     fun listo(texto: String, comoDeshacer: String = "") { aviso = texto; deshacer = comoDeshacer; inicio() }
@@ -200,20 +202,21 @@ class MainActivity : Activity() {
         val col = hoja(titulo, detalle, volver); pie(col, k.boton(accion, Estilo.PELIGRO) { hacer() })
     }
 
-    /** La lista de casas y personas, para pasar de una a otra. */
-    fun elegir(desde: Int = 0, volver: () -> Unit = { inicio() }) {
-        val l = Datos.vinculos(this); val col = hoja(if (l.size > 1) "¿Cuál querés ver?" else if (v.rol == Rol.ENVIA) "Tus casas" else "Tus personas", volver = volver); val mes = Reloj.mes()
+    /** La lista de casas y personas, para pasar de una a otra. Con [rol], solo las de ese papel, y se agrega de ese mismo. */
+    fun elegir(desde: Int = 0, rol: Rol? = null, volver: () -> Unit = { inicio() }) {
+        val l = if (rol == null) Datos.vinculos(this) else Datos.de(this, rol); val solo = rol ?: l.map { it.rol }.distinct().singleOrNull()
+        val col = hoja(if (rol == Rol.ENVIA) "Mis casas" else if (rol == Rol.RECIBE) "A quiénes les pago" else if (l.size > 1) "¿Cuál querés ver?" else if (solo == Rol.ENVIA) "Tu casa" else "A quién le pagás", volver = volver); val mes = Reloj.mes()
         l.drop(desde).take(5).forEachIndexed { i, x ->
             val valor = if (x.rol == Rol.RECIBE) x.cuentas?.let { Textos.plata(it.total(mes)) } ?: "" else Textos.horas(x.horasDelMes(mes))
             col.addView(k.renglon(k.texto(x.titulo, 17f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) },
-                if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(24) })
+                if (solo != null) "" else if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(24) })
         }
         val pago = l.filter { it.rol == Rol.RECIBE }
         if (pago.size > 1) col.addView(k.dato("Entre todas las personas", Textos.plata(pago.sumOf { it.cuentas?.total(mes) ?: 0.0 }), true))
         val mas = l.size > 5
-        val agregar = k.boton(if (mas) "Agregar" else if (l.all { it.rol == Rol.ENVIA }) "Agregar otra casa" else if (l.all { it.rol == Rol.RECIBE }) "Agregar otra persona" else "Agregar otra", if (l.size == 1) Estilo.PRINCIPAL else Estilo.TONAL) { alta.agregar() }
+        val agregar = k.boton(if (mas) "Agregar" else if (solo == Rol.ENVIA) "Agregar otra casa" else if (solo == Rol.RECIBE) "Agregar otra persona" else "Agregar otra", if (l.size == 1) Estilo.PRINCIPAL else Estilo.TONAL) { val aca = { elegir(desde, rol, volver) }; if (solo == null) alta.agregar(aca) else alta.nombres(solo, atras = aca) }
         // Con muchas, de a cinco y dando la vuelta: así entra en un teléfono chico.
-        pie(col, if (mas) k.fila(agregar, k.boton("Ver más", Estilo.TONAL) { elegir(if (desde + 5 < l.size) desde + 5 else 0, volver) }) else agregar)
+        pie(col, if (mas) k.fila(agregar, k.boton("Ver más", Estilo.TONAL) { elegir(if (desde + 5 < l.size) desde + 5 else 0, rol, volver) }) else agregar)
     }
 
     // Permisos
@@ -227,6 +230,10 @@ class MainActivity : Activity() {
             else -> luego()
         }
     }
+    /** Pide los permisos y, si Android ya no los pregunta, lleva a los ajustes del teléfono. */
+    fun darPermisos(luego: () -> Unit) = permisos { luego(); if (Permisos.faltan(this).isNotEmpty() || Permisos.faltaFondo(this)) ajustesDelTelefono() }
+    /** Sin las notificaciones los datos pasan igual: se avisa último y con su nombre. */
+    fun faltanAvisos(): Falta? = if (Permisos.bluetooth(this) && Permisos.faltan(this).isNotEmpty()) Falta("Los avisos del teléfono están apagados", "Prender") { darPermisos { inicio() } } else null
     fun conCamara(si: () -> Unit, no: () -> Unit) {
         val ok = { checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED }
         if (ok()) si() else { tras = { if (ok()) si() else no() }; requestPermissions(arrayOf(Manifest.permission.CAMERA), 2) }

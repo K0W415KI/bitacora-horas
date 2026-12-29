@@ -158,7 +158,7 @@ class Bloqueo : Activity() {
     @Suppress("DEPRECATION")
     private fun olvide() {
         val i = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent("Bitácora de horas", "Confirmá que es tu teléfono para elegir otro PIN.")
-        val col = hoja("¿Olvidaste tu PIN?", if (i != null) "Desbloqueá el teléfono como siempre y elegí uno nuevo. Tus horas no se tocan." else "Este teléfono no tiene bloqueo de pantalla para comprobar que sos vos. Podés reinstalar la app y vincularla otra vez: tus datos vuelven desde el otro teléfono.")
+        val col = hoja("¿Olvidaste tu PIN?", if (i != null) "Desbloqueá el teléfono como siempre y elegí uno nuevo. Tus horas no se tocan." else "Este teléfono no tiene bloqueo de pantalla para comprobar que sos vos. Podés reinstalar la app y vincularla otra vez. Vuelve lo que ya le había llegado al otro teléfono; lo demás se pierde.")
         if (i != null) col.addView(k.boton("Seguir") { startActivityForResult(i, 1) }.apply { layoutParams = k.ancho(24) })
         col.addView(k.boton("Volver", Estilo.TONAL) { pin() }.apply { if (i == null) layoutParams = k.ancho(24) })
     }

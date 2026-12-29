@@ -37,17 +37,17 @@ object Sincro {
         if (v.rol == Rol.ENVIA) {
             val antes = n.casaAntes; val ahora = n.casa ?: return
             val hoy = Reloj.hoy(); val va = antes?.valorEn(hoy); val vn = ahora.valorEn(hoy)
-            if (va != null && va != vn) {
+            if (va != null && va != vn && ahora.veMonto) {
                 v.p.edit().putString("valorNuevo", "Tu hora ahora vale ${Textos.plata(vn, 2)}. Antes valía ${Textos.plata(va, 2)}.").apply()
-                Avisos.mostrar(c, v, "valor", "Cambió el valor de tu hora", if (ahora.veMonto) "Ahora vale ${Textos.plata(vn, 2)}." else "Abrí la app para verlo.")
+                Avisos.mostrar(c, v, "valor", "Cambió el valor de tu hora", "Ahora vale ${Textos.plata(vn, 2)}.")
             }
-            ahora.preguntas.filter { (f, x) -> antes?.preguntas?.get(f) != x && (v.nodo.estado.respuestas[f] ?: 0) < x }.keys.firstOrNull()?.let { Avisos.mostrar(c, v, "pregunta", "${ahora.paga} pregunta por un día", "¿El ${Textos.bajo(it)} está bien?") }
+            ahora.preguntas.filter { (f, x) -> antes?.preguntas?.get(f) != x && (v.nodo.estado.respuestas[f] ?: 0) < x }.keys.firstOrNull()?.let { Avisos.mostrar(c, v, "pregunta", "${ahora.paga} pregunta por un día", "¿El ${dicho(it)} está bien?") }
         } else {
             val corregidos = n.fechas.filter { it in (v.cuentas?.porRevisar() ?: emptyList()) }
-            if (corregidos.isNotEmpty()) Avisos.mostrar(c, v, "correccion", "${v.otro} corrigió ${if (corregidos.size == 1) "el " + Textos.bajo(corregidos[0]) else "${corregidos.size} días"}", "Abrí la app para revisarlo.")
+            if (corregidos.isNotEmpty()) Avisos.mostrar(c, v, "correccion", "${v.otro} corrigió ${if (corregidos.size == 1) "el " + dicho(corregidos[0]) else "${corregidos.size} días"}", "Abrí la app para revisarlo.")
             if (n.respuestas.isNotEmpty()) {
                 v.configurar { k -> k.con { copy(vistos = vistos + n.respuestas.mapNotNull { f -> preguntas[f]?.let { f to it } }) } }
-                Avisos.mostrar(c, v, "respuesta", "${v.otro} contestó", "El ${Textos.bajo(n.respuestas.first())} está bien.")
+                Avisos.mostrar(c, v, "respuesta", "${v.otro} contestó", "El ${dicho(n.respuestas.first())} está bien.")
             }
             if (n.conflicto) Avisos.mostrar(c, v, "conflicto", "Los registros no coinciden", "Lo que llegó de ${casa?.trabaja ?: v.otro} no sigue a lo que ya tenías. Lo tuyo no se cambió.")
         }
@@ -72,27 +72,30 @@ object Sincro {
                 Escaneo.sinPausa(ap); Escaneo.armar(ap)
                 // La dirección de hace un rato puede ser la de otra red: se averigua de nuevo antes de pasarla.
                 if (Datos.vinculos(ap).any { it.nodo.vinculado && it.casa?.directo != false }) Red.refrescar()
-                Datos.vinculos(ap).filter { it.nodo.vinculado }.forEach { v ->
+                cada(Datos.vinculos(ap).filter { it.nodo.vinculado }) { v ->
                     val antes = v.nodo.estado.recibido; if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
                     if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(ap, v) }
                     if (v.rol == Rol.RECIBE && (v.nodo.pendiente || v.nodo.estado.recibido == antes && Tarea.seEspera(v))) Internet.probar(ap, v)
                 }
                 Tarea.programar(ap); Actualizador.revisar(ap)
-            } catch (e: RuntimeException) { }
+            } catch (e: Exception) { }
         }
         // Aparte, para que no espere a los caminos.
         thread(name = "version") {
             try { Version.revisar(ap)
-            } catch (e: RuntimeException) { }
+            } catch (e: Exception) { }
         }
     }
+
+    /** La falla de una casa o de una persona no puede dejar sin datos a las demás, ni cerrar la app: se la saltea hasta la próxima. */
+    fun cada(l: List<Vinculo>, f: (Vinculo) -> Unit) = l.forEach { v -> if (!v.borrado) try { f(v) } catch (e: InterruptedException) { throw e } catch (e: Exception) { } }
 
     private val mirando = java.util.concurrent.atomic.AtomicBoolean(false)
     /** Con la app a la vista, cada minuto: quien la dejó abierta ve lo nuevo sin tener que salir y volver a entrar. */
     fun seguir(c: Context) {
         val ap = c.applicationContext; if (!mirando.compareAndSet(false, true)) return
         thread(name = "seguir") {
-            try { Datos.vinculos(ap).filter { it.nodo.vinculado }.forEach { v -> if (!(v.rol == Rol.RECIBE && Encuentro.porWifi(ap, v)) && v.nodo.usaBuzon) Buzones.leer(ap, v) } } catch (e: RuntimeException) { } finally { mirando.set(false) }
+            try { cada(Datos.vinculos(ap).filter { it.nodo.vinculado }) { v -> if (!(v.rol == Rol.RECIBE && Encuentro.porWifi(ap, v)) && v.nodo.usaBuzon) Buzones.leer(ap, v) } } catch (e: Exception) { } finally { mirando.set(false) }
         }
     }
 }
@@ -102,7 +105,7 @@ class Pendiente : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         thread(name = "pendiente") {
             var falta = false
-            try { Datos.vinculos(applicationContext).filter { it.nodo.pendiente && it.nodo.usaBuzon }.forEach { if (!Buzones.dejar(applicationContext, it)) falta = true } } catch (e: RuntimeException) { falta = true }
+            try { Datos.vinculos(applicationContext).filter { it.nodo.pendiente && it.nodo.usaBuzon }.forEach { v -> try { if (!Buzones.dejar(applicationContext, v)) falta = true } catch (e: Exception) { if (!v.borrado) falta = true } } } catch (e: Exception) { falta = true }
             jobFinished(p, falta)
         }
         return true

@@ -122,7 +122,8 @@ class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, 
     fun delMes(fecha: String): List<Dia> = libro.dias().filter { it.fecha.take(7) == fecha.take(7) }
 
     private fun futuro(fecha: String, hora: String, hoy: String, horaActual: String) = fecha > hoy || (fecha == hoy && hora > horaActual)
-    private fun deHoy(fecha: String, hoy: String) = if (fecha == hoy) "" else "el ${Textos.bajo(fecha)} "
+    private fun dicho(f: String, hoy: String) = Textos.bajo(f) + if (f.take(7) == hoy.take(7)) "" else " de ${Textos.mes(f)}"
+    private fun deHoy(fecha: String, hoy: String) = if (fecha == hoy) "" else "el ${dicho(fecha, hoy)} "
 
     /** «Llegué». Si hoy ya hubo una entrada con su salida, es que volvió a entrar. */
     fun llegar(hoy: String, hora: String, ahora: Long): Hecho {
@@ -151,6 +152,9 @@ class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, 
         !Calculo.completo(it) && !it.noRecuerda && dia(hoy) == null && 1440 - Calculo.minutos(it.tramos.last().entra) + Calculo.minutos(hora) <= 16 * 60
     }
 
+    /** Hoy solo tiene el final de la noche anterior, de hace tres horas o más: puede llegar a una jornada nueva. */
+    fun soloDeMadrugada(hoy: String, hora: String): Boolean = dia(hoy)?.tramos?.singleOrNull()?.let { it.entra == "00:00" && it.sale != null && Calculo.minutos(hora) >= Calculo.minutos(it.sale) + 180 } ?: false
+
     /** Se va después de medianoche. La jornada queda en dos partes, una por día: así cada mes cuenta lo suyo. */
     fun salirDeAnoche(hoy: String, hora: String, horaActual: String, ahora: Long): Hecho {
         val d = deAnoche(hoy, hora) ?: throw NoSePuede("Primero anotá tu llegada.")
@@ -178,7 +182,7 @@ class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, 
         if (futuro(fecha, entra, hoy, horaActual) || futuro(fecha, sale, hoy, horaActual)) throw NoSePuede("Esa hora todavía no pasó.")
         if (sale <= entra) throw NoSePuede("Tiene que ser después de las $entra.")
         poner(Dia(fecha, Tipo.TRABAJO, listOf(Tramo(entra, sale))), ahora)
-        return Hecho("Anotado: ${Textos.bajo(fecha)}, $entra a $sale.", "Borrar lo que anoté")
+        return Hecho("Anotado: ${dicho(fecha, hoy)}, $entra a $sale.", "Borrar lo que anoté")
     }
 
     /** Un día sin trabajo: feriado, enfermedad, vacaciones o «no trabajé». */
@@ -186,7 +190,7 @@ class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, 
         if (fecha > hoy) throw NoSePuede("Ese día todavía no llegó.")
         if (tipo == Tipo.TRABAJO || tipo == Tipo.HABITUAL) throw NoSePuede("Para un día de trabajo hacen falta las horas.")
         poner(Dia(fecha, tipo, horas = if (tipo == Tipo.NOVINO) 0.0 else horas), ahora)
-        return Hecho("Anotado: ${Textos.bajo(fecha)}, ${Textos.quePaso(tipo).lowercase()}.", "Deshacer este cambio")
+        return Hecho("Anotado: ${dicho(fecha, hoy)}, ${Textos.quePaso(tipo).lowercase()}.", "Deshacer este cambio")
     }
 
     /** No se acuerda de a qué hora se fue: el día queda pendiente y no se vuelve a preguntar. */

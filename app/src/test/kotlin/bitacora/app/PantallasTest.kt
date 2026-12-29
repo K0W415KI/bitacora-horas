@@ -48,6 +48,6 @@ class PantallasTest : Base() {
         p.recibo = DatosRecibo("Pérez Pablo", "20-12345678-6", "Calle Inventada 123, Buenos Aires", "Gómez Ana", "27-12345678-0"); val antes = p.casa!!; p.configurar { bitacora.calculo.Cuentas(it, p.nodo.libro).cerrar("2026-12", hoy) }
         abrir(p); tocar("Mes", "Recibo de sueldo"); foto("p10-recibo"); tocar("Cambiar"); foto("p11-datos"); p.configurar { antes.copy(v = it.v + 1) }
         val n = Datos.nuevo(ctx, bitacora.nucleo.Rol.ENVIA, "Ana", "Eva"); abrir(n); tocar("Vincular con el teléfono de Eva"); foto("v4-pasos"); tocar("Instalar en el de Eva"); foto("v5-instalar"); tocar("Ya la tiene", "Vincular ahora"); foto("v1-buzon"); tocar("Usar el buzón"); foto("v2-codigo")
-        tocar("Volver"); tocar("Casa de Eva"); foto("v3-elegir"); tocar("Volver", "Ajustes", "La app", "Huella y PIN", "Crear un PIN"); tocar("2"); tocar("5"); foto("s1-pin"); tocar("8"); tocar("0"); for (x in "2580") tocar(x.toString()); foto("s2-seguridad")
+        tocar("Volver", "Seguir después"); tocar("Casa de Eva"); foto("v3-elegir"); tocar("Volver", "Ajustes", "La app", "Huella y PIN", "Crear un PIN"); tocar("2"); tocar("5"); foto("s1-pin"); tocar("8"); tocar("0"); for (x in "2580") tocar(x.toString()); foto("s2-seguridad")
     }
 }

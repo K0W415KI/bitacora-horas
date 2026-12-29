@@ -95,7 +95,7 @@ class LaApp(private val a: MainActivity) {
     private fun privacidad() {
         val col = a.hoja("Privacidad") { abrir() }
         col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(24); addView(k.texto("Solo los ven vos y ${v.otro}", 17f, 600, arriba = 0))
+            layoutParams = k.ancho(24); addView(k.texto("Solo los ven vos y la persona con la que te vinculaste", 17f, 600, arriba = 0))
             addView(k.texto("Los días, las horas y los montos quedan en los dos teléfonos. No hay cuentas ni publicidad, y quien hace la app no recibe nada.", 16f, color = Paleta.suave, arriba = 8))
         })
         col.addView(k.texto("Entre los dos teléfonos viajan cerrados con una clave que no tiene nadie más.", 16f, color = Paleta.suave, arriba = 12))

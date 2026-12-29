@@ -87,8 +87,10 @@ class Libro(asientos: List<Asiento> = emptyList()) {
     fun correcciones(fecha: String, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<Asiento> {
         val h = historial(fecha)
         return h.filterIndexed { i, a ->
-            val tarde = java.time.Instant.ofEpochMilli(a.creado).atZone(zona).toLocalDate().toString() > fecha
-            val antes = h.getOrNull(i - 1)?.dia; val cerrados = antes?.tramos?.filter { it.sale != null } ?: emptyList()
+            val creado = java.time.Instant.ofEpochMilli(a.creado).atZone(zona).toLocalDate().toString(); val antes = h.getOrNull(i - 1)?.dia
+            // Trabajó de noche y marcó la salida después de medianoche: es el final de la jornada, no una corrección.
+            val deNoche = creado == java.time.LocalDate.parse(fecha).plusDays(1).toString() && antes?.tramos?.lastOrNull()?.let { it.sale == null && a.dia == antes.copy(tramos = antes.tramos.dropLast(1) + it.copy(sale = "23:59")) } == true
+            val tarde = creado > fecha && !deNoche; val cerrados = antes?.tramos?.filter { it.sale != null } ?: emptyList()
             tarde || antes != null && a.dia != antes && (a.dia == null || antes.tipo != a.dia.tipo || cerrados != a.dia.tramos.take(cerrados.size))
         }
     }

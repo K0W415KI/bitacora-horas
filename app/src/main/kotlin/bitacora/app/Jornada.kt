@@ -35,6 +35,9 @@ class Jornada : Service() {
     private var lan: ServidorLan? = null
     private var nsd: NsdManager.RegistrationListener? = null
     @Volatile private var viva = false
+    /** Cambia en cada arranque: el hilo de una jornada anterior se da cuenta de que ya no es el suyo. */
+    @Volatile private var turno = 0
+    private var motivo = ""
     private var oye = false
 
     private val terminar = Runnable { cerrar() }
@@ -62,10 +65,10 @@ class Jornada : Service() {
             return START_NOT_STICKY
         }
         if (v != null && v !== x) parar()
-        v = x; preguntar = false
+        v = x; preguntar = false; motivo = ""
         if (intent?.action == ME_VOY && x.adentro) {
             if (x.demasiado(entrada(x))) preguntar = true
-            else try { synchronized(x.nodo) { if (x.trabajando) x.cuaderno.salir(Reloj.hoy(), Reloj.hora(), Reloj.ms()) else x.cuaderno.salirDeAnoche(Reloj.hoy(), Reloj.hora(), Reloj.hora(), Reloj.ms()) } } catch (e: NoSePuede) { }
+            else try { synchronized(x.nodo) { if (x.trabajando) x.cuaderno.salir(Reloj.hoy(), Reloj.hora(), Reloj.ms()) else x.cuaderno.salirDeAnoche(Reloj.hoy(), Reloj.hora(), Reloj.hora(), Reloj.ms()) } } catch (e: NoSePuede) { motivo = e.message ?: "" }
         }
         if (!alFrente()) { stopSelf(); return START_NOT_STICKY }
         h.removeCallbacks(terminar); h.removeCallbacks(recordar); h.removeCallbacks(vigilar)
@@ -87,7 +90,7 @@ class Jornada : Service() {
 
     private fun arrancar(x: Vinculo) {
         if (viva) return
-        viva = true; activa = x.id; enMarcha = this
+        viva = true; val mio = ++turno; activa = x.id; enMarcha = this
         val filtro = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(alCambiarBluetooth, filtro, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(alCambiarBluetooth, filtro)
         oye = true
@@ -96,13 +99,13 @@ class Jornada : Service() {
         }
         thread(name = "directo") {
             var vuelta = 0
-            while (viva) {
+            while (viva && turno == mio) {
                 try {
                     if (x.nodo.vinculado && x.casa?.directo != false && vuelta++ % 10 == 0) Red.refrescar()
-                    if (!(x.nodo.pendiente && Internet.probar(this, x) { viva })) Thread.sleep(30_000)
+                    if (!(x.nodo.pendiente && Internet.probar(this, x) { viva && turno == mio })) Thread.sleep(30_000)
                     // Ya se fue y el camino directo no alcanzó: al buzón, sin esperar más.
-                    if (viva && !x.adentro && x.nodo.pendiente) Buzones.dejar(this, x)
-                } catch (e: InterruptedException) { return@thread } catch (e: RuntimeException) { try { Thread.sleep(30_000) } catch (i: InterruptedException) { return@thread } }
+                    if (viva && turno == mio && !x.adentro && x.nodo.pendiente) Buzones.dejar(this, x)
+                } catch (e: InterruptedException) { return@thread } catch (e: Exception) { try { Thread.sleep(30_000) } catch (i: InterruptedException) { return@thread } }
             }
         }
     }
@@ -140,7 +143,7 @@ class Jornada : Service() {
         val trabajando = x.adentro; val tarde = trabajando && preguntar; val desde = if (trabajando) (if (x.trabajando) "" else "ayer ") + "a las ${entrada(x)}" else ""
         val n = Notification.Builder(this, Avisos.JORNADA).setSmallIcon(R.drawable.ic_aviso).setOngoing(true).setContentIntent(Avisos.abrir(this, x)).setOnlyAlertOnce(!pregunta && !tarde)
             .setContentTitle(if (!trabajando) "Te fuiste" else if (tarde) "¿A qué hora te fuiste?" else if (pregunta) "¿Ya te fuiste?" else "Estás trabajando")
-            .setContentText(if (tarde) "Llegaste $desde. Tocá acá para contestar." else if (trabajando) "Llegaste $desde. Cuando te vayas, tocá «Me voy»." else "Se están terminando de pasar los datos. Este aviso se va solo.")
+            .setContentText(if (motivo.isNotEmpty()) motivo else if (tarde) "Llegaste $desde. Tocá acá para contestar." else if (trabajando) "Llegaste $desde. Cuando te vayas, tocá «Me voy»." else "Se están terminando de pasar los datos. Este aviso se va solo.")
         if (trabajando && !tarde) n.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_aviso), "Me voy",
             PendingIntent.getForegroundService(this, 1, intento(this, x, ME_VOY), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
         return n.build()
@@ -155,7 +158,7 @@ class Jornada : Service() {
         @SuppressLint("StaticFieldLeak") // se vacía al terminar la jornada
         @Volatile private var enMarcha: Jornada? = null
         /** Cambió algo del vínculo, o el otro teléfono confirmó: puede haber caminos que prender o apagar, o un anuncio que cambiar. */
-        fun revisar(v: Vinculo) { enMarcha?.takeIf { it.v === v }?.let { thread(name = "caminos") { try { it.caminos() } catch (e: RuntimeException) { } } } }
+        fun revisar(v: Vinculo) { enMarcha?.takeIf { it.v === v }?.let { thread(name = "caminos") { try { it.caminos() } catch (e: Exception) { } } } }
 
         /** Se dejó de usar esa casa: el aviso se va con ella. */
         fun soltar(v: Vinculo) { enMarcha?.takeIf { it.v === v }?.cerrar() }

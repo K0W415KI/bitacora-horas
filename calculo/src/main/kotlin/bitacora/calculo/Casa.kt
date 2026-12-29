@@ -146,11 +146,14 @@ class Cuentas(val casa: Casa, val libro: Libro) {
         return liquidar(mes, l)
     }
 
-    /** Días habituales ya pasados sin nada anotado. Nunca se cuentan como 0 horas: se avisan. */
+    /** El mes más viejo con algo anotado que todavía no se cerró, antes de [mes]. */
+    fun sinCerrar(mes: String): String? = libro.dias().map { it.fecha.take(7) }.distinct().sorted().firstOrNull { it < mes && it >= casa.desde.take(7) && it !in casa.cierres }
+
+    /** Días habituales ya pasados sin nada anotado, también los feriados: si no se anotan, no se pagan. Los que ya hablaron no se vuelven a preguntar. Nunca se cuentan como 0 horas: se avisan. */
     fun vacios(mes: String, hoy: String): List<String> {
         val l = ArrayList<String>(); var d = LocalDate.parse("$mes-01"); val anotados = dias(mes).map { it.fecha }.toSet()
         while (d.toString().startsWith(mes) && d.toString() < hoy) {
-            val f = d.toString(); if (f >= casa.desde && d.dayOfWeek.value in casa.habituales && f !in anotados && !Calculo.esFeriado(ajustes(mes), f)) l += f
+            val f = d.toString(); if (f >= casa.desde && d.dayOfWeek.value in casa.habituales && f !in anotados && f !in casa.vistos) l += f
             d = d.plusDays(1)
         }
         return l

@@ -27,9 +27,10 @@ object Servidores {
     /** Devuelve si la lista sirve: direcciones seguras y al menos una. */
     fun cambiar(c: Context, l: List<String>): Boolean {
         val x = l.map { it.trim().trimEnd('/') }.filter { it.isNotEmpty() }.map { if ("://" in it) it else "wss://$it" }.distinct()
-        if (x.isEmpty() || x.any { !Regex("wss://[A-Za-z0-9.-]+(:\\d+)?(/[A-Za-z0-9._/-]*)?").matches(it) }) return false
+        if (x.isEmpty() || !x.all(::sirve)) return false
         p(c).edit().clear().putString("lista", x.joinToString(" ")).apply(); return true
     }
+    fun sirve(s: String): Boolean = Regex("wss://[A-Za-z0-9.-]+(:(\\d+))?(/[A-Za-z0-9._/-]*)?").matchEntire(s)?.let { m -> m.groupValues[2].let { it.isEmpty() || it.length < 6 && it.toInt() in 1..65535 } } ?: false
     fun restaurar(c: Context) = p(c).edit().clear().apply()
     fun enUso(c: Context): List<String> = lista(c).let { l -> (l.filter { fallas(c, it) < FALLAS } + l).distinct().take(EN_USO) }
     fun fallas(c: Context, s: String): Int = p(c).getInt("f-$s", 0)
@@ -57,7 +58,7 @@ object Buzones {
     @Synchronized fun leer(c: Context, v: Vinculo): Boolean {
         val llaves = v.nodo.llaves ?: return false; if (!v.nodo.usaBuzon || !Red.hay(c)) return false
         val m = CopyOnWriteArrayList<bitacora.nucleo.Mensaje>(); val inicio = System.currentTimeMillis() / 1000
-        val srv = (v.nodo.estado.servidores + Servidores.enUso(c)).distinct().take(8)
+        val srv = (v.nodo.estado.servidores.filter(Servidores::sirve) + Servidores.enUso(c)).distinct().take(8)
         val bien = Buzon(llaves, v.rol, srv) { m += it }.use { b -> if (b.conectar() == 0) return false; b.leer(maxOf(0, v.nodo.estado.buzonLeido - 2 * 3600)).values.count { it == "ok" } }
         // Cada mensaje es completo: empezando por el último, los anteriores ya no agregan nada.
         var contestar = false
@@ -81,7 +82,7 @@ object Internet {
     fun probar(c: Context, v: Vinculo, seguir: () -> Boolean = { true }): Boolean {
         val llaves = v.nodo.llaves ?: return false; val dirs = v.nodo.estado.dirs
         if (dirs.isEmpty() || v.casa?.directo == false || !Red.hay(c)) return false
-        val t = proximo(); while (System.currentTimeMillis() < t) { if (!seguir()) return false; try { Thread.sleep(500) } catch (e: InterruptedException) { return false } }
+        val t = proximo(); while (System.currentTimeMillis() < t) { if (!seguir()) return false; if (v.borrado) return false; try { Thread.sleep(500) } catch (e: InterruptedException) { return false } }
         if (v.casa?.directo == false) return false // lo pudieron apagar mientras se esperaba
         val turno = t / TURNO; val puerto = Directo.puerto(turno)
         return try {

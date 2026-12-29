@@ -168,8 +168,11 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
         if (e.pide && j.has("l")) {
             // Teléfono nuevo: la copia del otro es la base, y lo que ya se anotó acá se vuelve a anotar encima.
             val l = j.getJSONArray("l"); val base = Libro((0 until l.length()).map { requireNotNull(Asiento.de(l.getJSONObject(it).toString())) })
-            for (a in libro.asientos) a.dia?.let { d -> base.anotar(d, a.creado, a.dudosa) } ?: run { if (base.vigente(a.fecha) != null) base.borrar(a.fecha, a.creado, a.dudosa) }
-            libro = base; e = e.copy(pide = false); recuperado = true
+            var comun = 0; while (comun < minOf(base.asientos.size, libro.asientos.size) && base.asientos[comun] == libro.asientos[comun]) comun++
+            // Si es el mismo teléfono que se volvió a vincular, su libro ya tiene todo lo de la copia: queda como está.
+            val completo = comun == base.asientos.size
+            if (!completo) for (a in libro.asientos.drop(comun)) a.dia?.let { d -> base.anotar(d, a.creado, a.dudosa) } ?: run { if (base.vigente(a.fecha) != null) base.borrar(a.fecha, a.creado, a.dudosa) }
+            if (!completo) libro = base; e = e.copy(pide = false); recuperado = true
         }
         e = e.copy(otroTiene = if (e.pide) 0 else minOf(n, libro.asientos.size))
         val c = j.optJSONObject("c")?.let { Casa.de(it) }; val antes = casa

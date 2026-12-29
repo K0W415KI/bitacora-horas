@@ -109,7 +109,7 @@ class Receptor : BroadcastReceiver() {
                         Escaneo.armar(ap); Tarea.programar(ap); Datos.vinculos(ap).find { it.adentro }?.let { Jornada.actualizar(ap, it) }
                     }
                 }
-            } catch (e: RuntimeException) { } finally { p.finish() }
+            } catch (e: Exception) { } finally { p.finish() }
         }
     }
 }
@@ -159,7 +159,7 @@ object Encuentro {
  */
 class Tarea : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
-        thread(name = "tarea") { try { if (p.jobId == SIN_RED) Escaneo.armar(applicationContext) else correr(applicationContext) } catch (e: RuntimeException) { } finally { jobFinished(p, false) } }
+        thread(name = "tarea") { try { if (p.jobId == SIN_RED) Escaneo.armar(applicationContext) else correr(applicationContext) } catch (e: Exception) { } finally { jobFinished(p, false) } }
         return true
     }
     override fun onStopJob(p: JobParameters): Boolean = false
@@ -184,7 +184,7 @@ class Tarea : JobService() {
         fun correr(c: Context) {
             val ahora = System.currentTimeMillis(); Escaneo.armar(c)
             val l = Datos.vinculos(c).filter { it.nodo.vinculado }
-            for (v in l) {
+            Sincro.cada(l) { v ->
                 val recibe = v.rol == Rol.RECIBE; val espera = recibe && seEspera(v)
                 if (recibe) Encuentro.porWifi(c, v)
                 // El buzón se lee seguido solo cuando se espera algo; si no, cada hora, y cada tres quien trabaja.

@@ -57,7 +57,7 @@ class Trabaja(private val a: MainActivity) {
 
     /** Hoy: la puerta en el centro y un solo botón grande. Abajo, cómo va el mes y lo que falte. */
     fun principal(animar: Boolean = true) {
-        val hoy = Reloj.hoy(); val dia = c.dia(hoy); val noche = deNoche(); val adentro = c.enCurso(hoy) || noche != null; val hecho = dia != null && !adentro; val n = v.nodo; val enCentro = a.inicio.calendario
+        val hoy = Reloj.hoy(); val dia = c.dia(hoy); val noche = deNoche(); val adentro = c.enCurso(hoy) || noche != null; val hecho = dia != null && !adentro && !c.soloDeMadrugada(hoy, hora()); val n = v.nodo; val enCentro = a.inicio.calendario
         val pared = if (adentro) Paleta.profundo else Paleta.salmon; val sobre = if (adentro) Color.WHITE else Paleta.sobreSalmon
         val col = k.pantalla(arriba = pared, abajo = Paleta.fondo, relleno = false, animar = animar, barra = a.barra(Lugar.HOY)).apply { setBackgroundColor(pared); setPadding(0, k.dp(16), 0, k.dp(16)) }
         // La pared no tiene relleno a los costados: el piso del dibujo llega de borde a borde.
@@ -94,7 +94,7 @@ class Trabaja(private val a: MainActivity) {
         a.inicio.datos(hoy.take(7), sobre).forEach { poner(it) }
         when {
             a.aviso.isNotEmpty() -> {}
-            !n.vinculado -> poner(k.enlace("Vincular con el teléfono de ${v.otro}", sobre) { a.pasos.abrir() }.apply { maxLines = 1 })
+            !n.vinculado -> poner(k.enlace("Vincular con el teléfono de ${v.otro}", sobre) { a.pasos.abrir() }.apply { maxLines = 1; tag = Kit.OPCIONAL })
             n.libro.asientos.isEmpty() -> poner(nota("Tocá la puerta cuando llegues."))
             !n.pendiente -> poner(nota("${v.otro} ya tiene todo lo que anotaste."))
             else -> poner(nota("Guardado en tu teléfono. A ${v.otro} le llega solo apenas los dos teléfonos se conecten."))
@@ -107,25 +107,26 @@ class Trabaja(private val a: MainActivity) {
         if (valor.isNotEmpty() && casa?.veMonto == true) add(Falta("Cambió el valor de tu hora", "Ver") {
             val col = a.hoja("Cambió el valor de tu hora", valor); a.pie(col, k.boton("Entendido") { v.p.edit().remove("valorNuevo").apply(); a.inicio() }, volver = false)
         })
-        c.abiertos(hoy).filter { it.fecha != deNoche()?.fecha }.let { l -> l.firstOrNull()?.let { d -> add(Falta("Falta la salida del ${Textos.bajo(d.fecha)}") { preguntarSalida(l) }) } }
-        casa?.let { k0 -> bitacora.calculo.Cuentas(k0, v.nodo.libro).sinContestar(v.nodo.estado.respuestas).firstOrNull()?.let { f -> add(Falta("${v.otro} pregunta por el ${Textos.bajo(f)}") { responder(f) }) } }
-        if (casa != null && c.dia(hoy) == null && Calculo.esFeriado(v.cuentas!!.ajustes(hoy.take(7)), hoy)) add(Falta("Hoy es feriado. ¿Trabajás?") {
+        c.abiertos(hoy).filter { it.fecha != deNoche()?.fecha }.let { l -> l.firstOrNull()?.let { d -> add(Falta("Falta la salida del ${dicho(d.fecha)}") { preguntarSalida(l) }) } }
+        casa?.let { k0 -> bitacora.calculo.Cuentas(k0, v.nodo.libro).sinContestar(v.nodo.estado.respuestas).firstOrNull()?.let { f -> add(Falta("${v.otro} pregunta por el ${dicho(f)}") { responder(f) }) } }
+        if (casa != null && c.dia(hoy) == null && deNoche() == null && (casa.habituales.isEmpty() || java.time.LocalDate.parse(hoy).dayOfWeek.value in casa.habituales) && Calculo.esFeriado(v.cuentas!!.ajustes(hoy.take(7)), hoy)) add(Falta("Hoy es feriado. ¿Trabajás?") {
             val col = a.hoja("Hoy es feriado. ¿Trabajás?", casa.feriados[hoy]!!.nombre)
             col.addView(k.boton("Sí, trabajo") { entrar() }.apply { layoutParams = k.ancho(24) })
             col.addView(k.boton("No, es feriado", Estilo.TONAL) { marcar(hoy, Tipo.FERIADO) }); a.pie(col)
         })
-        v.cuentas?.let { q -> (q.vacios(bitacora.calculo.Cuentas.anterior(hoy.take(7)), hoy) + q.vacios(hoy.take(7), hoy)).firstOrNull()?.let { f -> add(Falta("El ${Textos.bajo(f)} no anotaste nada") {
-            val col = a.hoja("El ${Textos.bajo(f)} no anotaste nada. ¿Trabajaste?"); col.addView(k.boton("Sí, anotarlo") { anotarTrabajo(f) }.apply { layoutParams = k.ancho(24) })
-            col.addView(k.boton("No trabajé", Estilo.TONAL) { marcar(f, Tipo.NOVINO) }); col.addView(k.boton("Otra cosa", Estilo.TONAL) { queAnotamos(f) { a.inicio() } }); a.pie(col)
+        v.cuentas?.let { q -> (q.vacios(bitacora.calculo.Cuentas.anterior(hoy.take(7)), hoy) + q.vacios(hoy.take(7), hoy)).firstOrNull()?.let { f -> val feriado = Calculo.esFeriado(q.ajustes(f.take(7)), f); add(Falta(if (feriado) "El ${dicho(f)} fue feriado. ¿Trabajaste?" else "El ${dicho(f)} no anotaste nada") {
+            val col = a.hoja(if (feriado) "El ${dicho(f)} fue feriado. ¿Trabajaste?" else "El ${dicho(f)} no anotaste nada. ¿Trabajaste?"); col.addView(k.boton("Sí, anotarlo") { anotarTrabajo(f) }.apply { layoutParams = k.ancho(24) })
+            col.addView(k.boton(if (feriado) "No, fue feriado" else "No trabajé", Estilo.TONAL) { marcar(f, if (feriado) Tipo.FERIADO else Tipo.NOVINO) }); col.addView(k.boton("Otra cosa", Estilo.TONAL) { queAnotamos(f) { a.inicio() } }); a.pie(col)
         }) } }
-        if (v.nodo.vinculado && Permisos.faltan(a).isNotEmpty()) add(Falta("Falta un permiso para que los datos pasen solos", "Dar") { a.permisos { a.inicio(); if (Permisos.faltan(a).isNotEmpty()) a.ajustesDelTelefono() } })
+        if (v.nodo.vinculado && (!Permisos.bluetooth(a) || Permisos.faltaFondo(a))) add(Falta("Falta un permiso para que los datos pasen solos", "Dar") { a.darPermisos { a.inicio() } })
         a.faltaEnOtra()?.let { add(it) }
         a.faltaVersion()?.let { add(it) }
+        if (v.nodo.vinculado) a.faltanAvisos()?.let { add(it) }
     }
 
     private fun preguntarSalida(l: List<Dia>) {
         val d = l.first(); val e = d.tramos.last().entra
-        val col = a.hoja("El ${Textos.bajo(d.fecha)} llegaste a las $e. ¿A qué hora te fuiste?", when (l.size) { 1 -> ""; 2 -> "Después queda 1 más."; else -> "Después quedan ${l.size - 1} más." })
+        val col = a.hoja("El ${dicho(d.fecha)} llegaste a las $e. ¿A qué hora te fuiste?", when (l.size) { 1 -> ""; 2 -> "Después queda 1 más."; else -> "Después quedan ${l.size - 1} más." })
         // Trabajó de noche y ya es otro día: la salida es de hoy.
         if (c.deAnoche(Reloj.hoy(), hora())?.fecha == d.fecha) {
             fun irse(h: String) = synchronized(v.nodo) { c.salirDeAnoche(Reloj.hoy(), h, hora(), Reloj.ms()) }
@@ -140,7 +141,7 @@ class Trabaja(private val a: MainActivity) {
     }
 
     private fun responder(f: String) {
-        val d = c.dia(f); val col = a.hoja("${v.otro} pregunta: ¿el ${Textos.bajo(f)} está bien?", d?.let { Textos.detalle(it) } ?: "No está anotado")
+        val d = c.dia(f); val col = a.hoja("${v.otro} pregunta: ¿el ${dicho(f)} está bien?", d?.let { Textos.detalle(it) } ?: "No está anotado")
         col.addView(k.boton("Sí, está bien") { v.nodo.responder(f); Sincro.cambio(a, v); a.listo("Respondido.") }.apply { layoutParams = k.ancho(24) })
         col.addView(k.boton("Corregir", Estilo.TONAL) { if (d != null) corregir(f) { a.inicio() } else queAnotamos(f) { a.inicio() } }); a.pie(col)
     }
@@ -149,6 +150,7 @@ class Trabaja(private val a: MainActivity) {
     private fun sugeridas(fecha: String, entra: String): List<String> {
         val e = Calculo.minutos(entra); val base = e + v.duracionHabitual(fecha)
         return listOf(-30, 0, 30).map { Textos.hora(minOf(1439, maxOf(e + 30, base + it))) }.distinct()
+            .let { l -> if (fecha == Reloj.hoy()) l.filter { it <= hora() }.ifEmpty { listOf(hora()) } else l } // la que todavía no pasó no sirve
     }
 
     // Acciones
@@ -162,7 +164,7 @@ class Trabaja(private val a: MainActivity) {
             val aca = v; val col = a.hoja("Todavía figurás en ${otra.titulo}", "Primero marcá la salida de ahí.")
             a.pie(col, k.boton("Marcar la salida y entrar acá") {
                 try { synchronized(otra.nodo) { otra.cuaderno.salir(Reloj.hoy(), hora(), Reloj.ms()) }; Datos.elegir(a, aca); entrar() } catch (e: NoSePuede) { a.listo(e.message ?: "") }
-            }, k.boton("Me fui antes de ahí", Estilo.TONAL) { Datos.elegir(a, otra); pedirSalida(otra.cuaderno.dia(Reloj.hoy())!!) })
+            }, k.boton("Me fui antes de ahí", Estilo.TONAL) { Datos.elegir(a, otra); pedirSalida(otra.cuaderno.dia(Reloj.hoy())!!, { Datos.elegir(a, aca); a.inicio() }) { Datos.elegir(a, aca); entrar() } })
             return
         }
         a.hacer { synchronized(v.nodo) { c.llegar(Reloj.hoy(), hora(), Reloj.ms()) } }
@@ -180,9 +182,9 @@ class Trabaja(private val a: MainActivity) {
     private fun salir() = synchronized(v.nodo) { c.salir(Reloj.hoy(), hora(), Reloj.ms()) }
 
     private fun llegueAntes(hoy: String, dia: Dia) { val i = dia.tramos.lastIndex; pedirHora("¿A qué hora llegaste?", emptyList(), dia.tramos[i].entra) { h -> a.listo(cambiar(hoy, i, false, h)) } }
-    private fun pedirSalida(d: Dia) {
+    private fun pedirSalida(d: Dia, volver: () -> Unit = { a.inicio() }, luego: (() -> Unit)? = null) {
         val i = d.tramos.lastIndex; val s = sugeridas(d.fecha, d.tramos[i].entra)
-        pedirHora(if (d.fecha == Reloj.hoy()) "¿A qué hora te fuiste?" else "El ${Textos.bajo(d.fecha)}, ¿a qué hora te fuiste?", s, s[s.size / 2]) { h -> a.listo(cambiar(d.fecha, i, true, h)) }
+        pedirHora(if (d.fecha == Reloj.hoy()) "¿A qué hora te fuiste?" else "El ${dicho(d.fecha)}, ¿a qué hora te fuiste?", s, s[s.size / 2], volver) { h -> val r = cambiar(d.fecha, i, true, h); if (luego != null) { Jornada.actualizar(a, v); luego() } else a.listo(r) }
     }
     private fun MainActivity.listo(r: bitacora.calculo.Hecho) { listo(r.aviso, r.deshacer); Jornada.actualizar(this, v) }
 
@@ -269,13 +271,13 @@ class Trabaja(private val a: MainActivity) {
     private fun nombre(m: String) = Textos.mes("$m-01") + if (m.take(4) != Reloj.hoy().take(4)) " ${m.take(4)}" else ""
 
     private fun queAnotamos(f: String, volver: () -> Unit) {
-        val col = a.hoja("${Textos.largo(f)}: ¿qué anotamos?", volver = volver); col.addView(k.boton("Trabajé") { anotarTrabajo(f) { queAnotamos(f, volver) } }.apply { layoutParams = k.ancho(24) })
+        val col = a.hoja("${dicho(f, true)}: ¿qué anotamos?", volver = volver); col.addView(k.boton("Trabajé") { anotarTrabajo(f) { queAnotamos(f, volver) } }.apply { layoutParams = k.ancho(24) })
         for (t in listOf(Tipo.ENFERMA, Tipo.VACACIONES, Tipo.FERIADO, Tipo.NOVINO)) if (t != Tipo.FERIADO || v.casa == null || Calculo.esFeriado(v.cuentas!!.ajustes(f.take(7)), f)) col.addView(k.boton(Textos.quePaso(t), Estilo.TONAL) { marcar(f, t) })
         a.pie(col)
     }
 
     private fun anotarTrabajo(f: String, volver: () -> Unit = { a.inicio() }) {
-        pedirHora("El ${Textos.bajo(f)}, ¿a qué hora llegaste?", emptyList(), llegadaHabitual(), volver) { e ->
+        pedirHora("El ${dicho(f)}, ¿a qué hora llegaste?", emptyList(), llegadaHabitual(), volver) { e ->
             if (f == Reloj.hoy() && e > hora()) throw NoSePuede("Esa hora todavía no pasó.")
             val s = sugeridas(f, e); pedirHora("Llegaste a las $e. ¿A qué hora te fuiste?", s, s[s.size / 2], { anotarTrabajo(f, volver) }) { h -> a.listo(synchronized(v.nodo) { c.anotarDia(f, e, h, Reloj.hoy(), hora(), Reloj.ms()) }) }
         }
@@ -284,12 +286,12 @@ class Trabaja(private val a: MainActivity) {
     /** Un renglón por entrada del día, con su llegada y su salida. Si hay muchas van de a cuatro, empezando por las últimas. */
     private fun corregir(f: String, hasta: Int = Int.MAX_VALUE, volver: () -> Unit = { miMes(f.take(7)) }) {
         val d = c.dia(f) ?: return volver(); val aca = { corregir(f, hasta, volver) }; val fin = minOf(hasta, d.tramos.size); val desde = maxOf(0, fin - 4); val muchas = d.tipo == Tipo.TRABAJO && d.tramos.size > 4
-        val col = a.hoja(Textos.largo(f), (if (muchas) "Entradas ${desde + 1} a $fin, de ${d.tramos.size}" else Textos.detalle(d)) + if (d.noRecuerda) ". Queda para hablarlo con ${v.otro}." else "", volver)
+        val col = a.hoja(dicho(f, true), (if (muchas) "Entradas ${desde + 1} a $fin, de ${d.tramos.size}" else Textos.detalle(d)) + if (d.noRecuerda) ". Queda para hablarlo con ${v.otro}." else "", volver)
         if (d.tipo == Tipo.TRABAJO) d.tramos.withIndex().toList().subList(desde, fin).forEach { (i, t) ->
             col.addView(k.fila(
-                k.boton(k.dosRenglones("Llegada", t.entra)) { pedirHora("El ${Textos.bajo(f)}, ¿a qué hora llegaste?", emptyList(), t.entra, aca) { h -> a.listo(cambiar(f, i, false, h)) } },
+                k.boton(k.dosRenglones("Llegada", t.entra)) { pedirHora("El ${dicho(f)}, ¿a qué hora llegaste?", emptyList(), t.entra, aca) { h -> a.listo(cambiar(f, i, false, h)) } },
                 k.boton(t.sale?.let { k.dosRenglones("Salida", it) } ?: "Anotar la salida") {
-                    val s = sugeridas(f, t.entra); pedirHora("El ${Textos.bajo(f)}, ¿a qué hora te fuiste?", if (t.sale == null) s else emptyList(), t.sale ?: s[s.size / 2], aca) { h -> a.listo(cambiar(f, i, true, h)) }
+                    val s = sugeridas(f, t.entra); pedirHora("El ${dicho(f)}, ¿a qué hora te fuiste?", if (t.sale == null) s else emptyList(), t.sale ?: s[s.size / 2], aca) { h -> a.listo(cambiar(f, i, true, h)) }
                 }, arriba = if (i == desde) 18 else 10))
         }
         if (muchas) col.addView(k.boton(if (desde > 0) "Ver las anteriores" else "Ver las últimas", Estilo.TONAL) { corregir(f, if (desde > 0) desde else Int.MAX_VALUE, volver) })
@@ -303,10 +305,11 @@ class Trabaja(private val a: MainActivity) {
         val col = a.hojaDe(Lugar.AJUSTES); val n = v.nodo; val recordar = Datos.marca(a, "recordar")
         a.repartir(col, listOfNotNull(
             if (v.casa != null && veMonto) k.ajuste("Cómo se calcula mi pago", "") { calculo() } else null,
-            k.ajuste("Mis casas", Datos.de(a, bitacora.nucleo.Rol.ENVIA).size.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(volver = { ajustes() }) },
+            k.ajuste("Mis casas", Datos.de(a, bitacora.nucleo.Rol.ENVIA).size.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(rol = bitacora.nucleo.Rol.ENVIA) { ajustes() } },
             k.ajuste("Recordar la salida", if (recordar) "sí" else "no") { Datos.marca(a, "recordar", !recordar); ajustes() },
-            k.ajuste("Buzón", if (v.casa?.buzon == false) "apagado por ${v.otro}" else if (n.estado.buzonMio) "encendido" else "apagado") { buzon() },
-            k.ajuste("Nombres", "${v.yo} y ${v.otro}") { a.alta.pedirTextos("Los nombres", listOfNotNull("Tu nombre" to v.yo, if (v.casa == null) "Nombre de quien te paga" to v.otro else null), { ajustes() }) { t -> v.yo = t[0]; if (t.size > 1) v.otro = t[1]; a.inicio() } },
+            k.ajuste("Buzón", if (v.casa?.buzon == false) "apagado por ${v.otro}" else if (!n.estado.buzonMio) "apagado" else if (n.vinculado && !n.estado.buzonOtro) "apagado por ${v.otro}" else "encendido") { buzon() },
+            k.ajuste("Nombres", "${v.yo} y ${v.otro}") { a.alta.pedirTextos("Los nombres", listOfNotNull("Tu nombre" to v.yo, if (v.casa == null) "Nombre de quien te paga" to v.otro else null, "Cómo le decís a esta casa" to v.titulo), { ajustes() }, 40) { t ->
+                v.yo = t[0]; if (t.last() != v.titulo) v.apodo = t.last(); if (t.size > 2) v.otro = t[1]; a.inicio() } },
             k.ajuste("Mis datos", "quién los ve") { misDatos() },
             a.app.fila { mas() },
         ))
@@ -320,8 +323,8 @@ class Trabaja(private val a: MainActivity) {
                 if (v.nodo.libro.dias().none { it.fecha.startsWith(ant) }) ya(m) else { val h = a.hoja("¿Qué mes querés copiar?") { mas() }; listOf(m, ant).forEachIndexed { i, x -> h.addView(k.boton(nombre(x).replaceFirstChar { it.uppercase() }, if (i == 0) Estilo.PRINCIPAL else Estilo.TONAL) { copiar(x); a.listo("Copiado. Lo podés pegar donde quieras.") }.apply { if (i == 0) layoutParams = k.ancho(24) }) }; a.pie(h) }
             },
             if (v.nodo.vinculado) k.opcion("Pasar mis horas", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.pasos.abrir() },
-            k.opcion("Cambié", "de teléfono") { cambie() },
-            k.opcion("Agregar", "otra casa") { a.alta.agregar() },
+            k.opcion("Cambio", "de teléfono") { cambie() },
+            k.opcion("También le pago", "a alguien") { a.alta.nombres(bitacora.nucleo.Rol.RECIBE) { mas() } },
             k.opcion("Dejar de usar", v.titulo) { dejarCasa() },
         ))
         col.addView(nota); a.pie(col)
@@ -350,14 +353,14 @@ class Trabaja(private val a: MainActivity) {
     }
     private fun buzon() {
         val col = a.hoja("El buzón") { ajustes() }; val si = v.nodo.estado.buzonMio; col.addView(k.tarjeta().apply { layoutParams = k.ancho(24); addView(k.texto(QUE_ES_EL_BUZON, 16f, arriba = 0)) })
-        if (v.casa?.buzon == false) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que por ahora no se usa.", 16f, 500))
+        if (v.casa?.buzon == false || v.nodo.vinculado && !v.nodo.estado.buzonOtro) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que por ahora no se usa.", 16f, 500))
         a.pie(col, k.boton(if (si) "Dejar de usar el buzón" else "Usar el buzón", if (si) Estilo.TONAL else Estilo.PRINCIPAL) { v.nodo.buzonMio(!si); Sincro.cambio(a, v); ajustes() })
     }
     private fun cambie() {
         val col = a.hoja("Teléfono nuevo") { mas() }
         col.addView(k.texto("Si vos cambiás de teléfono: instalá la app en el nuevo y vinculalo otra vez con ${v.otro}. Te devuelve tus horas desde su copia. Solo se pierde lo que todavía no le había llegado."))
         col.addView(k.texto("Si cambió ${v.otro}: vinculalos de nuevo desde acá. Le vuelven tus horas y los valores.", arriba = 12))
-        a.pie(col, k.boton("Vincular de nuevo") { a.alta.vincular() })
+        a.pie(col, k.boton("Vincular de nuevo") { a.alta.vincular { cambie() } })
     }
     private fun dejarCasa() = a.confirmar("¿Dejar de usar ${v.titulo}?", "Se borran de este teléfono tus horas de esa casa y el vínculo. ${if (v.nodo.pendiente) "Todavía hay cosas que a ${v.otro} no le llegaron. " else ""}Si querés guardarlas, copialas antes.", "Borrar de este teléfono", { mas() }) {
         Datos.quitar(a, v); a.aviso = ""; a.inicio()

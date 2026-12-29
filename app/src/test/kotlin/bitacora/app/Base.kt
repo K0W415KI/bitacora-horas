@@ -56,6 +56,7 @@ abstract class Base {
         Actualizador.fuente = object : Actualizador.Fuente { override fun escala(mes: String): Pair<String, bitacora.calculo.Escala>? = null; override fun feriados(anio: Int) = null }
     }
 
+    protected fun Vinculo.dia(f: String, e: String, s: String, cuando: String = f) = cuaderno.anotarDia(f, e, s, "2026-12-31", "23:00", ms(cuando))
     protected fun trabajadora() = Datos.nuevo(ctx, Rol.ENVIA, "Ana", "Pablo")
     protected fun casa() = Casa.nueva("Ana", "Pablo", Categoria.CUIDADO, true, "2023-06-01", "2026-12-01", Escalas.MES_INICIAL, Escalas.INICIAL).copy(habituales = mapOf(1 to 4.5, 3 to 4.5, 5 to 4.5))
     protected fun pagador(c: Casa? = casa()) = Datos.nuevo(ctx, Rol.RECIBE, "Pablo", "Ana", c)

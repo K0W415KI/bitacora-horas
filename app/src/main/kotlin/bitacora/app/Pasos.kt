@@ -22,8 +22,9 @@ class Pasos(private val a: MainActivity) {
         val v = v; val n = v.nodo; val trabaja = v.rol == Rol.ENVIA; val faltan = Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a)
         return listOfNotNull(
             Paso("La app en los dos teléfonos", n.vinculado || v.p.getBoolean("instalada", false), "${v.otro} también necesita la app en su teléfono.", "Instalar en el de ${v.otro}") { instalar() },
-            Paso("Vincular los dos", n.vinculado, "Júntense con los dos teléfonos. En el suyo, ${v.otro} elige «${if (trabaja) "Para saber cuánto pagar" else "Para anotar mis horas"}» y llega hasta este mismo paso.", "Vincular ahora") { vincular() },
-            Paso("Dar los permisos", n.vinculado && !faltan, "Con eso las horas pasan solas de un teléfono al otro.", "Dar los permisos") { a.permisos { abrir(); if (Permisos.faltan(a).isNotEmpty()) a.ajustesDelTelefono() } },
+            Paso("Vincular los dos", n.vinculado && !v.aMedias, if (v.aMedias) "Falta que ${v.otro} escanee tu código." else if (!trabaja && v.casa == null) "En su teléfono, ${v.otro} entra en Ajustes, «Más», «Cambio de teléfono»."
+                else "Júntense con los dos teléfonos. En el suyo, ${v.otro} elige «${if (trabaja) "Para saber cuánto pagar" else "Para anotar mis horas"}» y llega hasta este paso. Si ya se habían vinculado: Ajustes, «Más», «Cambio de teléfono».", if (v.aMedias) "Mostrar mi código" else "Vincular ahora") { vincular() },
+            Paso("Dar los permisos", n.vinculado && !faltan, "Con eso las horas pasan solas de un teléfono al otro.", "Dar los permisos") { a.darPermisos { abrir() } },
             if (!trabaja && v.casa != null) Paso("Los días que viene", v.casa!!.habituales.isNotEmpty() || saltado("dias"), "Con sus días habituales, la app avisa si falta anotar alguno.", "Elegir los días", "dias") { a.ajustes.habituales { abrir() } } else null,
             Paso("Huella o PIN", Candado.activo(a) || Datos.marca(a, "sinCandado"), "Para que nadie más vea las horas si usa tu teléfono.", "Crear un PIN", "candado") { a.app.crearPin({ abrir() }) { abrir() } },
         )
@@ -50,7 +51,7 @@ class Pasos(private val a: MainActivity) {
         addView(k.texto(x.nombre, 17f, if (sigue) 700 else 400, if (sigue) Paleta.tinta else Paleta.suave, 0).apply { layoutParams = k.parte(12) })
     }
 
-    private fun vincular() { if (v.p.getBoolean("buzonVisto", false)) a.alta.vincular() else a.alta.buzon { v.p.edit().putBoolean("buzonVisto", true).apply(); a.alta.vincular() } }
+    private fun vincular() { if (v.aMedias) a.alta.terminar() else if (v.p.getBoolean("buzonVisto", false)) a.alta.vincular() else a.alta.buzon { v.p.edit().putBoolean("buzonVisto", true).apply(); a.alta.vincular() } }
 
     private fun instalar() {
         val v = v; val col = a.hoja("La app en el teléfono de ${v.otro}", "Si están juntos, que apunte su cámara a este código.") { abrir() }
@@ -71,7 +72,7 @@ class Pasos(private val a: MainActivity) {
             addView(k.texto(if (trabaja) "Si te equivocás, todo se puede corregir." else "Si algo no coincide, le podés preguntar desde acá."))
         })
         col.addView(k.texto("Los datos solo los ven vos y ${v.otro}. La app no usa tu ubicación, tus contactos ni tus fotos.", 16f, color = Paleta.suave, arriba = 16))
-        col.addView(k.texto(if (trabaja) "¿Trabajás en otra casa? Tocá el nombre de esta, arriba, y agregala." else "¿Le pagás a alguien más? Tocá el nombre, arriba, y agregalo.", 16f, color = Paleta.suave, arriba = 12))
+        col.addView(k.texto(if (trabaja) "¿Trabajás en otra casa? Tocá el nombre de esta, arriba, y agregala." else "¿Le pagás a alguien más? Tocá el nombre, arriba, y sumá a esa persona.", 16f, color = Paleta.suave, arriba = 12))
         a.pie(col, k.boton("Empezar") { a.aviso = ""; a.inicio() }, volver = false)
     }
 }

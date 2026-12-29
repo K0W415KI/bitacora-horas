@@ -6,7 +6,7 @@ Límites del dueño: el repo es público desde el 29/12 (lo decidió para que la
 
 ## Estado
 
-Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. La 0.8 suma el recibo de sueldo y corrige el turno que pasa la medianoche. La 0.9 suma los primeros pasos acompañados, la entrada con huella o PIN y deja a mano sumar casas y personas, varias de cada lado. Sigue usarla en jornadas reales.
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. La 0.8 suma el recibo de sueldo y corrige el turno que pasa la medianoche. La 0.9 suma los primeros pasos acompañados, la entrada con huella o PIN y deja a mano sumar casas y personas, varias de cada lado. La 0.9.1 corrige lo que salió de un QA de punta a punta (ver «Defectos corregidos en la 0.9.1»). Sigue usarla en jornadas reales.
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
@@ -14,7 +14,7 @@ Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programad
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 52 |
+| `app/` | **La app**, para los dos papeles | 77 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -27,6 +27,7 @@ Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso s
 - **Dos teléfonos reales** (29/12, datos inventados, conectados por cable): ver la tabla.
 - **Emulador de Android 14** (0.8, datos inventados, con el reloj cambiado): turno de 21:10 a 02:06, con el aviso puesto toda la noche y la salida con un toque; y el recibo de un mes cerrado, guardado con el selector de archivos.
 - **Emulador de Android 14** (0.9): primeros pasos hasta mostrar el código, PIN, cinco errores y espera, PIN olvidado, huella simulada buena y mala, y volver a los 20 y a los 70 segundos.
+- **Emulador de Android 14** (0.9.1, datos inventados): los dos papeles vinculados en el mismo teléfono, de punta a punta: listas por papel, salida de «cambié de teléfono», jornada, paso de datos, feriado quitado, correcciones, cierre, recibo y cambio de valor con el mes cerrado. También `EnTelefono`.
 - **PDF de las horas** guardado en el Motorola: bien.
 - **Falta probar en teléfonos reales** (0.9): la huella, y los primeros pasos completos con las dos cámaras.
 - **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y cerrar un mes y sacar su recibo en un teléfono real.
@@ -89,7 +90,9 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Mensajes** (`enlace/Nodo.kt`). Cada uno es completo: quien trabaja manda los asientos desde el mes anterior y además todo lo que el otro no confirmó, con la última huella firmada; quien paga manda la configuración entera. Todos dicen qué se recibió, así se sabe si falta algo. Un mensaje viejo o repetido no hace nada. Un libro que no encadena con el ya recibido se rechaza entero y se avisa.
 
-**Cambio de teléfono.** Se vinculan de nuevo; el código dice si ese lado tiene copia y el nuevo la pide. Lo que ya se había anotado en el nuevo se vuelve a anotar encima.
+**Cambio de teléfono.** Se vinculan de nuevo; el código dice si ese lado tiene copia y el nuevo la pide. Lo que ya se había anotado en el nuevo se vuelve a anotar encima; si es el mismo teléfono, su libro queda como está. Los archivos no se copian a otro teléfono (`res/xml/sin_copia.xml`): sus claves no pueden salir del viejo. Si igual llegan sin las claves, quedan las horas y se vuelve a vincular.
+
+**Vinculación a medias.** Quien paga escanea primero, así que puede quedar vinculado de un solo lado. `Vinculo.aMedias` lo recuerda hasta que llega el primer dato y la app ofrece mostrar el código otra vez.
 
 **Caminos** (en `app/`):
 - `Jornada.kt`: mientras se trabaja, aviso fijo, anuncio por WiFi y Bluetooth e intento directo cada tres minutos si hay algo sin entregar. Tras «Me voy» sigue siete minutos; si el directo no alcanzó, deja en el buzón.
@@ -101,7 +104,9 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 **Actualización** (`Actualizador.kt`). Una vez por día. La escala se aplica solo si pasa los controles; si no, pregunta. Nunca baja el valor sola, avisa a los dos y se puede volver atrás. Si pasaron varios meses sin leerla, el tope de aumento vale por cada mes. A los feriados trasladables se les aplica la regla de la Ley 27.399, porque la lista de un año futuro los trae en su fecha original.
 
-**Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. También las repiten con la letra al máximo. Imágenes en `docs/pantallas/`.
+**Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. También las repiten con la letra al máximo. Imágenes en `docs/pantallas/`. `RecorridoTest` toca al azar durante miles de pasos en cuatro armados (desde cero, quien trabaja, quien paga y varios de cada lado) y controla en cada uno que entre sin scroll, que no se mezclen los papeles, que haya salida y que «atrás» llegue al inicio. Si falla, dice la semilla y el camino. `QaTest` tiene una prueba por defecto encontrado.
+
+**Una pantalla es de una sola persona.** `MainActivity.dibujado` guarda de quién es lo que se ve: si se eligió a otra mientras tanto, se vuelve a Hoy en vez de dejar una hoja vieja que actuaría sobre la equivocada.
 
 **Primeros pasos** (`Pasos.kt`). Después de los nombres: la app en el otro teléfono (código con el enlace de descarga), vincular, permisos, días habituales si es quien paga, y huella o PIN. Lo hecho se deduce del estado, no se guarda por dónde iba; se puede dejar y se retoma desde «Vincular con…». Vale para cada casa o persona que se agrega.
 
@@ -171,7 +176,21 @@ Para el emulador: `sdkmanager "emulator" "system-images;android-30;default;x86_6
 - **iroh, libp2p y Tor quedaron afuera:** suman un tercero o batería, e igual exigen que los dos teléfonos estén conectados a la vez.
 - **El prototipo y el plan son la referencia** para la app completa. El valor hora sale de la escala mensual de ARCA, con controles que se pueden leer en `controlar()` dentro del prototipo.
 
+## Defectos corregidos en la 0.9.1
+
+- **Listas:** «A quiénes les pago» y «Mis casas» muestran y agregan solo lo de su papel.
+- **Sin salida:** elegir «Sí, cambié de teléfono» por error; vinculación a medias; pregunta sin contestar o día sin anotar que impedían cerrar el mes («Ya lo hablamos», y queda en el historial).
+- **Persona equivocada:** al girar o cambiar a modo noche se volvía a la casa del último aviso; un calendario abierto guardaba en la persona del aviso que se tocó.
+- **Horas y plata:** un feriado habitual sin anotar se pagaba 0 sin avisar; el aumento de la escala se sumaba otra vez al valor ya cargado a mano; volver atrás una novedad deshacía de más; el cierre podía tomar un total distinto del que se veía; «Me fui antes de ahí» no anotaba la llegada en la casa nueva.
+- **Turno de noche:** la salida de madrugada figuraba como corrección, y a la noche siguiente no aparecía «Llegué».
+- **Caminos:** una falla de un vínculo cortaba a los demás o cerraba la app; volver a vincular los mismos teléfonos duplicaba el libro.
+- **Navegación y textos:** «Volver» lleva a la pantalla de la que se venía; los días de otro mes dicen de qué mes son; permisos, buzón, cambio de teléfono y privacidad dicen lo que pasa de verdad.
+
 ## Abierto
+
+- Si quien trabaja no contesta, quien paga puede cerrar con «Ya lo hablamos». Queda en el historial, pero no se le avisa aparte.
+- Si se paga el feriado que cae en un día no habitual. Hoy no se pregunta; se puede anotar a mano.
+- Si hay que avisar a quien trabaja que está corrigiendo un mes ya cerrado, y a la otra persona cuando se deja de usar un vínculo.
 
 - Redondeo inicial: sugerida la media hora más cercana.
 - Si antigüedad y viáticos se aplican sobre el recargo de feriado.

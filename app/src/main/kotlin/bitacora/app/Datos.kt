@@ -47,12 +47,15 @@ object Reloj {
     }
 }
 
+/** «lunes 2», o «lunes 2 de noviembre» si no es de este mes: sin eso parece otro día. */
+fun dicho(f: String, titulo: Boolean = false): String = (if (titulo) bitacora.calculo.Textos.largo(f) else bitacora.calculo.Textos.bajo(f)) + if (f.take(7) == Reloj.mes()) "" else " de ${bitacora.calculo.Textos.mes(f)}"
+
 /** Una casa (si acá se anotan horas) o una persona (si acá se paga): su libro, su configuración y sus claves. */
 class Vinculo(private val c: Context, val id: String, val rol: Rol, private val dir: File) {
     val p: SharedPreferences = c.getSharedPreferences("v-$id", Context.MODE_PRIVATE)
     private fun archivo(n: String) = File(dir, n)
     /** Se dejó de usar: un camino que estaba a medio recibir ya no tiene dónde guardar. */
-    @Volatile private var borrado = false
+    @Volatile var borrado = false; private set
     private fun escribir(n: String, b: ByteArray) {
         if (borrado) return
         try { val t = File(dir, "$n.tmp"); t.writeBytes(b); Files.move(t.toPath(), archivo(n).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) } catch (e: java.io.IOException) { if (!borrado) throw e }
@@ -65,14 +68,24 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
     var otro: String
         get() = nodo.casa?.let { if (rol == Rol.ENVIA) it.paga else it.trabaja } ?: p.getString("otro", "") ?: ""
         set(v) = p.edit().putString("otro", v.trim()).apply()
-    val titulo: String get() = if (rol == Rol.ENVIA) nodo.casa?.nombre ?: "Casa de $otro" else otro
+    /** Cómo le dice a esta casa quien trabaja. No viaja al otro teléfono. */
+    var apodo: String
+        get() = p.getString("apodo", "") ?: ""
+        set(v) = p.edit().putString("apodo", v.trim()).apply()
+    val titulo: String get() = if (rol == Rol.ENVIA) apodo.ifEmpty { nodo.casa?.nombre ?: "Casa de $otro" } else otro
+    /** Quien paga escaneó el código, pero no se sabe si el otro teléfono llegó a leer el suyo. */
+    val aMedias: Boolean get() = nodo.vinculado && p.getBoolean("aMedias", false) && nodo.estado.recibido == 0L
+    /** No hay de dónde recuperar los valores: se cargan de nuevo en este mismo vínculo. */
+    fun empezar(casa: Casa) = synchronized(nodo) { nodo.casa = casa; nodo.cambiar { it.copy(pide = false) } }
 
     val nodo: Nodo by lazy {
         fun texto(n: String) = archivo(n).takeIf { it.exists() }?.readText()
         val libro = texto("libro.jsonl")?.let { t -> Libro.deLineas(t) ?: run { archivo("libro.jsonl").copyTo(archivo("libro-con-error-${System.currentTimeMillis()}.jsonl")); null } } ?: Libro()
         fun json(n: String): JSONObject? = try { texto(n)?.let { JSONObject(it) } } catch (e: JSONException) { null }
-        val secretos = archivo("claves.bin").takeIf { it.exists() }?.let { Secretos.de(String(Boveda.actual.abrir(it.readBytes()))) } ?: Secretos.nuevos().also { escribir("claves.bin", Boveda.actual.cerrar(it.json().toByteArray())) }
-        Nodo(rol, json("estado.json")?.let { Estado.de(it) } ?: Estado(), libro, json("casa.json")?.let { Casa.de(it) }, Boveda.actual.firmante(id), secretos) { guardar(it) }
+        // Un teléfono nuevo puede traer los archivos del viejo, pero nunca sus claves. Las horas quedan; hay que vincularlos otra vez.
+        var perdidas = false
+        val secretos = archivo("claves.bin").takeIf { it.exists() }?.let { try { Secretos.de(String(Boveda.actual.abrir(it.readBytes()))) } catch (e: javax.crypto.BadPaddingException) { perdidas = true; null } } ?: Secretos.nuevos().also { escribir("claves.bin", Boveda.actual.cerrar(it.json().toByteArray())) }
+        Nodo(rol, json("estado.json")?.let { Estado.de(it) }?.let { if (perdidas) Estado(salida = it.salida, buzonMio = it.buzonMio, respuestas = it.respuestas, respuestasV = it.respuestasV) else it } ?: Estado(), libro, json("casa.json")?.let { Casa.de(it) }, Boveda.actual.firmante(id), secretos) { guardar(it) }.also { if (perdidas) guardar(it) }
     }
 
     /** Los datos para el recibo: solo en el teléfono de quien paga, cifrados y fuera de lo que se envía. */
@@ -80,10 +93,10 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
         get() = archivo("recibo.bin").takeIf { it.exists() }?.let { f -> try { DatosRecibo.de(JSONObject(String(Boveda.actual.abrir(f.readBytes())))) } catch (e: java.security.GeneralSecurityException) { null } catch (e: JSONException) { null } }
         set(x) { if (x != null) escribir("recibo.bin", Boveda.actual.cerrar(x.json().toString().toByteArray())) }
 
-    private var escrito = -1; private var versionEscrita = -1
+    private var escrito = -1; private var casaEscrita: Casa? = null
     private fun guardar(n: Nodo) {
         if (n.libro.asientos.size != escrito || cuadernoDe?.libro !== n.libro) { escribir("libro.jsonl", n.libro.lineas().toByteArray()); escrito = n.libro.asientos.size }
-        n.casa?.let { if (it.v != versionEscrita) { escribir("casa.json", it.json().toString().toByteArray()); versionEscrita = it.v } }
+        n.casa?.let { if (it !== casaEscrita) { escribir("casa.json", it.json().toString().toByteArray()); casaEscrita = it } }
         escribir("estado.json", n.estado.json().toString().toByteArray())
     }
 
@@ -157,6 +170,6 @@ object Datos {
     }
 
     /** Para las pruebas. */
-    fun olvidarTodo(c: Context) { lista?.toList()?.forEach { it.p.edit().clear().commit() }; lista = null; raiz(c).deleteRecursively(); c.filesDir.listFiles()?.forEach { it.deleteRecursively() }; p(c).edit().clear().commit() }
-    fun soltar() { lista = null }
+    @Synchronized fun olvidarTodo(c: Context) { lista?.toList()?.forEach { it.p.edit().clear().commit() }; lista = null; raiz(c).deleteRecursively(); c.filesDir.listFiles()?.forEach { it.deleteRecursively() }; p(c).edit().clear().commit() }
+    @Synchronized fun soltar() { lista = null }
 }

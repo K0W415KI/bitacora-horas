@@ -37,7 +37,7 @@ class Ajustes(private val a: MainActivity) {
     fun menu() {
         val col = a.hojaDe(Lugar.AJUSTES)
         a.repartir(col, listOf(
-            k.ajuste("A quiénes les pago", Datos.vinculos(a).count { it.rol == bitacora.nucleo.Rol.RECIBE }.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(volver = ::menu) },
+            k.ajuste("A quiénes les pago", Datos.vinculos(a).count { it.rol == bitacora.nucleo.Rol.RECIBE }.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(rol = bitacora.nucleo.Rol.RECIBE, volver = ::menu) },
             k.ajuste("Valor hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)) { valor() },
             k.ajuste("Días habituales", if (casa.habituales.isEmpty()) "sin definir" else casa.habituales.keys.sorted().joinToString(" ") { Textos.dia(it).take(3).lowercase() }) { habituales() },
             k.ajuste("Feriados", casa.feriados.keys.count { it.startsWith(mes) }.let { if (it == 0) "ninguno este mes" else "$it este mes" }) { feriados(mes) },
@@ -67,9 +67,15 @@ class Ajustes(private val a: MainActivity) {
         val col = a.hoja("Más") { menu() }
         a.grilla(col, listOf(k.opcion("Historial", "de cambios") { historial(0) }, k.opcion("Cómo pasan", "los datos") { caminos() },
             if (v.nodo.vinculado) k.opcion("Pasar los datos", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.pasos.abrir() },
-            k.opcion("${v.otro} cambió", "de teléfono") { val c = a.hoja("${v.otro} cambió de teléfono", "Con la app instalada en el teléfono nuevo, vinculalos otra vez. Le vuelven sus horas desde tu copia. El teléfono viejo deja de poder entrar.") { mas() }; a.pie(c, k.boton("Vincular el nuevo") { a.alta.vincular() }) },
-            k.opcion("Nombres", casa.nombre) { nombres() }, k.opcion("Escala y feriados", if (casa.autoValor) "automática" else "a mano") { actualizacion() }, k.opcion("Dejar de usar", "con ${v.otro}") { quitar() }), 16)
-        col.addView(k.texto("${v.otro} ve los valores y el historial. Los valores salen de las escalas que publica ARCA. Esta app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.", 15f, color = Paleta.suave, arriba = 16)); a.pie(col)
+            k.opcion("Cambio", "de teléfono") { cambio() },
+            k.opcion("Nombres", casa.nombre) { nombres() }, k.opcion("Escala y feriados", if (casa.autoValor) "automática" else "a mano") { actualizacion() }, k.opcion("También trabajo", "en una casa") { a.alta.nombres(bitacora.nucleo.Rol.ENVIA) { mas() } }, k.opcion("Dejar de usar", "con ${v.otro}") { quitar() }), 16)
+        col.addView(k.texto("${if (casa.veMonto) "${v.otro} ve los valores y el último cambio." else "${v.otro} ve solo las horas."} Los valores salen de las escalas que publica ARCA. Esta app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.", 15f, color = Paleta.suave, arriba = 16)); a.pie(col)
+    }
+    private fun cambio() {
+        val c = a.hoja("Teléfono nuevo") { mas() }
+        c.addView(k.texto("Si cambió ${v.otro}: con la app instalada en el nuevo, vinculalos otra vez desde acá. Le vuelven sus horas desde tu copia, y el teléfono viejo deja de poder entrar."))
+        c.addView(k.texto("Si cambiás vos: instalá la app en el nuevo y elegí «Sí, cambié de teléfono». Los valores y las horas vuelven desde el de ${v.otro}.", arriba = 12))
+        a.pie(c, k.boton("Vincular de nuevo") { a.alta.vincular { cambio() } })
     }
     private fun quitar() = a.confirmar("¿Dejar de usar la app con ${v.otro}?", "Se borran de este teléfono sus horas, los cierres y los ajustes. Guardá antes los PDF que necesites. ${v.otro} conserva su copia.", "Borrar de este teléfono", { mas() }) { Datos.quitar(a, v); a.paga.mesVisto = ""; a.inicio() }
 
@@ -135,17 +141,19 @@ class Ajustes(private val a: MainActivity) {
     /** Al cambiar lo acordado en modo «Igual a la escala», el valor de este mes se recalcula. */
     private fun acuerdo(x: Acuerdo, nota: String) {
         val e = casa.escalas[casa.ultimaEscala]; val nuevo = if (x.modo == Modo.ESCALA && e != null) Calculo.r2(Escalas.minimo(x, e) * (1 + x.plus / 100)) else null
-        val c = casa.con("$nota.") { copy(acuerdo = x) }; val y = if (nuevo != null && nuevo != casa.valorEn(Reloj.hoy())) c.conValor("$mes-01", nuevo, "Desde el 1/${mes.substring(5).toInt()}, la hora vale ${Textos.plata(nuevo, 2)}, por el cambio de ajustes.") else c
-        if (y === c) { v.configurar { c.copy(v = it.v + 1) }; valor(); return }
-        val col = a.hoja("La hora pasaría a ${Textos.plata(nuevo!!, 2)}", "Hoy vale ${Textos.plata(casa.valorEn(Reloj.hoy()), 2)}. ${previa(y)}", ::valor)
-        a.pie(col, k.boton("Cambiarlo desde este mes") { v.configurar { y.copy(v = it.v + 1) }; valor() }, k.boton("Dejar el valor como está", Estilo.TONAL) { v.configurar { c.copy(v = it.v + 1) }; valor() })
+        // Un mes cerrado no se toca: el cambio rige desde el siguiente.
+        val cual = if (mes in casa.cierres) Cuentas.siguiente(mes) else mes; val con = { o: Casa -> o.con("$nota.") { copy(acuerdo = x) } }
+        if (nuevo == null || nuevo == casa.valorEn(Reloj.hoy())) { v.configurar(con); valor(); return }
+        val valer = { o: Casa -> con(o).conValor("$cual-01", nuevo, "Desde el 1/${cual.substring(5).toInt()}, la hora vale ${Textos.plata(nuevo, 2)}, por el cambio de ajustes.") }
+        val col = a.hoja("La hora pasaría a ${Textos.plata(nuevo, 2)}", "Hoy vale ${Textos.plata(casa.valorEn(Reloj.hoy()), 2)}. ${previa(valer(casa))}", ::valor)
+        a.pie(col, k.boton(if (cual == mes) "Cambiarlo desde este mes" else "Cambiarlo desde ${nombre(cual)}") { v.configurar(valer); valor() }, k.boton("Dejar el valor como está", Estilo.TONAL) { v.configurar(con); valor() })
     }
 
     fun valorAMano() {
         val act = casa.valorEn(Reloj.hoy()); val min = casa.minimo(); val col = a.hoja("Cargar un valor hora", "Hoy la hora vale ${Textos.plata(act, 2)}.", ::valor)
         fun bajo(x: Double) = if (min != null && x < min) "Es menos que el mínimo de la escala, ${Textos.plata(min, 2)}." else ""
         fun desde(x: Double) {
-            val sig = Cuentas.siguiente(mes); fun guardar(f: String) { v.configurar { it.conValor(f, x, "Desde el ${fecha(f).take(5)}, la hora vale ${Textos.plata(x, 2)}. Cargado a mano.").copy(confirmado = maxOf(it.confirmado, f.take(7))) }; valor() }
+            val sig = Cuentas.siguiente(mes); fun guardar(f: String) { v.configurar { it.conValor(f, x, "Desde el ${fecha(f).take(5)}, la hora vale ${Textos.plata(x, 2)}. Cargado a mano.").copy(confirmado = maxOf(it.confirmado, f.take(7))) }; Actualizador.cargado(v); valor() }
             val c = a.hoja("${Textos.plata(x, 2)} la hora, ¿desde cuándo?", previa(casa.conValor("$mes-01", x, "")).let { if (it.isEmpty()) "" else "Si rige desde el 1: $it" }) { valorAMano() }
             if (bajo(x).isNotEmpty()) c.addView(k.tarjeta(Paleta.amarillo).apply { layoutParams = k.ancho(24); addView(k.texto(bajo(x), 16f, 500, Paleta.sobreAmarillo, 0)) })
             a.pie(c, *listOfNotNull(if (mes !in casa.cierres) k.boton("Desde el 1 de ${nombre(mes)}") { guardar("$mes-01") } else null, k.boton("Desde el 1 de ${nombre(sig)}", Estilo.TONAL) { guardar("$sig-01") },
@@ -194,7 +202,7 @@ class Ajustes(private val a: MainActivity) {
         if (l.isEmpty()) col.addView(k.texto("No hay ninguno este mes.", 16f, arriba = 16))
         l.entries.take(6).forEachIndexed { i, (f, x) -> col.addView(k.renglon(k.texto(Textos.largo(f), 16f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) }, x.nombre + if (x.puente && "puente" !in x.nombre.lowercase()) ", puente" else "", "›") { feriado(f, x) }.apply { if (i == 0) layoutParams = k.ancho(24) }) }
         a.pie(col, k.fila(k.boton(nombre(Cuentas.anterior(m)), Estilo.TONAL) { feriados(Cuentas.anterior(m)) }.apply { setCompoundDrawables(a.icono(R.drawable.ic_izquierda, Paleta.petroleo), null, null, null) }, k.boton(nombre(Cuentas.siguiente(m)), Estilo.TONAL) { feriados(Cuentas.siguiente(m)) }.apply { setCompoundDrawables(null, null, a.icono(R.drawable.ic_derecha, Paleta.petroleo), null) }), k.boton("Agregar un feriado", Estilo.TONAL) {
-            a.alta.fecha(if (m == mes) Reloj.hoy() else "$m-01", null) { f -> a.alta.pedirTextos("Feriado del ${Textos.bajo(f)}", listOf("Nombre" to ""), { feriados(m) }) { t ->
+            a.alta.fecha(if (m == mes) Reloj.hoy() else "$m-01", null) { f -> a.alta.pedirTextos("Feriado del ${dicho(f)}", listOf("Nombre" to ""), { feriados(m) }) { t ->
                 elegir("¿De dónde es?", "", listOf("Provincial", "Municipal", "Nacional", "Acuerdo").map { it to it }, "", { feriados(m) }) { al -> v.configurar { c -> c.con("Feriado agregado: ${t[0]}, ${fecha(f).take(5)}.") { copy(feriados = feriados + (f to Feriado(t[0], al))) } }; feriados(f.take(7)) }
             } }
         })
