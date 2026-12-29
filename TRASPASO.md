@@ -6,7 +6,7 @@ Límites del dueño: el repo es público desde el 29/12 (lo decidió para que la
 
 ## Estado
 
-Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. La versión 0.3 se probó en dos teléfonos reales el 29/12; sigue usarla en jornadas reales.
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2, publicada ese mismo día, suma la actualización desde GitHub, probada en los dos. Sigue usarla en jornadas reales.
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
@@ -14,7 +14,7 @@ Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programad
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 31 |
+| `app/` | **La app**, para los dos papeles | 34 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
