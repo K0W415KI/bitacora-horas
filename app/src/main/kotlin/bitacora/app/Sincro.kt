@@ -70,10 +70,12 @@ object Sincro {
         thread(name = "sincro") {
             try {
                 Escaneo.sinPausa(ap); Escaneo.armar(ap)
+                // La dirección de hace un rato puede ser la de otra red: se averigua de nuevo antes de pasarla.
+                if (Datos.vinculos(ap).any { it.nodo.vinculado && it.casa?.directo != false }) Red.refrescar()
                 Datos.vinculos(ap).filter { it.nodo.vinculado }.forEach { v ->
-                    if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
+                    val antes = v.nodo.estado.recibido; if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
                     if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(ap, v) }
-                    if (v.rol == Rol.RECIBE && v.nodo.pendiente) Internet.probar(ap, v)
+                    if (v.rol == Rol.RECIBE && (v.nodo.pendiente || v.nodo.estado.recibido == antes && Tarea.seEspera(v))) Internet.probar(ap, v)
                 }
                 Tarea.programar(ap); Actualizador.revisar(ap)
             } catch (e: RuntimeException) { }

@@ -182,7 +182,7 @@ class Tarea : JobService() {
             if (Estado.rol(c) != Rol.RECIBE) return
             val js = c.getSystemService(JobScheduler::class.java) ?: return
             if (js.allPendingJobs.any { it.id == ID }) return
-            js.schedule(JobInfo.Builder(ID, ComponentName(c, Tarea::class.java)).setPeriodic(15 * 60_000L).setPersisted(true).build())
+            js.schedule(JobInfo.Builder(ID, ComponentName(c, Tarea::class.java)).setPeriodic(15 * 60_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
         }
 
         fun cancelar(c: Context) { c.getSystemService(JobScheduler::class.java)?.cancel(ID) }

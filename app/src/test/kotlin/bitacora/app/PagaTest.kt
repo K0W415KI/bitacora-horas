@@ -146,6 +146,11 @@ class PagaTest : Base() {
         Tarea.programar(ctx); assertEquals(android.app.job.JobInfo.NETWORK_TYPE_ANY, js.getPendingJob(Tarea.ID)!!.networkType); assertEquals(android.app.job.JobInfo.NETWORK_TYPE_NONE, js.getPendingJob(Tarea.SIN_RED)!!.networkType)
     }
 
+    @Test fun `en el PDF un renglon largo sigue abajo y no se sale de la hoja`() {
+        val t = "Martes 29   08:00 a 09:00 y 10:00 a 11:00 y 12:00 a 13:00 y 14:00 a 15:00"; val r = Informe.partir(t, 30f) { it.length.toFloat() }
+        assertTrue(r.size > 1); assertTrue(r.all { it.length <= 30 }); assertEquals(t, r.joinToString(" ")); assertEquals(listOf("corto"), Informe.partir("corto", 30f) { it.length.toFloat() })
+    }
+
     @Test fun `guardar encima de lo que ya habia`() {
         val (t, _) = par(); t.dia("2026-12-02", "08:00", "12:00"); t.dia("2026-12-04", "08:00", "12:30"); Datos.soltar(); assertEquals(2, Datos.vinculos(ctx).first { it.id == t.id }.nodo.libro.dias().size)
     }

@@ -6,3 +6,4 @@ local.properties
 entrega/*
 !entrega/bitacora-horas.apk
 !entrega/prueba-bitacora.apk
+.kotlin/

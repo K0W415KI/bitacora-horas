@@ -97,8 +97,8 @@ class Jornada : Service() {
     /** Prende y apaga cada camino según los ajustes, que pueden cambiar en plena jornada, y pone al día el anuncio. */
     @Synchronized private fun caminos() {
         val x = v ?: return; val llaves = x.nodo.llaves ?: return; if (!viva) return
-        if (x.casa?.wifi == false) sinWifi()
-        else if (lan == null) try { val s = ServidorLan(llaves, llaves.puertoLan, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "la WiFi de la casa") }; lan = s; nsd = Nsd.anunciar(this, llaves.nombreLan, s.puerto) } catch (e: IOException) { }
+        // Por la WiFi se atiende siempre, aunque ese camino esté apagado: quien paga decide si llama, y si lo vuelve a prender este teléfono se entera.
+        if (lan == null) try { val s = ServidorLan(llaves, llaves.puertoLan, { Sincro.mensaje(this, x) }) { Sincro.llego(this, x, it, "la WiFi de la casa") }; lan = s; nsd = Nsd.anunciar(this, llaves.nombreLan, s.puerto) } catch (e: IOException) { }
         if (x.casa?.bluetooth == false) { periferico?.parar(); periferico = null } else bluetooth()
         periferico?.revisar()
     }
