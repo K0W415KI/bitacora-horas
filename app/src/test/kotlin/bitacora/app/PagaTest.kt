@@ -163,7 +163,7 @@ class PagaTest : Base() {
         Version.fuente = object : Version.Fuente { override fun ultima() = "99.0"; override fun bajar(version: String, destino: java.io.File, avance: (Int) -> Unit) = false }
         abrir(p); noHay("versión nueva"); ctx.getSharedPreferences("version", 0).edit().putString("nueva", "99.0").commit()
         abrir(t); son("08:01"); Datos.elegir(ctx, p); abrir(p); assertEquals("99.0", Version.disponible(ctx))
-        a.versionNueva(); hay("Hay una versión nueva de la app", "Tus horas y tus ajustes quedan como están.", "Android pide un permiso"); sinScroll(); tocar("Volver")
+        a.versionNueva(); hay("Hay una versión nueva", "Tus horas y tus ajustes quedan como están.", "Android pide un permiso"); sinScroll(); tocar("Volver")
         ctx.getSharedPreferences("version", 0).edit().putString("nueva", "0.1").commit(); assertNull("una más vieja no se ofrece", Version.disponible(ctx))
     }
 

@@ -11,7 +11,7 @@ android {
     namespace = "bitacora.app"
     compileSdk = 35
     // El identificador de la app no se puede cambiar una vez publicada: confirmarlo antes de subirla a Google Play.
-    defaultConfig { applicationId = "bitacora.horas"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "0.4"; testInstrumentationRunner = "bitacora.app.EnTelefono" }
+    defaultConfig { applicationId = "bitacora.horas"; minSdk = 26; targetSdk = 35; versionCode = 5; versionName = "0.4.1"; testInstrumentationRunner = "bitacora.app.EnTelefono" }
     // El debug usa la misma clave de pruebas que :prueba. Lo que se instala y se publica es el release, con la definitiva.
     signingConfigs { getByName("debug") { rootProject.file("prueba/prueba.keystore").takeIf { it.exists() }?.let { storeFile = it; storePassword = "android"; keyAlias = "prueba"; keyPassword = "android" } } }
     firma?.let { x -> signingConfigs.create("fija") { storeFile = file(x.getProperty("storeFile")); storePassword = x.getProperty("storePassword"); keyAlias = x.getProperty("keyAlias"); keyPassword = x.getProperty("keyPassword") } }
