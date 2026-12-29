@@ -25,6 +25,8 @@ import kotlin.concurrent.thread
 object Version {
     private const val RELEASES = "https://github.com/K0W415KI/bitacora-horas/releases"
     const val APK = "bitacora-horas.apk"
+    /** Siempre baja la última. */
+    const val DESCARGA = "$RELEASES/latest/download/$APK"
     private const val CADA = 6 * 3_600_000L
 
     interface Fuente {

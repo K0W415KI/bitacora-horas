@@ -6,7 +6,7 @@ Límites del dueño: el repo es público desde el 29/12 (lo decidió para que la
 
 ## Estado
 
-Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. La 0.8 suma el recibo de sueldo y corrige el turno que pasa la medianoche. Sigue usarla en jornadas reales.
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. La 0.8 suma el recibo de sueldo y corrige el turno que pasa la medianoche. La 0.9 suma los primeros pasos acompañados, la entrada con huella o PIN y deja a mano sumar casas y personas, varias de cada lado. Sigue usarla en jornadas reales.
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
@@ -14,7 +14,7 @@ Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programad
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 48 |
+| `app/` | **La app**, para los dos papeles | 52 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -26,7 +26,9 @@ Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso s
 - **Emulador de Android 11:** ver más abajo.
 - **Dos teléfonos reales** (29/12, datos inventados, conectados por cable): ver la tabla.
 - **Emulador de Android 14** (0.8, datos inventados, con el reloj cambiado): turno de 21:10 a 02:06, con el aviso puesto toda la noche y la salida con un toque; y el recibo de un mes cerrado, guardado con el selector de archivos.
+- **Emulador de Android 14** (0.9): primeros pasos hasta mostrar el código, PIN, cinco errores y espera, PIN olvidado, huella simulada buena y mala, y volver a los 20 y a los 70 segundos.
 - **PDF de las horas** guardado en el Motorola: bien.
+- **Falta probar en teléfonos reales** (0.9): la huella, y los primeros pasos completos con las dos cámaras.
 - **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y cerrar un mes y sacar su recibo en un teléfono real.
 
 ### Medido en dos teléfonos
@@ -100,6 +102,12 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 **Actualización** (`Actualizador.kt`). Una vez por día. La escala se aplica solo si pasa los controles; si no, pregunta. Nunca baja el valor sola, avisa a los dos y se puede volver atrás. Si pasaron varios meses sin leerla, el tope de aumento vale por cada mes. A los feriados trasladables se les aplica la regla de la Ley 27.399, porque la lista de un año futuro los trae en su fecha original.
 
 **Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. También las repiten con la letra al máximo. Imágenes en `docs/pantallas/`.
+
+**Primeros pasos** (`Pasos.kt`). Después de los nombres: la app en el otro teléfono (código con el enlace de descarga), vincular, permisos, días habituales si es quien paga, y huella o PIN. Lo hecho se deduce del estado, no se guarda por dónde iba; se puede dejar y se retoma desde «Vincular con…». Vale para cada casa o persona que se agrega.
+
+**Varias casas y personas, de los dos lados.** Cada par es un `Vinculo` con claves, libro y cuenta propios: una persona puede trabajar en varias casas, una casa pagarle a varias personas, y un mismo teléfono hacer las dos cosas. Se cambia y se agrega tocando el nombre de arriba, o en Ajustes. Al escanear, `Alta.leido` frena si el código ya es de otro vínculo o si trae otro nombre. No contempla que dos personas paguen juntas por el mismo trabajo.
+
+**Entrada con huella o PIN** (`Candado.kt`). Optativa y para toda la app. Se pide al abrir y tras más de un minuto afuera, en `Bloqueo`, una pantalla encima de `MainActivity`. Del PIN se guarda un resumen PBKDF2 con sal, cifrado con `Boveda`; a los cinco errores espera 30 segundos, y el doble con cada uno más. La huella la verifica Android (`BiometricPrompt`, desde Android 9). El PIN olvidado se cambia con el bloqueo del teléfono. Es una traba de entrada: no cifra el libro. «Me voy» en el aviso anda sin PIN.
 
 **Pantalla principal a elección** (`Inicio.kt`). Cada uno elige en Ajustes, «Pantalla», qué va en el centro (la puerta o el total, o el calendario) y hasta tres datos; se guarda por papel y no viaja al otro teléfono. Lo opcional lleva la marca `Kit.OPCIONAL`: si no entra, `Kit.Columna` lo saca antes de achicar la letra, y así nunca hay scroll. El tamaño de la letra (`Letra`, en `LaApp.kt`) se multiplica por el del teléfono.
 

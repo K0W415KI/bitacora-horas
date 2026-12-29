@@ -29,17 +29,18 @@ class PagaTest : Base() {
     private fun Vinculo.dia(f: String, e: String, s: String, cuando: String = f) = cuaderno.anotarDia(f, e, s, "2026-12-31", "23:00", ms(cuando))
 
     @Test fun `primer uso de quien trabaja, hasta quedar vinculada`() {
-        abrir(); hay("¿Para qué vas a usar la app?"); tocar("Para anotar mis horas", "Seguir"); hay("Completá los nombres."); escribir("Ana", "Pablo"); tocar("Seguir"); hay("Listo, Ana", "No usa tu ubicación")
-        tocar("Vincular con el teléfono de Pablo"); hay("servidores públicos, de terceros"); tocar("Usar el buzón"); hay("Mostrale este código a Pablo")
+        abrir(); hay("¿Para qué vas a usar la app?"); tocar("Para anotar mis horas", "Seguir"); hay("Completá los nombres."); escribir("Ana", "Pablo"); tocar("Seguir"); hay("Hola, Ana", "La app en los dos teléfonos", "Huella o PIN")
+        tocar("Instalar en el de Pablo"); hay("La app en el teléfono de Pablo", "Mandar el enlace"); tocar("Ya la tiene"); hay("Para saber cuánto pagar"); tocar("Seguir después"); hay("Llegué"); tocar("Vincular con el teléfono de Pablo")
+        tocar("Vincular ahora"); hay("servidores públicos, de terceros"); tocar("Usar el buzón"); hay("Mostrale este código a Pablo")
         val t = Datos.elegido(ctx)!!; val p = pagador(); assertNull(p.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo")); Datos.elegir(ctx, t)
         tocar("Ya lo escaneó"); hay("Escaneá el código del teléfono de Pablo"); a.alta.leido("cualquier cosa"); hay("Ese código no es de esta app."); sinScroll()
-        a.alta.leido(p.nodo.invitacion("Pablo").texto()); hay("Listo, ya están vinculados"); tocar("Seguir"); hay("Llegué"); assertTrue(t.nodo.vinculado); noHay("Vincular con")
+        a.alta.leido(p.nodo.invitacion("Pablo").texto()); hay("Listo, ya están vinculados"); tocar("Seguir"); hay("Primeros pasos con Pablo", "Crear un PIN"); tocar("Ahora no"); hay("Ya está todo listo", "no usa tu ubicación", "agregala"); tocar("Empezar"); hay("Llegué"); assertTrue(t.nodo.vinculado); noHay("Vincular con")
     }
 
     @Test fun `primer uso de quien paga, con el valor de la escala`() {
-        abrir(); tocar("Para saber cuánto pagar"); escribir("Pablo", "Ana"); tocar("Seguir", "No, es la primera vez"); hay("¿Qué trabajo hace Ana?"); tocar("Cuidado de personas", "No, vuelve a su casa", "Empieza ahora", "Usar el buzón"); hay("Escaneá el código del teléfono de Ana")
+        abrir(); tocar("Para saber cuánto pagar"); escribir("Pablo", "Ana"); tocar("Seguir", "No, es la primera vez"); hay("¿Qué trabajo hace Ana?"); tocar("Cuidado de personas", "No, vuelve a su casa", "Empieza ahora"); hay("Hola, Pablo", "Los días que viene"); tocar("Instalar en el de Ana", "Ya la tiene", "Vincular ahora", "Usar el buzón"); hay("Escaneá el código del teléfono de Ana")
         val p = Datos.elegido(ctx)!!; assertEquals(4518.27, p.casa!!.valorEn(hoy), 0.0); val t = trabajadora(); Datos.elegir(ctx, p)
-        a.alta.leido(t.nodo.invitacion("Ana").texto()); hay("Ahora mostrale este a Ana"); tocar("Ya lo escaneó"); hay("te llegan solas"); tocar("Seguir"); hay("Diciembre", "A pagar, estimado", "$ 0", "Todavía no llegó nada")
+        a.alta.leido(t.nodo.invitacion("Ana").texto()); hay("Ahora mostrale este a Ana"); tocar("Ya lo escaneó"); hay("te llegan solas"); tocar("Seguir", "Elegir los días", "Lunes", "4", "Guardar"); hay("Días y horas habituales"); tocar("Volver"); hay("Huella o PIN"); tocar("Ahora no", "Empezar"); hay("Diciembre", "A pagar, estimado", "$ 0", "Todavía no llegó nada")
     }
 
     @Test fun `las horas llegan, se corrigen, se preguntan y se contestan`() {
@@ -71,7 +72,7 @@ class PagaTest : Base() {
         tocar("Categoría", "Supervisión"); hay("La hora pasaría a $ 5.002,21"); tocar("Dejar el valor como está"); assertEquals(5200.5, p.casa!!.valorEn(hoy), 0.0); tocar("Se actualiza", "Solo a mano", "Zona desfavorable", "Volver", "Volver")
         tocar("Días habituales", "Martes", "4", ",", "5", "Guardar"); assertEquals(4.5, p.casa!!.habituales[2]!!, 0.0); tocar("Hora de llegada", "+ 5 min", "Guardar"); assertEquals("08:05", p.casa!!.llegada); tocar("Volver")
         tocar("Feriados", "enero"); hay("Año Nuevo"); tocar("diciembre", "Navidad", "Es un puente"); assertTrue(p.casa!!.feriados["2026-12-25"]!!.puente); tocar("Navidad", "Quitar"); assertFalse("2026-12-25" in p.casa!!.feriados); tocar("Volver")
-        tocar("Cómo pasan los datos", "2. Bluetooth", "Servidores"); hay("nos.lol", "De repuesto: relay.damus.io"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver"); assertFalse(p.casa!!.bluetooth); assertTrue("los caminos no son parte de la cuenta", p.casa!!.historial.none { "Bluetooth" in it })
+        tocar("Más", "Cómo pasan", "2. Bluetooth", "Servidores"); hay("nos.lol", "De repuesto: relay.damus.io"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver", "Volver"); assertFalse(p.casa!!.bluetooth); assertTrue("los caminos no son parte de la cuenta", p.casa!!.historial.none { "Bluetooth" in it })
         tocar("Cómo se calcula", "Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Antigüedad", "Volver", "Volver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
         tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Escala y feriados", "Volver", "Nombres"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
         pasar(p, t); abrir(t); noHay("$"); hay("Diciembre, hasta hoy"); tocar("Ajustes", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Más", "Cambié", "Volver", "Volver", "Recordar la salida"); hay("sí")
@@ -96,6 +97,48 @@ class PagaTest : Base() {
         son("09:00"); tocar("Llegué"); hay("Todavía figurás en Casa de Pablo"); tocar("Marcar la salida y entrar acá"); hay("Llegaste a las 09:00"); assertEquals("09:00", t.nodo.libro.vigente(hoy)!!.tramos.single().sale); assertTrue(eva.trabajando)
         pasar(t, p); val otro = Datos.nuevo(ctx, Rol.RECIBE, "Pablo", "Luz", casa().copy(trabaja = "Luz")); abrir(otro); tocar("Luz"); hay("Entre todas las personas", "le pago"); assertEquals(4, Datos.vinculos(ctx).size)
         tocar("Agregar otra"); hay("Otra casa donde trabajo"); tocar("Volver", "Ajustes", "Más", "Dejar de usar"); hay("¿Dejar de usar la app con Luz?"); tocar("Borrar de este teléfono"); assertEquals(3, Datos.vinculos(ctx).size)
+    }
+
+    @Test fun `varias empleadas con varios empleadores - cada par es independiente`() {
+        // Ana y Luz trabajan las dos en lo de Pablo y en lo de Eva.
+        class Par(val t: Vinculo, val p: Vinculo)
+        val pares = listOf("Ana" to "Pablo", "Ana" to "Eva", "Luz" to "Pablo", "Luz" to "Eva").mapIndexed { i, (trabaja, paga) ->
+            val t = Datos.nuevo(ctx, Rol.ENVIA, trabaja, paga); val p = Datos.nuevo(ctx, Rol.RECIBE, paga, trabaja, casa().copy(trabaja = trabaja, paga = paga, nombre = "Casa de $paga"))
+            assertNull(p.nodo.vincular(t.nodo.invitacion(trabaja).texto(), paga)); assertNull(t.nodo.vincular(p.nodo.invitacion(paga).texto(), trabaja)); t.dia("2026-12-02", "08:00", "%02d:00".format(9 + i)); Par(t, p)
+        }
+        pares.forEach { pasar(it.p, it.t) }; pares.forEach { pasar(it.t, it.p) }
+        pares.forEachIndexed { i, x -> assertEquals(i + 1.0, x.p.horasDelMes("2026-12"), 0.0); assertEquals(x.t.titulo, x.p.casa!!.nombre) }
+        // Lo de una no lo puede abrir otra.
+        for (x in pares) for (y in pares) if (x !== y) assertNull(y.p.nodo.llaves!!.abrir("paquete", x.t.nodo.llaves!!.cifrar("paquete", Sincro.mensaje(ctx, x.t))))
+        pares[0].p.configurar { it.copy(veMonto = false) }; assertTrue(pares[2].p.casa!!.veMonto)
+        abrir(pares[0].p); tocar("Ajustes", "A quiénes les pago"); hay("Casa de Pablo", "Ana", "Entre todas las personas", "Agregar"); noHay("Luz"); tocar("Ver más"); hay("Casa de Eva", "Luz"); noHay("Ana"); tocar("Ver más"); hay("Ana")
+    }
+
+    @Test fun `no se vincula el codigo de otra persona por error`() {
+        val (t, p) = par(); val luz = Datos.nuevo(ctx, Rol.RECIBE, "Pablo", "Luz", casa().copy(trabaja = "Luz")); abrir(luz)
+        a.alta.leido(t.nodo.invitacion("Ana").texto()); hay("Ese código ya está vinculado con Ana."); assertFalse(luz.nodo.vinculado)
+        val eva = Datos.nuevo(ctx, Rol.ENVIA, "Eva", "Pablo"); Datos.elegir(ctx, luz); a.alta.leido(eva.nodo.invitacion("Eva").texto()); hay("¿Es el teléfono de Luz?", "«Eva»"); tocar("No, escanear otro"); assertFalse(luz.nodo.vinculado)
+        val buena = Datos.nuevo(ctx, Rol.ENVIA, "Luz María", "Pablo"); Datos.elegir(ctx, luz); a.alta.leido(buena.nodo.invitacion("Luz María").texto()); hay("Ahora mostrale este a Luz"); assertTrue(luz.nodo.vinculado); assertTrue(p.nodo.vinculado)
+        abrir(p); tocar("Ajustes", "A quiénes les pago", "Agregar otra", "Una persona a la que le pago"); escribir("ana"); tocar("Seguir"); hay("Ya tenés a ana")
+    }
+
+    private fun pin(x: String) = x.forEach { tocar(it.toString()) }
+    @Test fun `sumar una segunda casa desde el nombre de arriba`() {
+        val (t, p) = par(); Datos.quitar(ctx, p); abrir(t); tocar("Casa de Pablo"); hay("Tus casas"); tocar("Agregar otra casa", "Otra casa donde trabajo"); hay("¿De quién es la otra casa?"); escribir("Eva"); tocar("Seguir"); hay("Hola, Ana", "Instalar en el de Eva")
+        tocar("Seguir después"); hay("Casa de Eva", "Vincular con el teléfono de Eva"); tocar("Ajustes", "Mis casas"); hay("Casa de Pablo", "Casa de Eva"); tocar("Volver"); hay("Mis casas"); assertTrue(t.nodo.vinculado); assertEquals(2, Datos.vinculos(ctx).size)
+    }
+
+    @Test fun `el PIN se crea, se pide al volver y frena los intentos`() {
+        val (t, _) = par(); abrir(t); tocar("Ajustes", "La app", "Huella y PIN", "Crear un PIN"); pin("1111"); hay("muy fácil"); pin("1234"); hay("muy fácil"); pin("2580"); hay("Repetilo"); pin("2581"); hay("No coincidieron"); pin("2580"); pin("2580"); hay("Listo: ya hay que entrar con el PIN.")
+        assertFalse("el PIN no se guarda", ctx.getSharedPreferences("candado", 0).all.values.any { "2580" in it.toString() })
+        var ya = 100_000L; Candado.ahora = { ya }; Candado.salir(); ya += 30_000; assertFalse(Candado.pide(ctx)); ya += 31_000; assertTrue(Candado.pide(ctx)); Candado.cerrar()
+        // Al abrir de nuevo no se ve nada y aparece la pantalla del PIN.
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); assertEquals(android.view.View.INVISIBLE, c.get().findViewById<android.view.View>(android.R.id.content).visibility); assertEquals(Bloqueo::class.java.name, shadowOf(c.get()).nextStartedActivity.component!!.className)
+        repeat(4) { assertFalse(Candado.probar(ctx, "0000")) }; assertEquals(0, Candado.espera(ctx)); assertFalse(Candado.probar(ctx, "0000")); assertEquals(30, Candado.espera(ctx)); assertFalse("durante la espera no sirve ni el bueno", Candado.probar(ctx, "2580"))
+        ya = 5_000; assertEquals("al reiniciar se espera de nuevo, y termina", 30, Candado.espera(ctx)); ya += 30_000; assertFalse(Candado.probar(ctx, "0000")); assertEquals(60, Candado.espera(ctx)); ya += 60_000
+        val b = Robolectric.buildActivity(Bloqueo::class.java).setup().get(); val teclas = { vistas(b.window.decorView).filterIsInstance<android.widget.Button>() }; assertTrue(teclas().any { it.text == "Olvidé mi PIN" }); "2580".forEach { n -> teclas().first { it.text == n.toString() }.performClick() }
+        assertTrue(b.isFinishing); assertFalse(Candado.pide(ctx)); c.pause().resume(); assertEquals(android.view.View.VISIBLE, c.get().findViewById<android.view.View>(android.R.id.content).visibility)
+        abrir(t); tocar("Ajustes", "La app", "Huella y PIN", "Dejar de pedirlo"); pin("2580"); hay("Ya no se pide para entrar."); assertFalse(Candado.activo(ctx))
     }
 
     @Test fun `quien trabaja contesta por los dias vacios y los feriados`() {

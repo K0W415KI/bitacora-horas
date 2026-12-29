@@ -94,7 +94,7 @@ class Trabaja(private val a: MainActivity) {
         a.inicio.datos(hoy.take(7), sobre).forEach { poner(it) }
         when {
             a.aviso.isNotEmpty() -> {}
-            !n.vinculado -> poner(k.enlace("Vincular con el teléfono de ${v.otro}", sobre) { a.alta.buzon { a.alta.vincular() } }.apply { maxLines = 1 })
+            !n.vinculado -> poner(k.enlace("Vincular con el teléfono de ${v.otro}", sobre) { a.pasos.abrir() }.apply { maxLines = 1 })
             n.libro.asientos.isEmpty() -> poner(nota("Tocá la puerta cuando llegues."))
             !n.pendiente -> poner(nota("${v.otro} ya tiene todo lo que anotaste."))
             else -> poner(nota("Guardado en tu teléfono. A ${v.otro} le llega solo apenas los dos teléfonos se conecten."))
@@ -303,6 +303,7 @@ class Trabaja(private val a: MainActivity) {
         val col = a.hojaDe(Lugar.AJUSTES); val n = v.nodo; val recordar = Datos.marca(a, "recordar")
         a.repartir(col, listOfNotNull(
             if (v.casa != null && veMonto) k.ajuste("Cómo se calcula mi pago", "") { calculo() } else null,
+            k.ajuste("Mis casas", Datos.de(a, bitacora.nucleo.Rol.ENVIA).size.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(volver = { ajustes() }) },
             k.ajuste("Recordar la salida", if (recordar) "sí" else "no") { Datos.marca(a, "recordar", !recordar); ajustes() },
             k.ajuste("Buzón", if (v.casa?.buzon == false) "apagado por ${v.otro}" else if (n.estado.buzonMio) "encendido" else "apagado") { buzon() },
             k.ajuste("Nombres", "${v.yo} y ${v.otro}") { a.alta.pedirTextos("Los nombres", listOfNotNull("Tu nombre" to v.yo, if (v.casa == null) "Nombre de quien te paga" to v.otro else null), { ajustes() }) { t -> v.yo = t[0]; if (t.size > 1) v.otro = t[1]; a.inicio() } },
@@ -318,7 +319,7 @@ class Trabaja(private val a: MainActivity) {
                 fun ya(x: String) { copiar(x); nota.text = "Copiado ${Textos.mes("$x-01")}. Lo podés pegar donde quieras." }
                 if (v.nodo.libro.dias().none { it.fecha.startsWith(ant) }) ya(m) else { val h = a.hoja("¿Qué mes querés copiar?") { mas() }; listOf(m, ant).forEachIndexed { i, x -> h.addView(k.boton(nombre(x).replaceFirstChar { it.uppercase() }, if (i == 0) Estilo.PRINCIPAL else Estilo.TONAL) { copiar(x); a.listo("Copiado. Lo podés pegar donde quieras.") }.apply { if (i == 0) layoutParams = k.ancho(24) }) }; a.pie(h) }
             },
-            if (v.nodo.vinculado) k.opcion("Pasar mis horas", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.alta.buzon { a.alta.vincular() } },
+            if (v.nodo.vinculado) k.opcion("Pasar mis horas", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.pasos.abrir() },
             k.opcion("Cambié", "de teléfono") { cambie() },
             k.opcion("Agregar", "otra casa") { a.alta.agregar() },
             k.opcion("Dejar de usar", v.titulo) { dejarCasa() },

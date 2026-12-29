@@ -49,7 +49,7 @@ abstract class Base {
     protected fun ms(f: String, h: Int = 13) = LocalDate.parse(f).atTime(h, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @Before fun preparar() {
-        bitacora.ui.Kit.animaciones = false; Boveda.actual = BovedaDePrueba; Datos.olvidarTodo(ctx); son("08:00"); Sincro.aLaVista = false; Jornada.activa = ""
+        bitacora.ui.Kit.animaciones = false; Boveda.actual = BovedaDePrueba; Datos.olvidarTodo(ctx); son("08:00"); Sincro.aLaVista = false; Jornada.activa = ""; Candado.olvidar(ctx); Candado.ahora = { android.os.SystemClock.elapsedRealtime() }
         Version.fuente = object : Version.Fuente { override fun ultima(): String? = null; override fun bajar(version: String, destino: java.io.File, avance: (Int) -> Unit) = false }
         for (x in listOf("letra", "inicio")) ctx.getSharedPreferences(x, Context.MODE_PRIVATE).edit().clear().commit()
         ctx.getSharedPreferences("version", Context.MODE_PRIVATE).edit().clear().commit()

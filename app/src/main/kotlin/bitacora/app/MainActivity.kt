@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     val ajustes by lazy { Ajustes(this) }
     val app by lazy { LaApp(this) }
     val inicio by lazy { Inicio(this) }
+    val pasos by lazy { Pasos(this) }
 
     /** Lo último que se hizo. Dura dos minutos y es de una casa sola: después vuelve a verse cómo está todo. */
     var aviso = ""; set(x) { field = x; avisoDesde = Reloj.ms(); avisoDe = Datos.elegido(this)?.id }
@@ -72,11 +73,17 @@ class MainActivity : Activity() {
     fun ver(x: Vinculo) = Datos.elegir(this, x)
 
     override fun onResume() {
-        super.onResume(); Sincro.aLaVista = true; Sincro.alCambiar = { refrescar() }
+        super.onResume(); cuidar(); Sincro.aLaVista = true; Sincro.alCambiar = { refrescar() }
         h.removeCallbacks(tic); vueltas = 0; h.post(tic); Sincro.ahora(this)
         // Algunas marcas cierran el aviso de la jornada para ahorrar batería: al abrir la app, vuelve.
         if (Jornada.activa.isEmpty()) Datos.vinculos(this).find { it.adentro }?.let { Jornada.actualizar(this, it) }
     }
+    /** Con el bloqueo puesto, no se ve nada hasta que la persona entre. Lo que estaba haciendo queda como estaba. */
+    private fun cuidar() {
+        val cerrada = Candado.pide(this); Candado.tapar(this); findViewById<View>(android.R.id.content).visibility = if (cerrada) View.INVISIBLE else View.VISIBLE
+        if (cerrada) { Candado.cerrar(); startActivity(Intent(this, Bloqueo::class.java)) } else Candado.volver()
+    }
+    override fun onStop() { super.onStop(); Candado.salir() }
     override fun onPause() { super.onPause(); Sincro.aLaVista = false; Sincro.alCambiar = null; h.removeCallbacks(tic) }
     override fun onDestroy() { dejar(); super.onDestroy() }
 
@@ -147,15 +154,15 @@ class MainActivity : Activity() {
     /** La opción que está elegida: se nota por la marca y el borde. No se pinta entera: ese es el aspecto de lo que hay que tocar. */
     fun elegida(b: android.widget.Button) = b.apply { isSelected = true; setTextColor(Paleta.petroleo); background = k.fondo(Paleta.tonal, borde = Paleta.petroleo); setCompoundDrawables(icono(R.drawable.ic_marca, Paleta.petroleo, 20), null, null, null) }
 
-    /** Lo de arriba en Hoy: un renglón grande y otro abajo. Con más de una casa o persona, se toca para pasar de una a otra. */
+    /** Lo de arriba en Hoy: un renglón grande y otro abajo. Se toca para pasar a otra casa o persona, o para agregarla. */
     fun encabezado(grande: String, chico: String, color: Int): View = LinearLayout(this).apply {
         val varias = Datos.vinculos(this@MainActivity).size > 1; val paga = v.rol == Rol.RECIBE; orientation = LinearLayout.VERTICAL; layoutParams = k.ancho(0)
         fun renglon(s: String, sp: Float, peso: Int, arriba: Int, nombre: Boolean) = k.texto(s, sp, peso, color, arriba).apply {
             setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END
-            if (varias && nombre) { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = k.dp(arriba) }; compoundDrawablePadding = k.dp(4); setCompoundDrawables(null, null, icono(R.drawable.ic_abajo, color), null) }
+            if (nombre) { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = k.dp(arriba) }; compoundDrawablePadding = k.dp(4); setCompoundDrawables(null, null, icono(R.drawable.ic_abajo, color), null) }
         }
         addView(renglon(grande, 30f, 700, 0, paga)); addView(renglon(chico, 17f, 500, 4, !paga))
-        if (varias) { contentDescription = "$grande. $chico. Tocá para cambiar"; background = k.fondo(android.graphics.Color.TRANSPARENT, 12, onda = 0x22888888); setOnClickListener { elegir() } }
+        run { contentDescription = "$grande. $chico. Tocá para " + if (varias) "cambiar" else "agregar otra"; background = k.fondo(android.graphics.Color.TRANSPARENT, 12, onda = 0x22888888); setOnClickListener { elegir() } }
     }
 
     /** Un menú de opciones, de a dos por renglón. */
@@ -194,16 +201,19 @@ class MainActivity : Activity() {
     }
 
     /** La lista de casas y personas, para pasar de una a otra. */
-    fun elegir(desde: Int = 0) {
-        val l = Datos.vinculos(this); val col = hoja("¿Cuál querés ver?"); val mes = Reloj.mes()
-        l.drop(desde).take(6).forEachIndexed { i, x ->
+    fun elegir(desde: Int = 0, volver: () -> Unit = { inicio() }) {
+        val l = Datos.vinculos(this); val col = hoja(if (l.size > 1) "¿Cuál querés ver?" else if (v.rol == Rol.ENVIA) "Tus casas" else "Tus personas", volver = volver); val mes = Reloj.mes()
+        l.drop(desde).take(5).forEachIndexed { i, x ->
             val valor = if (x.rol == Rol.RECIBE) x.cuentas?.let { Textos.plata(it.total(mes)) } ?: "" else Textos.horas(x.horasDelMes(mes))
             col.addView(k.renglon(k.texto(x.titulo, 17f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) },
                 if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(24) })
         }
         val pago = l.filter { it.rol == Rol.RECIBE }
         if (pago.size > 1) col.addView(k.dato("Entre todas las personas", Textos.plata(pago.sumOf { it.cuentas?.total(mes) ?: 0.0 }), true))
-        pie(col, *listOfNotNull(if (l.size > desde + 6) k.boton("Ver más", Estilo.TONAL) { elegir(desde + 6) } else null).toTypedArray(), k.boton("Agregar otra", Estilo.TONAL) { alta.agregar() })
+        val mas = l.size > 5
+        val agregar = k.boton(if (mas) "Agregar" else if (l.all { it.rol == Rol.ENVIA }) "Agregar otra casa" else if (l.all { it.rol == Rol.RECIBE }) "Agregar otra persona" else "Agregar otra", if (l.size == 1) Estilo.PRINCIPAL else Estilo.TONAL) { alta.agregar() }
+        // Con muchas, de a cinco y dando la vuelta: así entra en un teléfono chico.
+        pie(col, if (mas) k.fila(agregar, k.boton("Ver más", Estilo.TONAL) { elegir(if (desde + 5 < l.size) desde + 5 else 0, volver) }) else agregar)
     }
 
     // Permisos

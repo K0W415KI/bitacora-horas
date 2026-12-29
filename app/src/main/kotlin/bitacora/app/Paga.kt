@@ -69,14 +69,14 @@ class Paga(private val a: MainActivity) {
         val col = k.pantalla(); col.addView(k.titulo(if (v.nodo.vinculado) "Esperando los datos de ${v.otro}" else "Falta vincular el teléfono de ${v.otro}"))
         col.addView(k.texto(if (v.nodo.vinculado) "Vuelven solos cuando los dos teléfonos se conecten. Si están juntos, se pueden pasar ahora con un código." else "Con los dos teléfonos juntos, escaneá el código del otro.", 16f, color = Paleta.suave))
         a.pie(col, *listOfNotNull(if (Datos.vinculos(a).size > 1) k.boton("Ver otra casa o persona", Estilo.TONAL) { a.elegir() } else null, if (v.nodo.vinculado) k.boton("Pasar con un código") { a.alta.conCodigo() } else null,
-            k.boton(if (v.nodo.vinculado) "Vincular de nuevo" else "Vincular", if (v.nodo.vinculado) Estilo.TONAL else Estilo.PRINCIPAL) { a.alta.vincular() }).toTypedArray(), volver = false)
+            k.boton(if (v.nodo.vinculado) "Vincular de nuevo" else "Vincular", if (v.nodo.vinculado) Estilo.TONAL else Estilo.PRINCIPAL) { if (v.nodo.vinculado) a.alta.vincular() else a.pasos.abrir() }).toTypedArray(), volver = false)
     }
 
     // Lo que falta
 
     private fun faltas(casa: Casa, q: Cuentas, hoy: String): List<Falta> = buildList {
         val m = hoy.take(7); val n = v.nodo
-        if (!n.vinculado) add(Falta("Falta vincular el teléfono de ${v.otro}", "Vincular") { a.alta.buzon { a.alta.vincular() } })
+        if (!n.vinculado) add(Falta("Falta vincular el teléfono de ${v.otro}", "Vincular") { a.pasos.abrir() })
         if (n.estado.conflicto) add(Falta("Los registros no coinciden", "Ver") { conflicto() })
         Actualizador.novedad(v)?.let { x -> add(Falta(x.titulo, "Ver") { novedad(x) }) }
         q.porRevisar().let { l -> l.firstOrNull()?.let { f -> add(Falta("${v.otro} corrigió el ${Textos.bajo(f)}" + if (l.size > 1) " (1 de ${l.size})" else "", "Revisar") { revisar(f) }) } }

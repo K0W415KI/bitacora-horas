@@ -25,11 +25,16 @@ El teléfono de quien paga baja una vez por día la escala de salarios de arca.g
 
 Mientras la app no esté en Google Play, los dos teléfonos consultan varias veces por día en github.com si hay una versión nueva, y la bajan de ahí. Tampoco se manda ningún dato: GitHub ve la dirección de internet del teléfono.
 
+## Entrada con huella o PIN
+
+Es optativa. Del PIN se guarda en el teléfono solo un resumen cifrado, y no se envía a nadie. La huella la comprueba Android: la app nunca la ve ni la guarda, solo se entera de si coincidió. Sirve para que otra persona no abra la app en un teléfono desbloqueado.
+
 ## Permisos
 
 - **Dispositivos cercanos** (Android 12 o posterior): encontrar al otro teléfono por Bluetooth.
 - **Ubicación** (Android 11 o anterior): ese Android la exige para usar el Bluetooth. La app no consulta la ubicación.
 - **Cámara:** leer el código del otro teléfono. No guarda imágenes.
+- **Huella:** entrar a la app, si la persona lo elige.
 - **Instalar apps:** solo para actualizarse a sí misma. Android acepta la versión nueva únicamente si está firmada por quien hizo la instalada.
 - **Notificaciones:** el aviso «Estás trabajando» y las novedades.
 

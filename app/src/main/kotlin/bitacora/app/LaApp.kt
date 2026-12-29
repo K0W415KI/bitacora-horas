@@ -47,12 +47,43 @@ class LaApp(private val a: MainActivity) {
         listOfNotNull(
             k.ajuste("Permisos", if (faltan) "falta alguno" else "están todos") { if (faltan) a.permisos { abrir(); if (Permisos.faltan(a).isNotEmpty()) a.ajustesDelTelefono() } else a.ajustesDelTelefono() },
             k.ajuste("Avisos", if (a.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()) "encendidos" else "apagados") { a.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)) },
-            k.ajuste("Privacidad", "qué se guarda") { privacidad() },
+            k.ajuste("Huella y PIN", if (!Candado.activo(a)) "sin activar" else if (Candado.conHuella(a)) "huella y PIN" else "solo PIN") { seguridad() },
+            k.ajuste("Privacidad", "y de dónde salen los valores") { privacidad() },
         ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(24); col.addView(x) }
-        col.addView(k.texto("Los valores salen de las escalas que publica ARCA. La app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.", 15f, color = Paleta.suave, arriba = 16))
         lateinit var b: Button
         b = if (nueva != null) k.boton("Actualizar") { a.versionNueva { abrir() } } else k.boton("Buscar una versión nueva", Estilo.TONAL) { buscar(b) }
         a.pie(col, b)
+    }
+
+    /** Entrar con huella o PIN. Es para toda la app: no cambia de una casa a otra. */
+    fun seguridad(nota: String = "") {
+        val activo = Candado.activo(a); val col = a.hoja("Entrar con huella o PIN", if (activo) "Se pide al abrir la app y cuando pasa más de un minuto sin usarla." else "Para que nadie más vea las horas si usa tu teléfono. Se pide solo para entrar a esta app.") { abrir() }
+        if (nota.isNotEmpty()) col.addView(k.texto(nota, 16f, 600, arriba = 12))
+        if (!activo) { a.pie(col, k.boton("Crear un PIN") { crearPin({ seguridad() }) { seguridad("Listo: ya hay que entrar con el PIN.") } }); return }
+        val filas = listOfNotNull(
+            if (Candado.tieneLector(a)) k.ajuste("Usar la huella", if (Candado.conHuella(a)) "sí" else "no") { huella() } else null,
+            k.ajuste("Cambiar el PIN", "") { conPin { crearPin({ seguridad() }, false) { seguridad("Listo: cambiaste el PIN.") } } },
+            k.ajuste("Dejar de pedirlo", "") { conPin { Candado.sacar(a); Candado.tapar(a); seguridad("Ya no se pide para entrar.") } })
+        filas.forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(24); col.addView(x) }; a.pie(col)
+    }
+    private fun huella() {
+        if (Candado.conHuella(a)) { Candado.conHuella(a, false); seguridad() }
+        else if (!Candado.hayHuella(a)) seguridad("Este teléfono no tiene ninguna huella cargada. Cargala en los ajustes del teléfono y volvé.")
+        else Candado.pedirHuella(a, "Cancelar") { Candado.conHuella(a, true); seguridad("Listo: podés entrar con la huella.") }
+    }
+    /** Para cambiar o sacar el bloqueo hay que saber el PIN, aunque la app ya esté abierta. */
+    private fun conPin(si: () -> Unit) {
+        val col = a.hoja("Escribí tu PIN actual") { seguridad() }
+        fun espera() = Candado.espera(a).let { if (it > 0) "Muchos intentos. Esperá ${if (it > 90) "${(it + 59) / 60} minutos" else "$it segundos"}." else "" }
+        Candado.teclado(k, col, null) { x -> espera().ifEmpty { if (Candado.probar(a, x)) { si(); "" } else espera().ifEmpty { "No es ese. Probá otra vez." } } }.text = espera(); a.pie(col)
+    }
+    /** Dos veces el PIN y, si el teléfono tiene una huella cargada, ofrece usarla. */
+    fun crearPin(volver: () -> Unit, ofrecer: Boolean = true, luego: () -> Unit) = Candado.nuevo(k, { t, d -> a.hoja(t, d, volver) }, { a.pie(it) }) {
+        Candado.tapar(a)
+        if (!ofrecer || !Candado.hayHuella(a)) luego() else {
+            val col = a.hoja("¿Entrar también con la huella?", "Es más rápido. El PIN queda por si la huella no anda.", luego)
+            a.pie(col, k.boton("Usar la huella") { Candado.pedirHuella(a, "Cancelar") { Candado.conHuella(a, true); luego() } }, k.boton("Solo con el PIN", Estilo.TONAL) { luego() }, volver = false)
+        }
     }
 
     private fun buscar(b: Button) {
@@ -69,6 +100,8 @@ class LaApp(private val a: MainActivity) {
         })
         col.addView(k.texto("Entre los dos teléfonos viajan cerrados con una clave que no tiene nadie más.", 16f, color = Paleta.suave, arriba = 12))
         col.addView(k.texto("La app no usa tu ubicación, tus contactos ni tus fotos.", 16f, color = Paleta.suave, arriba = 12))
-        col.addView(k.texto("Para buscar versiones nuevas consulta GitHub, que ve la dirección de internet del teléfono y nada más.", 16f, color = Paleta.suave, arriba = 12)); a.pie(col)
+        col.addView(k.texto("Para buscar versiones nuevas consulta GitHub, que ve la dirección de internet del teléfono y nada más.", 16f, color = Paleta.suave, arriba = 12))
+        col.addView(k.texto("Los valores salen de las escalas que publica ARCA. La app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.", 16f, color = Paleta.suave, arriba = 12))
+        a.pie(col)
     }
 }

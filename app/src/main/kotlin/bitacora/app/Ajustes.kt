@@ -37,11 +37,11 @@ class Ajustes(private val a: MainActivity) {
     fun menu() {
         val col = a.hojaDe(Lugar.AJUSTES)
         a.repartir(col, listOf(
+            k.ajuste("A quiénes les pago", Datos.vinculos(a).count { it.rol == bitacora.nucleo.Rol.RECIBE }.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(volver = ::menu) },
             k.ajuste("Valor hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)) { valor() },
             k.ajuste("Días habituales", if (casa.habituales.isEmpty()) "sin definir" else casa.habituales.keys.sorted().joinToString(" ") { Textos.dia(it).take(3).lowercase() }) { habituales() },
             k.ajuste("Feriados", casa.feriados.keys.count { it.startsWith(mes) }.let { if (it == 0) "ninguno este mes" else "$it este mes" }) { feriados(mes) },
             k.ajuste("Cómo se calcula", "recargos y viáticos") { calculo() },
-            k.ajuste("Cómo pasan los datos", "${caminosEnUso()} de 4") { caminos() },
             k.ajuste("Qué ve ${v.otro}", if (casa.veMonto) "horas y monto" else "solo horas") { v.configurar { c -> c.con(if (c.veMonto) "${c.trabaja} ve solo las horas." else "${c.trabaja} ve las horas y el monto.") { copy(veMonto = !veMonto) } }; menu() },
             // Juntos en un renglón: nueve no entran en un teléfono chico.
             a.app.fila { mas() },
@@ -62,12 +62,11 @@ class Ajustes(private val a: MainActivity) {
         a.pie(col)
     }
     private fun buzonPrendido() = casa.buzon && v.nodo.estado.buzonMio
-    private fun caminosEnUso() = listOf(casa.wifi, casa.bluetooth, casa.directo, buzonPrendido()).count { it }
 
     private fun mas() {
         val col = a.hoja("Más") { menu() }
-        a.grilla(col, listOf(k.opcion("Historial", "de cambios") { historial(0) }, k.opcion("Agregar", "otra persona") { a.alta.agregar() },
-            if (v.nodo.vinculado) k.opcion("Pasar los datos", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.alta.buzon { a.alta.vincular() } },
+        a.grilla(col, listOf(k.opcion("Historial", "de cambios") { historial(0) }, k.opcion("Cómo pasan", "los datos") { caminos() },
+            if (v.nodo.vinculado) k.opcion("Pasar los datos", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.pasos.abrir() },
             k.opcion("${v.otro} cambió", "de teléfono") { val c = a.hoja("${v.otro} cambió de teléfono", "Con la app instalada en el teléfono nuevo, vinculalos otra vez. Le vuelven sus horas desde tu copia. El teléfono viejo deja de poder entrar.") { mas() }; a.pie(c, k.boton("Vincular el nuevo") { a.alta.vincular() }) },
             k.opcion("Nombres", casa.nombre) { nombres() }, k.opcion("Escala y feriados", if (casa.autoValor) "automática" else "a mano") { actualizacion() }, k.opcion("Dejar de usar", "con ${v.otro}") { quitar() }), 16)
         col.addView(k.texto("${v.otro} ve los valores y el historial. Los valores salen de las escalas que publica ARCA. Esta app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.", 15f, color = Paleta.suave, arriba = 16)); a.pie(col)
@@ -206,15 +205,15 @@ class Ajustes(private val a: MainActivity) {
             k.boton("Quitar", Estilo.PELIGRO) { v.configurar { c -> c.con("Feriado quitado: ${x.nombre}, ${fecha(f).take(5)}.") { copy(feriados = feriados - f) } }; feriados(m) })
     }
 
-    fun habituales() {
-        val col = a.hoja("Días y horas habituales", "Sirven para avisar si falta anotar un día y para estimar el mes. Si cambian, la app te lo propone.", ::menu)
+    fun habituales(volver: () -> Unit = ::menu) {
+        val col = a.hoja("Días y horas habituales", "Sirven para avisar si falta anotar un día y para estimar el mes. Si cambian, la app te lo propone.", volver)
         a.grilla(col, (1..7).map { d -> val h = casa.habituales[d]; k.opcion(Textos.dia(d), if (h == null) "no viene" else Textos.horas(h)) {
-            numero(Textos.dia(d), "Cuántas horas suele trabajar. Con 0, ese día no viene.", h ?: 0.0, "h", 16.0, volver = ::habituales) { x -> v.configurar { c -> c.con("Días habituales: ${Textos.dia(d).lowercase()}, ${if (x == 0.0) "no viene" else Textos.horas(x)}.") { copy(habituales = if (x == 0.0) habituales - d else (habituales + (d to x)).toSortedMap()) } }; habituales() }
-        } } + k.opcion("Hora de llegada", casa.llegada) { a.trabaja.pedirHora("¿A qué hora suele llegar?", emptyList(), casa.llegada, ::habituales) { h -> v.configurar { c -> c.con("Hora de llegada habitual: $h.") { copy(llegada = h) } }; habituales() } }); a.pie(col)
+            numero(Textos.dia(d), "Cuántas horas suele trabajar. Con 0, ese día no viene.", h ?: 0.0, "h", 16.0, volver = { habituales(volver) }) { x -> v.configurar { c -> c.con("Días habituales: ${Textos.dia(d).lowercase()}, ${if (x == 0.0) "no viene" else Textos.horas(x)}.") { copy(habituales = if (x == 0.0) habituales - d else (habituales + (d to x)).toSortedMap()) } }; habituales(volver) }
+        } } + k.opcion("Hora de llegada", casa.llegada) { a.trabaja.pedirHora("¿A qué hora suele llegar?", emptyList(), casa.llegada, { habituales(volver) }) { h -> v.configurar { c -> c.con("Hora de llegada habitual: $h.") { copy(llegada = h) } }; habituales(volver) } }); a.pie(col)
     }
 
     private fun caminos() {
-        val c = casa; val col = a.hoja("Cómo pasan los datos", "La app prueba en este orden, sola.", ::menu); val sn = { x: Boolean -> if (x) "sí" else "no" }; val buzon = buzonPrendido()
+        val c = casa; val col = a.hoja("Cómo pasan los datos", "La app prueba en este orden, sola.", { mas() }); val sn = { x: Boolean -> if (x) "sí" else "no" }; val buzon = buzonPrendido()
         fun op(t: String, x: Boolean, f: Casa.() -> Casa) = k.ajuste(t, sn(x)) { v.configurar { it.con(f = f) }; Escaneo.armar(a); caminos() }
         listOf(op("1. WiFi de la casa", c.wifi) { copy(wifi = !wifi) }, op("2. Bluetooth", c.bluetooth) { copy(bluetooth = !bluetooth) }, op("3. Internet, directo", c.directo) { copy(directo = !directo) }, k.ajuste("4. Buzón cifrado", sn(buzon)) { v.nodo.buzonMio(!buzon); v.configurar { it.con { copy(buzon = !buzon) } }; caminos() }, if (buzon) k.ajuste("Servidores del buzón", "") { servidores() } else null).filterNotNull().forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(24); col.addView(x) }
         col.addView(k.texto(QUE_ES_EL_BUZON, 15f, color = Paleta.suave, arriba = 12)); if (!v.nodo.estado.buzonOtro) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que no se usa.", 15f, 500)); a.pie(col)
