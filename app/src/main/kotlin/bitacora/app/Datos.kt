@@ -51,7 +51,12 @@ object Reloj {
 class Vinculo(private val c: Context, val id: String, val rol: Rol, private val dir: File) {
     val p: SharedPreferences = c.getSharedPreferences("v-$id", Context.MODE_PRIVATE)
     private fun archivo(n: String) = File(dir, n)
-    private fun escribir(n: String, b: ByteArray) { val t = File(dir, "$n.tmp"); t.writeBytes(b); Files.move(t.toPath(), archivo(n).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) }
+    /** Se dejó de usar: un camino que estaba a medio recibir ya no tiene dónde guardar. */
+    @Volatile private var borrado = false
+    private fun escribir(n: String, b: ByteArray) {
+        if (borrado) return
+        try { val t = File(dir, "$n.tmp"); t.writeBytes(b); Files.move(t.toPath(), archivo(n).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE) } catch (e: java.io.IOException) { if (!borrado) throw e }
+    }
 
     /** Los nombres que se escribieron en este teléfono. Cuando llega la configuración de quien paga, valen los de ella. */
     var yo: String
@@ -92,13 +97,18 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
     fun horasDelMes(mes: String): Double = nodo.libro.dias().filter { it.fecha.startsWith(mes) }.let { l -> val r = redondeo(mes); l.sumOf { Calculo.horasDia(it, r) } }
     val trabajando: Boolean get() = rol == Rol.ENVIA && Calculo.run { nodo.libro.vigente(Reloj.hoy())?.let { !completo(it) } ?: false }
 
+    /** Está adentro ahora: llegó hoy, o anoche y todavía no se fue. */
+    val adentro: Boolean get() = trabajando || rol == Rol.ENVIA && cuaderno.deAnoche(Reloj.hoy(), Reloj.hora()) != null
+    /** Si pasó mucho más que una jornada desde que llegó: puede que se haya olvidado de marcar la salida. */
+    fun demasiado(entra: String): Boolean = (Reloj.minutos() - Calculo.minutos(entra)).let { if (trabajando) it else it + 1440 } > duracionHabitual() + 120
+
     /** Cuánto suele durar una jornada, en minutos. Sirve para sugerir horas de salida. */
     fun duracionHabitual(fecha: String = Reloj.hoy()): Int {
         nodo.casa?.habituales?.get(java.time.LocalDate.parse(fecha).dayOfWeek.value)?.let { return (it * 60).toInt() }
         val l = nodo.libro.dias().filter { it.tipo == Tipo.TRABAJO && Calculo.completo(it) }.map { Calculo.minutos(it) }.sorted()
         return if (l.isEmpty()) 240 else l[l.size / 2]
     }
-    fun borrar() { p.edit().clear().apply(); Boveda.actual.olvidar(id); dir.deleteRecursively() }
+    fun borrar() { borrado = true; p.edit().clear().apply(); Boveda.actual.olvidar(id); dir.deleteRecursively() }
 }
 
 /** Todo lo que la app guarda en este teléfono. */
@@ -123,7 +133,7 @@ object Datos {
         lista!! += v; anotar(ap); elegir(c, v); return v
     }
     private fun anotar(c: Context) = p(c).edit().putString("ids", lista!!.joinToString(" ") { "${it.id}:${it.rol.name}" }).apply()
-    @Synchronized fun quitar(c: Context, v: Vinculo) { vinculos(c); lista!!.remove(v); anotar(c); v.borrar() }
+    @Synchronized fun quitar(c: Context, v: Vinculo) { vinculos(c); lista!!.remove(v); anotar(c); Jornada.soltar(v); v.borrar() }
 
     /** El vínculo que se está mirando. */
     fun elegido(c: Context): Vinculo? = conId(c, p(c).getString("elegido", null)) ?: vinculos(c).firstOrNull()

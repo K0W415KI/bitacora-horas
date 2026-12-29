@@ -44,7 +44,7 @@ object Codigos {
     fun vista(a: MainActivity, textos: List<String>): View = object : View(a) {
         private val imagenes = textos.map { imagen(it) }; private var i = 0; private val p = Paint(); private val r = Rect()
         private val h = Handler(Looper.getMainLooper()); private val pasar = object : Runnable { override fun run() { i = (i + 1) % imagenes.size; invalidate(); h.postDelayed(this, 280) } }
-        init { contentDescription = "Código para escanear"; if (imagenes.size > 1) h.postDelayed(pasar, 280) }
+        init { contentDescription = "Código para escanear"; tag = bitacora.ui.Kit.GRANDE; if (imagenes.size > 1) h.postDelayed(pasar, 280) }
         override fun onDetachedFromWindow() { h.removeCallbacks(pasar); super.onDetachedFromWindow() }
         override fun onDraw(c: Canvas) {
             val b = imagenes[i]; val e = maxOf(1, minOf(width, height) / b.width); val l = b.width * e
@@ -67,7 +67,7 @@ class Escaner(c: Context, private val seguido: Boolean = false, private val alLe
     @Volatile private var viva = true
     private var ultimo = ""
 
-    init { clipChildren = true; contentDescription = "Cámara para leer el código"; addView(sup); sup.holder.addCallback(this) }
+    init { clipChildren = true; contentDescription = "Cámara para leer el código"; tag = bitacora.ui.Kit.GRANDE; addView(sup); sup.holder.addCallback(this) }
 
     /** La imagen de la cámara llena el cuadro sin deformarse: lo que sobra queda afuera. */
     private var proporcion = 4f / 3

@@ -100,4 +100,14 @@ class CasaTest {
         assertTrue(Libro.deLineas(c.libro.lineas())!!.dudosa(hoy)); assertNull(Libro.deLineas(c.libro.lineas().lines().let { l -> listOf(l[0], l[1].replace(",\"du\":true", "").replace("\"du\":true,", ""), l[2]) }.joinToString("\n")), "sacar la marca rompe la cadena")
         assertEquals("- $ 1.234,50", Textos.plata(-1234.5, 2)); assertEquals("1,5", Textos.numero(1.5))
     }
+
+    @Test fun `aguinaldo - meses sin cerrar, semestre empezado y lo cargado a mano`() {
+        val l = Libro(); l.anotar(t("2026-11-04", "08:00", "18:00"), ms("2026-11-04")); val c = casa(); val nov = Cuentas(c, l).liquidar("2026-11").total
+        // Un mes pasado sin cerrar cuenta por lo que se trabajó, no por lo habitual.
+        assertEquals(nov, Cuentas(c, l).proyectar("2026-11", hoy).total); assertEquals(Calculo.r2(nov / 2), Cuentas(c, l).aguinaldo("2026-11", hoy)); assertEquals(Calculo.r2(nov / 2), Cuentas(c.copy(habituales = emptyMap()), l).aguinaldo("2026-12", hoy))
+        // Entró el 1 de octubre: 92 de los 184 días del semestre.
+        val nueva = c.copy(habituales = emptyMap(), mejorMes = 100000.0).conReglas("2026-11", "") { it.copy(ingreso = "2026-10-01") }; assertEquals(25000.0, Cuentas(nueva, Libro()).aguinaldo("2026-12", hoy))
+        assertEquals(0.0, Cuentas(nueva, Libro()).aguinaldo("2027-01", "2027-01-05"), "lo cargado a mano es de otro semestre")
+        assertTrue(Cuentas(c, Libro()).trabas("2026-12", hoy, emptyMap()).first().startsWith("No hay nada anotado"))
+    }
 }

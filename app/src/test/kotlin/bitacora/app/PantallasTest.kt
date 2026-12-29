@@ -19,7 +19,7 @@ import java.io.FileOutputStream
 @Config(sdk = [34], qualifiers = "w360dp-h760dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PantallasTest : Base() {
-    private var carpeta = "build/pantallas"
+    private var carpeta = "build/pantallas"; private var grande = false
 
     /** La pantalla tal como se ve en un teléfono de 360 x 760 dp, sin las barras del sistema. */
     private fun foto(nombre: String) {
@@ -31,16 +31,20 @@ class PantallasTest : Base() {
 
     @Test @Config(qualifiers = "w360dp-h760dp-night-xhdpi") fun `guarda las pantallas de noche`() { carpeta = "build/pantallas-noche"; `guarda las pantallas`() }
 
+    /** Con la letra del teléfono bien grande, el mismo recorrido entra igual en un teléfono chico. */
+    @Test fun `con letra grande todo sigue entrando`() { carpeta = "build/pantallas-grande"; org.robolectric.RuntimeEnvironment.setFontScale(1.5f); grande = true; try { `guarda las pantallas`() } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) } }
+
     @Test fun `guarda las pantallas`() {
-        File(carpeta).deleteRecursively(); conPermisos()
+        File(carpeta).deleteRecursively(); conPermisos(); if (grande) Letra.elegir(ctx, Letra.GRANDE)
         abrir(); foto("a1-inicio"); tocar("Para saber cuánto pagar"); foto("a2-nombres"); escribir("Pablo", "Ana"); tocar("Seguir"); foto("a3-antes"); tocar("No, es la primera vez"); foto("a4-trabajo")
         val (t, p) = par()
         t.cuaderno.apply { llegar("2026-12-09", "08:00", ms("2026-12-09", 8)); anotarDia("2026-12-02", "08:00", "12:30", hoy, "08:00", ms("2026-12-02")); anotarDia("2026-12-04", "08:10", "12:40", hoy, "08:00", ms("2026-12-04")); anotarDia("2026-12-07", "08:00", "12:30", hoy, "08:00", ms("2026-12-07")); anotarDia("2026-12-11", "08:10", "12:40", hoy, "08:00", ms("2026-12-12")) }
         pasar(p, t); pasar(t, p); pasar(p, t)
         abrir(t); foto("t1-afuera"); tocar("Contestar"); foto("t2-pregunta"); tocar("Otra hora"); foto("t3-hora"); tocar("Volver", "Llegué"); foto("t4-adentro"); son("12:30"); tocar("Me voy"); foto("t5-listo")
-        tocar("Mi diciembre", "←"); foto("t6-mi-mes"); tocar("Volver", "Ajustes"); foto("t7-ajustes"); tocar("La app"); foto("t9-la-app"); tocar("Volver", "Cómo se calcula"); foto("t8-calculo")
-        pasar(t, p); pasar(p, t); abrir(p); foto("p1-principal"); tocar("Revisar"); foto("p2-revisar"); tocar("Volver", "De dónde sale"); foto("p3-detalle"); tocar("Volver", "Día por día", "←"); foto("p4-dias")
+        tocar("Mi diciembre"); foto("t6-mi-mes"); tocar("Volver", "Ajustes"); foto("t7-ajustes"); tocar("La app"); foto("t9-la-app"); tocar("Volver", "Cómo se calcula"); foto("t8-calculo")
+        pasar(t, p); pasar(p, t); abrir(p); foto("p1-principal"); tocar("Revisar"); foto("p2-revisar"); tocar("Volver", "De dónde sale"); foto("p3-detalle"); tocar("Volver", "Calendario"); foto("p4-dias")
         tocar("Volver", "Ajustes"); foto("p5-ajustes"); tocar("Valor hora"); foto("p6-valor"); tocar("Cargar un valor a mano", "Escribir el valor nuevo"); foto("p7-numero"); tocar("Volver", "Volver", "Volver", "Días habituales"); foto("p8-habituales")
+        abrir(t); tocar("Ajustes", "Pantalla"); foto("t10-pantalla"); tocar("En el centro", "Volver", "Volver"); foto("t11-calendario"); abrir(p); tocar("Ajustes", "Pantalla", "En el centro", "Volver", "Volver"); foto("p9-calendario")
         val n = Datos.nuevo(ctx, bitacora.nucleo.Rol.ENVIA, "Ana", "Eva"); abrir(n); tocar("Vincular con el teléfono de Eva"); foto("v1-buzon"); tocar("Usar el buzón"); foto("v2-codigo")
         tocar("Volver"); tocar("Casa de Eva"); foto("v3-elegir")
     }

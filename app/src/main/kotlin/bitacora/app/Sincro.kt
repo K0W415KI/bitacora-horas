@@ -61,7 +61,7 @@ object Sincro {
         pintar()
         if (!v.nodo.vinculado) return
         if (v.rol == Rol.ENVIA) Jornada.revisar(v) else thread(name = "escaneo") { Escaneo.armar(c) }
-        Pendiente.programar(c, if (v.trabajando || Jornada.activa == v.id) 10 * 60_000L else 20_000L)
+        Pendiente.programar(c, if (v.adentro || Jornada.activa == v.id) 10 * 60_000L else 20_000L)
     }
 
     /** Al abrir la app: buscar lo que haya y mandar lo que falte, sin esperar. */

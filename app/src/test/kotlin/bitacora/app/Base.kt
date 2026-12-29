@@ -51,6 +51,7 @@ abstract class Base {
     @Before fun preparar() {
         bitacora.ui.Kit.animaciones = false; Boveda.actual = BovedaDePrueba; Datos.olvidarTodo(ctx); son("08:00"); Sincro.aLaVista = false; Jornada.activa = ""
         Version.fuente = object : Version.Fuente { override fun ultima(): String? = null; override fun bajar(version: String, destino: java.io.File, avance: (Int) -> Unit) = false }
+        for (x in listOf("letra", "inicio")) ctx.getSharedPreferences(x, Context.MODE_PRIVATE).edit().clear().commit()
         ctx.getSharedPreferences("version", Context.MODE_PRIVATE).edit().clear().commit()
         Actualizador.fuente = object : Actualizador.Fuente { override fun escala(mes: String): Pair<String, bitacora.calculo.Escala>? = null; override fun feriados(anio: Int) = null }
     }
@@ -73,10 +74,15 @@ abstract class Base {
     private fun tocarUno(texto: String) {
         // Los íconos no tienen texto: se encuentran por lo que dice el lector de pantalla.
         vistas(a.window.decorView).firstOrNull { it is android.widget.ImageButton && it.contentDescription == texto }?.let { it.performClick(); shadowOf(a.mainLooper).idle(); sinScroll(); return }
+        // Los días del calendario se tocan por su nombre entero: «Viernes 11».
+        casillero(texto)?.let { it.performClick(); shadowOf(a.mainLooper).idle(); sinScroll(); return }
         val t = vistas(a.window.decorView).filterIsInstance<TextView>().filter { it !is EditText }.let { l -> l.firstOrNull { it.text.toString() == texto && it.hasOnClickListeners() } ?: l.firstOrNull { it.text.toString() == texto } ?: l.firstOrNull { texto in it.text } } ?: error("No hay nada que diga «$texto». Hay: ${textos()}")
         var v: View = t; while (!v.hasOnClickListeners()) v = v.parent as? View ?: error("«$texto» no se puede tocar")
         v.performClick(); shadowOf(a.mainLooper).idle(); sinScroll()
     }
+    private fun casillero(dia: String): View? = vistas(a.window.decorView).firstOrNull { it is TextView && it.hasOnClickListeners() && it.contentDescription?.startsWith("$dia: ") == true }
+    /** Lo que el calendario dice de un día. */
+    protected fun enCalendario(dia: String): String = vistas(a.window.decorView).mapNotNull { it.contentDescription?.toString() }.first { it.startsWith("$dia: ") }.substringAfter(": ")
     protected fun escribir(vararg t: String) = vistas(a.window.decorView).filterIsInstance<EditText>().forEachIndexed { i, e -> t.getOrNull(i)?.let { e.setText(it) } }
     protected fun conPermisos() = shadowOf(ctx as Application).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_ADVERTISE, android.Manifest.permission.POST_NOTIFICATIONS, android.Manifest.permission.CAMERA)
 
@@ -85,10 +91,14 @@ abstract class Base {
         val todas = vistas(a.window.decorView)
         assertTrue("Hay una vista con scroll", todas.none { it is android.widget.ScrollView || it is android.widget.HorizontalScrollView || it is android.widget.ListView })
         val col = ((a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
+        // Primero al tamaño del teléfono chico, como se vería: con la letra agrandada, ahí se achica lo justo.
+        col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(568 * 2, View.MeasureSpec.EXACTLY))
         col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         // Lo que se estira necesita un mínimo: 130 dp la puerta, 240 un código o la cámara.
         val reserva = if (todas.any { it is bitacora.ui.PuertaView }) 130 else if (todas.any { it is Escaner || it.contentDescription == "Código para escanear" }) 240 else 0
         val tope = (568 - reserva) * 2
         assertTrue("No entra sin scroll: necesita ${col.measuredHeight / 2} dp y hay ${tope / 2}. Se ve: ${textos()}", col.measuredHeight <= tope)
+        // Y de vuelta al tamaño de este teléfono.
+        if (col.height > 0) col.measure(View.MeasureSpec.makeMeasureSpec(col.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(col.height, View.MeasureSpec.EXACTLY))
     }
 }

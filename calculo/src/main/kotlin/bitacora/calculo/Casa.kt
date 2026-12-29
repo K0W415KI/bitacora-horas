@@ -134,6 +134,7 @@ class Cuentas(val casa: Casa, val libro: Libro) {
 
     /** Cómo terminaría el mes si sigue como siempre: los días habituales que faltan se dan por trabajados. */
     fun proyectar(mes: String, hoy: String): Liquidacion {
+        if (mes < hoy.take(7)) return liquidar(mes) // ya pasó: no queda nada por suponer
         val l = dias(mes).toMutableList(); var d = LocalDate.parse(if (hoy.take(7) == mes) hoy else "$mes-01")
         while (d.toString().startsWith(mes)) {
             val f = d.toString(); val h = casa.habituales[d.dayOfWeek.value]; val y = l.find { it.fecha == f }
@@ -173,6 +174,7 @@ class Cuentas(val casa: Casa, val libro: Libro) {
 
     /** Por qué todavía no se puede cerrar. Vacío si se puede. */
     fun trabas(mes: String, hoy: String, respuestas: Map<String, Int>): List<String> = buildList {
+        if (dias(mes).isEmpty()) add("No hay nada anotado en ${Textos.mes("$mes-01")}.")
         val hasta = if (hoy.take(7) > mes) LocalDate.parse(fin(mes)).plusDays(1).toString() else hoy
         abiertos(mes, hasta).size.let { if (it > 0) add(if (it == 1) "Hay un día sin la salida." else "Hay $it días sin la salida.") }
         vacios(mes, hasta).size.let { if (it > 0) add(if (it == 1) "Hay un día sin novedades." else "Hay $it días sin novedades.") }
@@ -185,18 +187,31 @@ class Cuentas(val casa: Casa, val libro: Libro) {
         casa.con("Se cerró ${Textos.mes("$mes-01")}: ${Textos.plata(c.total, 2)}.") { copy(cierres = cierres + (mes to c)) }
     }
 
-    /** La cuota del aguinaldo: un porcentaje del mejor mes del semestre, contando el que está en curso. */
+    /**
+     * La cuota del aguinaldo: un porcentaje del mejor mes del semestre, contando el que está en curso y los
+     * que todavía no se cerraron. Si entró con el semestre empezado, va en proporción a los días.
+     */
     fun aguinaldo(mes: String, hoy: String): Double {
-        val m = mes.substring(5).toInt(); val desde = mes.take(5) + if (m <= 6) "01" else "07"
-        val meses = casa.cierres.filterKeys { it >= desde && it < mes }.values.map { it.l.total }
+        val meses = generateSequence(semestre(mes)) { siguiente(it) }.takeWhile { it < mes }.map { casa.cierres[it]?.l?.total ?: liquidar(it).total }.toList()
         val actual = casa.cierres[mes]?.l?.total ?: proyectar(mes, hoy).total
-        return Calculo.r2((meses + actual + casa.mejorMes).max() * casa.reglasDe(mes).sacPct / 100)
+        // Lo cargado a mano es de antes de usar la app: vale solo para el semestre en que se empezó.
+        val aMano = if (semestre(casa.desde.take(7)) == semestre(mes)) casa.mejorMes else 0.0
+        return Calculo.r2((meses + actual + aMano).max() * casa.reglasDe(mes).sacPct / 100 * proporcion(mes))
+    }
+
+    /** Qué parte del semestre abarca el trabajo: 1 si ya trabajaba cuando empezó. */
+    fun proporcion(mes: String): Double {
+        val ini = LocalDate.parse(semestre(mes) + "-01"); val fin = ini.plusMonths(6); val ingreso = LocalDate.parse(casa.reglasDe(mes).ingreso)
+        fun dias(a: LocalDate) = java.time.temporal.ChronoUnit.DAYS.between(a, fin).toDouble()
+        return if (ingreso <= ini) 1.0 else (dias(ingreso) / dias(ini)).coerceIn(0.0, 1.0)
     }
 
     companion object {
         fun fin(mes: String): String = YearMonth.parse(mes).atEndOfMonth().toString()
         fun siguiente(mes: String): String = YearMonth.parse(mes).plusMonths(1).toString()
         fun anterior(mes: String): String = YearMonth.parse(mes).minusMonths(1).toString()
+        /** El primer mes de su semestre: enero o julio. */
+        fun semestre(mes: String): String = mes.take(5) + if (mes.substring(5) <= "06") "01" else "07"
 
         /**
          * Los días y horas que se repiten. Con cuatro semanas de datos propone un cambio si un día de la

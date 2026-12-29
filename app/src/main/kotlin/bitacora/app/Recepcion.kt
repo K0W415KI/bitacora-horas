@@ -106,7 +106,7 @@ class Receptor : BroadcastReceiver() {
                     Escaneo.REARMAR -> Escaneo.armar(ap)
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                         if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Avisos.version(ap, "La app se actualizó", "Ya tenés la versión ${Version.actual(ap)}. Tocá para abrirla.", false)
-                        Escaneo.armar(ap); Tarea.programar(ap); Datos.vinculos(ap).find { it.trabajando }?.let { Jornada.actualizar(ap, it) }
+                        Escaneo.armar(ap); Tarea.programar(ap); Datos.vinculos(ap).find { it.adentro }?.let { Jornada.actualizar(ap, it) }
                     }
                 }
             } catch (e: RuntimeException) { } finally { p.finish() }

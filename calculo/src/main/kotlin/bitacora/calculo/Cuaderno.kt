@@ -80,13 +80,13 @@ class NoSePuede(mensaje: String) : Exception(mensaje)
  * [alGuardar] se llama después de cada cambio.
  */
 class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, private val alGuardar: (Libro) -> Unit = {}) {
-    private var previo: Pair<String, Dia?>? = null
+    private var previo: List<Pair<String, Dia?>>? = null
     val sePuedeDeshacer: Boolean get() = previo != null
 
     private fun poner(d: Dia, ahora: Long) {
         val antes = libro.vigente(d.fecha)
         try { libro.anotar(d, ahora, dudosa()) } catch (e: IllegalArgumentException) { throw NoSePuede(e.message ?: "No se pudo anotar.") } catch (e: java.time.DateTimeException) { throw NoSePuede("La fecha no es válida.") }
-        previo = d.fecha to antes; alGuardar(libro)
+        previo = listOf(d.fecha to antes); alGuardar(libro)
     }
 
     fun dia(fecha: String): Dia? = libro.vigente(fecha)
@@ -119,6 +119,20 @@ class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, 
         if (hora <= t.entra) throw NoSePuede("Tiene que ser después de las ${t.entra}, cuando llegaste.")
         poner(d.copy(tramos = d.tramos.dropLast(1) + t.copy(sale = hora)), ahora)
         return Hecho("Anotamos tu salida: $hora.", "Borrar esta salida")
+    }
+
+    /** Si llegó ayer y puede seguir adentro: la salida falta, hoy no hay nada anotado y pasaron hasta 16 horas. */
+    fun deAnoche(hoy: String, hora: String): Dia? = dia(java.time.LocalDate.parse(hoy).minusDays(1).toString())?.takeIf {
+        !Calculo.completo(it) && !it.noRecuerda && dia(hoy) == null && 1440 - Calculo.minutos(it.tramos.last().entra) + Calculo.minutos(hora) <= 16 * 60
+    }
+
+    /** Se va después de medianoche. La jornada queda en dos partes, una por día: así cada mes cuenta lo suyo. */
+    fun salirDeAnoche(hoy: String, hora: String, horaActual: String, ahora: Long): Hecho {
+        val d = deAnoche(hoy, hora) ?: throw NoSePuede("Primero anotá tu llegada.")
+        if (hora > horaActual) throw NoSePuede("Esa hora todavía no pasó.")
+        poner(d.copy(tramos = d.tramos.dropLast(1) + d.tramos.last().copy(sale = "23:59")), ahora)
+        if (hora > "00:00") { poner(Dia(hoy, Tipo.TRABAJO, listOf(Tramo("00:00", hora))), ahora); previo = listOf(d.fecha to d, hoy to null) }
+        return Hecho("Anotamos tu salida: hoy, $hora.", "Borrar esta salida")
     }
 
     /** Cambia la llegada o la salida de una de las entradas del día. [tramo] cuenta desde 0. */
@@ -159,14 +173,13 @@ class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, 
 
     fun borrar(fecha: String, ahora: Long): Hecho {
         val antes = dia(fecha) ?: throw NoSePuede("Ese día no está anotado.")
-        libro.borrar(fecha, ahora, dudosa()); previo = fecha to antes; alGuardar(libro)
+        libro.borrar(fecha, ahora, dudosa()); previo = listOf(fecha to antes); alGuardar(libro)
         return Hecho("Borramos el ${Textos.bajo(fecha)}.", "Recuperar ese día")
     }
 
     /** Vuelve atrás el último cambio. En el libro queda como un asiento más. */
     fun deshacer(ahora: Long): Hecho {
-        val (fecha, antes) = previo ?: throw NoSePuede("No hay nada para deshacer.")
-        if (antes != null) libro.anotar(antes, ahora) else libro.borrar(fecha, ahora)
+        (previo ?: throw NoSePuede("No hay nada para deshacer.")).forEach { (fecha, antes) -> if (antes != null) libro.anotar(antes, ahora) else if (dia(fecha) != null) libro.borrar(fecha, ahora) }
         previo = null; alGuardar(libro)
         return Hecho("Listo, quedó como antes.", "")
     }

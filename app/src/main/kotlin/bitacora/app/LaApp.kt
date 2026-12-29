@@ -1,5 +1,6 @@
 package bitacora.app
 
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Button
@@ -7,18 +8,38 @@ import bitacora.nucleo.Rol
 import bitacora.ui.Estilo
 import bitacora.ui.Paleta
 
+/** El tamaño de la letra de la app. Se suma al que cada uno tenga elegido en su teléfono. */
+enum class Letra(val nombre: String, val por: Float) {
+    CHICA("chica", 0.8f), NORMAL("normal", 0.9f), GRANDE("grande", 1.1f);
+    companion object {
+        private fun p(c: Context) = c.getSharedPreferences("letra", Context.MODE_PRIVATE)
+        fun de(c: Context): Letra = values().find { it.name == p(c).getString("letra", "") } ?: NORMAL
+        fun elegir(c: Context, x: Letra) = p(c).edit().putString("letra", x.name).apply()
+        /** Con la letra del teléfono ya achicada no se baja más de lo que se puede leer. */
+        fun escala(c: Context): Float = maxOf(0.7f, c.resources.configuration.fontScale * de(c).por)
+    }
+}
+
 /** Ajustes → «La app»: la versión, los permisos, los avisos y la privacidad. Es la misma para los dos papeles. */
 class LaApp(private val a: MainActivity) {
     private val k get() = a.k
     private val v get() = a.v
     private val paga get() = v.rol == Rol.RECIBE
 
-    private fun estado() = if (Version.disponible(a) != null) "hay una versión nueva" else "versión ${Version.actual(a)}"
-    fun renglon() = k.ajuste("La app", estado()) { abrir() }
-    fun boton() = k.opcion("La app", if (Version.disponible(a) != null) "hay una nueva" else estado()) { abrir() }
+    /** El último renglón de los ajustes, igual en los dos papeles. */
+    fun fila(mas: () -> Unit) = k.fila(k.opcion("Pantalla", "y letra") { a.inicio.elegir() }, k.opcion("Más", "opciones") { mas() }, k.opcion("La app", if (Version.disponible(a) != null) "hay nueva" else Version.actual(a)) { abrir() }, arriba = 8)
+    private fun volver() { if (paga) a.ajustes.menu() else a.trabaja.ajustes() }
+
+    /** El cambio se ve en el momento, en esta misma pantalla. */
+    fun letra() {
+        val ahora = Letra.de(a); val col = a.hoja("Tamaño de la letra", "Es solo para esta app.") { a.inicio.elegir() }
+        Letra.values().forEachIndexed { i, x -> col.addView(k.boton((if (x == ahora) "✓ " else "") + x.nombre.replaceFirstChar { it.uppercase() }, if (x == ahora) Estilo.PRINCIPAL else Estilo.TONAL) { if (x != Letra.de(a)) { Letra.elegir(a, x); a.conLetraNueva() } }.apply { if (i == 0) layoutParams = k.ancho(16) }) }
+        col.addView(k.tarjeta().apply { layoutParams = k.ancho(18); addView(k.texto("Así se ve", 15f, color = Paleta.suave, arriba = 0)); addView(k.texto("Lunes 14, 08:00 a 12:30", 18f, 600, arriba = 4)); addView(k.texto("4 h 30 min", 16f, color = Paleta.suave, arriba = 4)) })
+        a.pie(col)
+    }
 
     fun abrir(resultado: String = "") {
-        val col = a.hoja("La app") { if (paga) a.ajustes.menu() else a.trabaja.ajustes() }
+        val col = a.hoja("La app") { volver() }
         val nueva = Version.disponible(a); val faltan = Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a)
         col.addView(k.tarjeta().apply {
             layoutParams = k.ancho(16)

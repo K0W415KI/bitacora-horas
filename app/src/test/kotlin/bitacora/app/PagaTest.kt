@@ -49,7 +49,7 @@ class PagaTest : Base() {
         hay("22 h 30 min", "$ 104.711"); noHay("corrigió"); noHay("Sin novedades") // 5 jornadas de 4,5 h más 3% de antigüedad
         t.cuaderno.cambiarHora("2026-12-09", 0, true, "13:30", hoy, "14:00", ms(hoy)); pasar(t, p); abrir(p); hay("Ana corrigió el miércoles 9"); tocar("Revisar"); hay("08:00 a 13:30", "08:00 a 12:30"); tocar("Preguntarle"); hay("Le preguntamos a Ana")
         pasar(p, t); a.aviso = ""; abrir(t); hay("Pablo pregunta por el miércoles 9"); tocar("Contestar"); hay("08:00 a 13:30"); tocar("Sí, está bien"); hay("Respondido."); noHay("pregunta por")
-        pasar(t, p); abrir(p); noHay("corrigió"); tocar("Día por día", "←", "Miércoles 9"); hay("Lo que se anotó", "14/12 13:00"); assertTrue(p.cuentas!!.porRevisar().isEmpty())
+        pasar(t, p); abrir(p); noHay("corrigió"); tocar("Calendario", "Miércoles 9"); hay("Lo que se anotó", "14/12 13:00"); assertTrue(p.cuentas!!.porRevisar().isEmpty())
         pasar(p, t); abrir(t); hay("Pablo ya tiene todo lo que anotaste."); hay("Mi diciembre\n23 h 30 min · $ 109.365")
     }
 
@@ -153,7 +153,7 @@ class PagaTest : Base() {
 
     @Test fun `un dia con muchas entradas entra en la pantalla`() {
         val t = trabajadora(); for (h in 8..15) { son("%02d:00".format(h)); t.cuaderno.llegar(hoy, "%02d:00".format(h), ms(hoy, h)); t.cuaderno.salir(hoy, "%02d:30".format(h), ms(hoy, h)) }
-        son("16:00"); abrir(t); tocar("Mi diciembre", "Lunes 14"); hay("Entradas 5 a 8, de 8", "15:30"); tocar("Ver las anteriores"); hay("Entradas 1 a 4, de 8", "08:30"); tocar("Ver las últimas", "Volver")
+        son("16:00"); abrir(t); tocar("Mi diciembre", "Lunes 14"); hay("Entradas 5 a 8, de 8", "15:30"); tocar("Ver las anteriores"); hay("Entradas 1 a 4, de 8", "08:30"); tocar("Ver las últimas", "Volver", "Volver")
     }
 
     @Test fun `la version nueva se reconoce y avisa en los dos papeles`() {
@@ -170,9 +170,9 @@ class PagaTest : Base() {
     @Test fun `la app dice su version, busca una nueva y confirma cuando se actualizo`() {
         val (t, p) = par(); val esta = Version.actual(ctx)
         for ((v, quien) in listOf(t to "Pablo", p to "Ana")) {
-            abrir(v); tocar("Ajustes", "La app"); hay("Bitácora de horas $esta", "Permisos", "Avisos", "Privacidad", "Buscar una versión nueva"); tocar("Privacidad"); hay("Solo los ven vos y $quien"); tocar("Volver", "Volver"); hay("versión $esta"); tocar("Volver")
+            abrir(v); tocar("Ajustes", "La app"); hay("Bitácora de horas $esta", "Permisos", "Avisos", "Privacidad", "Buscar una versión nueva"); tocar("Privacidad"); hay("Solo los ven vos y $quien"); tocar("Volver", "Volver"); hay("La app\n$esta"); tocar("Volver")
         }
-        ctx.getSharedPreferences("version", 0).edit().putString("nueva", "99.0").commit(); abrir(t); tocar("Ajustes"); hay("hay una versión nueva"); tocar("La app"); hay("Ya salió la versión 99.0."); tocar("Actualizar"); hay("Hay una versión nueva"); tocar("Volver"); hay("La app")
+        ctx.getSharedPreferences("version", 0).edit().putString("nueva", "99.0").commit(); abrir(t); tocar("Ajustes"); hay("hay nueva"); tocar("La app"); hay("Ya salió la versión 99.0."); tocar("Actualizar"); hay("Hay una versión nueva"); tocar("Volver"); hay("La app")
         assertNull(Version.recienActualizada(ctx)); ctx.getSharedPreferences("version", 0).edit().putString("vista", "0.1").putString("nueva", esta).commit()
         abrir(t); hay("Listo: ya tenés la versión $esta."); abrir(t); noHay("Listo: ya tenés")
     }
@@ -193,4 +193,92 @@ class PagaTest : Base() {
     @Test fun `con la app cerrada, las novedades avisan`() {
         val (t, p) = par(); pasar(p, t); t.dia("2026-12-02", "08:00", "12:00", hoy); pasar(t, p); val nm = shadowOf(ctx.getSystemService(NotificationManager::class.java)); assertTrue(nm.allNotifications.any { it.extras.getString("android.title") == "Ana corrigió el miércoles 2" })
     }
+
+    // Fallas encontradas al usarla en los dos papeles
+
+    private fun aviso(s: org.robolectric.android.controller.ServiceController<Jornada>, que: String) = shadowOf(s.get()).lastForegroundNotification.extras.getString("android.$que")
+
+    @Test fun `un aviso viejo de una casa que ya no esta no cierra la app`() {
+        val t = trabajadora(); t.cuaderno.llegar(hoy, "08:00", ms(hoy, 8)); val s = Robolectric.buildService(Jornada::class.java, Intent().putExtra("v", t.id)).create().startCommand(0, 1); assertEquals(t.id, Jornada.activa)
+        Datos.quitar(ctx, t); assertEquals("el aviso se va con la casa", "", Jornada.activa); assertTrue(shadowOf(s.get()).isStoppedBySelf)
+        t.nodo.cambiar { it } // un camino que estaba a medio recibir: no falla ni vuelve a crear los archivos
+        assertFalse(java.io.File(ctx.filesDir, "v/${t.id}").exists())
+        val otra = Datos.nuevo(ctx, Rol.ENVIA, "Ana", "Eva"); otra.cuaderno.llegar(hoy, "08:00", ms(hoy, 8)); son("09:00")
+        val s2 = Robolectric.buildService(Jornada::class.java, Intent("bitacora.app.ME_VOY").putExtra("v", t.id)).create().startCommand(0, 1)
+        assertTrue("Android exige pasar por un aviso antes de cerrar", shadowOf(s2.get()).isForegroundStopped); assertTrue(shadowOf(s2.get()).isStoppedBySelf); assertTrue("no marca la salida de otra casa", otra.trabajando)
+    }
+
+    @Test fun `me voy desde el aviso - de noche se anota, muy tarde se pregunta`() {
+        val t = trabajadora(); son("22:00", 13); t.cuaderno.llegar("2026-12-13", "22:00", ms("2026-12-13", 22)); son("02:00")
+        val s = Robolectric.buildService(Jornada::class.java, Intent().putExtra("v", t.id)).create().startCommand(0, 1); assertEquals("Estás trabajando", aviso(s, "title")); assertTrue("ayer a las 22:00" in aviso(s, "text")!!)
+        s.withIntent(Intent("bitacora.app.ME_VOY").putExtra("v", t.id)).startCommand(0, 2); assertEquals("Te fuiste", aviso(s, "title"))
+        assertEquals("23:59", t.nodo.libro.vigente("2026-12-13")!!.tramos.single().sale); assertEquals("02:00", t.nodo.libro.vigente(hoy)!!.tramos.single().sale); s.destroy()
+        son("08:00", 15); t.cuaderno.llegar("2026-12-15", "08:00", ms("2026-12-15", 8)); son("21:00", 15)
+        val s2 = Robolectric.buildService(Jornada::class.java, Intent("bitacora.app.ME_VOY").putExtra("v", t.id)).create().startCommand(0, 1)
+        assertEquals("¿A qué hora te fuiste?", aviso(s2, "title")); assertTrue("no se inventa la hora", t.trabajando); s2.destroy()
+    }
+
+    @Test fun `trabajar de noche - la salida es del dia siguiente`() {
+        val t = trabajadora(); son("21:00", 13); abrir(t); tocar("Llegué"); son("06:00"); abrir(t); hay("Falta la salida del domingo 13"); tocar("Contestar", "Recién ahora, 06:00"); hay("Anotamos tu salida: hoy, 06:00.", "Mi diciembre\n9 h")
+        tocar("Borrar esta salida"); assertNull(t.nodo.libro.vigente(hoy)); assertNull(t.nodo.libro.vigente("2026-12-13")!!.tramos.single().sale)
+        tocar("Contestar", "Ayer, antes de medianoche", "23:59", "Guardar"); assertEquals("23:59", t.nodo.libro.vigente("2026-12-13")!!.tramos.single().sale)
+    }
+
+    @Test fun `quien trabaja ve el mes que ya paso y lo copia`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); pasar(p, t); Reloj.ahora = { java.time.LocalDateTime.parse("2027-01-02T10:00:00") }; abrir(t); hay("Mi enero\n0 h")
+        tocar("Mi enero", "←"); hay("Mi diciembre 2026", "4 h 30 min · $ 20.942"); assertEquals("falta anotarlo", enCalendario("Viernes 4")); tocar("Viernes 4"); hay("Viernes 4: ¿qué anotamos?"); tocar("Volver"); hay("Mi diciembre 2026"); tocar("Volver")
+        tocar("Ajustes", "Más", "Copiar", "Diciembre 2026"); assertTrue(ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.startsWith("Diciembre 2026\nMiércoles 2: 08:00 a 12:30"))
+    }
+
+    @Test fun `lo que se acaba de hacer se dice un rato y no tapa como esta todo`() {
+        val t = trabajadora(); val eva = Datos.nuevo(ctx, Rol.ENVIA, "Ana", "Eva"); abrir(t); tocar("Llegué"); hay("Anotamos tu llegada: 08:00.", "Borrar esta llegada")
+        a.ver(eva); a.inicio(); noHay("Anotamos"); a.ver(t); a.inicio(); noHay("Anotamos")
+        son("12:00"); tocar("Me voy"); hay("Anotamos tu salida"); son("12:03"); a.inicio(); noHay("Anotamos"); noHay("Borrar esta salida"); hay("Guardado en tu teléfono.")
+    }
+
+    @Test fun `el calendario de quien paga, y un dia que se borro mientras se miraba`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); t.cuaderno.marcar("2026-12-04", Tipo.ENFERMA, 4.5, hoy, ms("2026-12-04")); pasar(t, p); abrir(p); tocar("Calendario")
+        hay("Diciembre", "Trabajó", "4,5 h", "enferm."); assertEquals("falta anotarlo", enCalendario("Lunes 7")); tocar("Lunes 7"); hay("Ana no anotó nada ese día."); tocar("Volver")
+        t.cuaderno.borrar("2026-12-02", ms(hoy)); pasar(t, p); tocar("Miércoles 2"); hay("sin anotar", "Lo borró"); tocar("Volver", "←"); hay("Noviembre"); tocar("Volver"); hay("Noviembre")
+        val luz = Datos.nuevo(ctx, Rol.RECIBE, "Pablo", "Luz", casa().copy(trabaja = "Luz")); luz.nodo.vincular(Datos.nuevo(ctx, Rol.ENVIA, "Luz", "Pablo").nodo.invitacion("Luz").texto(), "Pablo"); a.ver(luz); a.inicio(); hay("Diciembre", "Falta revisar algo de Ana"); tocar("Ver"); hay("Ana corrigió el miércoles 2")
+    }
+
+    @Test fun `quien paga elige los dias habituales o dice que no hay`() {
+        val t = trabajadora(); val p = pagador(casa().copy(habituales = emptyMap(), confirmado = "2026-12")); p.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo"); abrir(p)
+        hay("¿Qué días viene Ana?"); tocar("Elegir", "Elegir los días"); hay("Días y horas habituales"); tocar("Volver", "Volver", "Elegir", "No tiene días fijos"); noHay("¿Qué días viene Ana?")
+        tocar("Cerrar diciembre"); hay("No hay nada anotado en diciembre.")
+    }
+
+    @Test fun `si dijo que no trabajaba y al final trabaja`() {
+        val t = trabajadora(); t.cuaderno.marcar(hoy, Tipo.NOVINO, 0.0, hoy, ms(hoy, 7)); abrir(t); tocar("Al final trabajo"); hay("Llegaste a las 08:00"); assertTrue(t.trabajando)
+    }
+
+    @Test fun `el PDF se guarda aunque Android haya cerrado la app al elegir la carpeta`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); pasar(t, p); Datos.elegir(ctx, p); val uno = Robolectric.buildActivity(MainActivity::class.java).setup(); a = uno.get(); tocar("De dónde sale", "Guardar en PDF")
+        val estado = android.os.Bundle(); uno.saveInstanceState(estado).pause().stop().destroy(); val dos = Robolectric.buildActivity(MainActivity::class.java).create(estado).start(); a = dos.get(); var hecho = ""; a.informe = { _, x, m -> hecho = "${x.id} $m" }
+        val u = android.net.Uri.parse("content://prueba/x.pdf"); shadowOf(ctx.contentResolver).registerOutputStream(u, java.io.ByteArrayOutputStream()); shadowOf(a).receiveResult(shadowOf(uno.get()).nextStartedActivityForResult.intent, android.app.Activity.RESULT_OK, Intent().setData(u)); dos.resume(); hay("Guardado."); assertEquals("${p.id} 2026-12", hecho)
+    }
+
+    @Test fun `el tamano de la letra se elige en los ajustes de los dos papeles`() {
+        val (t, p) = par(); fun alto() = vistas(a.window.decorView).filterIsInstance<android.widget.TextView>().first { "Tamaño de la letra" in it.text }.textSize
+        for (v in listOf(t, p)) {
+            Letra.elegir(ctx, Letra.NORMAL); abrir(v); tocar("Ajustes", "Pantalla", "Tamaño de la letra"); hay("✓ Normal"); val normal = alto(); tocar("Grande"); assertEquals(Letra.GRANDE, Letra.de(ctx)); abrir(v); tocar("Ajustes", "Pantalla"); hay("grande"); tocar("Tamaño de la letra"); hay("✓ Grande"); assertTrue(alto() > normal); tocar("Volver", "Volver"); hay("Ajustes")
+            Letra.elegir(ctx, Letra.CHICA); abrir(v); tocar("Ajustes", "Pantalla", "Tamaño de la letra"); assertTrue(alto() < normal)
+        }
+    }
+
+    @Test fun `cada uno elige que ver en la pantalla principal`() {
+        pagador(); abrir(); tocarNombre("Ana"); Datos.olvidarTodo(ctx) // con una sola persona el nombre no lleva a ningún lado
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); t.cuaderno.llegar(hoy, "08:00", ms(hoy, 8)); pasar(p, t); pasar(t, p)
+        abrir(p); hay("Esta semana\n0 h", "Trabajó\n2 días", "Si diciembre sigue como siempre"); tocar("Ajustes", "Pantalla"); hay("✓ Fin de mes", "✓ Días"); tocar("Aguinaldo"); hay("Ya hay tres."); tocar("Fin de mes", "Aguinaldo", "En el centro"); hay("el calendario"); tocar("Volver", "Volver")
+        hay("Aguinaldo\n$ "); noHay("sigue como siempre"); noHay("Calendario"); hay("De dónde sale", "Cerrar diciembre"); vistas(a.window.decorView).first { it.contentDescription?.startsWith("Calendario de diciembre: 2 días trabajados") == true }.performClick(); hay("Tocá un día para ver el detalle.")
+        // Lo que elige quien paga no cambia lo de quien trabaja.
+        abrir(t); hay("Esta semana\n0 h", "Trabajé\n2 días"); assertTrue(vistas(a.window.decorView).any { it is bitacora.ui.PuertaView }); tocar("Ajustes", "Pantalla"); noHay("Fin de mes"); tocar("Valor hora", "En el centro", "Volver", "Volver"); hay("Valor hora\n$ 4.518", "Me voy"); assertFalse(vistas(a.window.decorView).any { it is bitacora.ui.PuertaView })
+        son("12:30"); tocar("Me voy"); hay("08:00 a 12:30", "Esta semana\n4 h 30 min"); tocar("Valor hora"); hay("Cómo se calcula mi pago", "Aguinaldo, estimado"); tocar("Volver"); hay("Listo por hoy")
+        // Un mes de seis semanas, el más alto, también entra.
+        Reloj.ahora = { java.time.LocalDateTime.parse("2027-05-03T12:30:00") }; t.cuaderno.llegar("2027-05-03", "08:00", 0); abrir(t); tocar("Me voy"); hay("31"); abrir(p); hay("31"); son("12:30")
+        // Si quien paga oculta el monto, los datos de plata desaparecen.
+        p.configurar { it.con { copy(veMonto = false) } }; pasar(p, t); abrir(t); noHay("$")
+    }
+    private fun tocarNombre(n: String) { val x = vistas(a.window.decorView).filterIsInstance<android.widget.TextView>().first { it.text.toString() == n }; assertFalse(x.isClickable); assertFalse(x.hasOnClickListeners()) }
 }

@@ -29,7 +29,8 @@ class Paga(private val a: MainActivity) {
         val col = k.pantalla(arriba = Paleta.profundo, abajo = Paleta.fondo, relleno = false, animar = animar).apply { setBackgroundColor(Paleta.profundo) }
         val arriba = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(10), k.dp(20), k.dp(14)) }
         fun blanco(s: String, sp: Float, peso: Int = 400, arriba: Int = 4) = k.texto(s, sp, peso, Color.WHITE, arriba).apply { gravity = Gravity.CENTER }
-        val nombre = k.enlace(v.otro + if (Datos.vinculos(a).size > 1) "  ▾" else "", Color.WHITE) { if (Datos.vinculos(a).size > 1) a.elegir() else a.ajustes.menu() }.apply { paintFlags = 0; textSize = 19f; typeface = k.letra(600); setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; layoutParams = k.parte() }
+        val varias = Datos.vinculos(a).size > 1; val enCentro = a.inicio.calendario
+        val nombre = k.enlace(v.otro + if (varias) "  ▾" else "", Color.WHITE) { a.elegir() }.apply { if (!varias) { setOnClickListener(null); isClickable = false; isFocusable = false; background = null }; paintFlags = 0; textSize = 19f; typeface = k.letra(600); setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; layoutParams = k.parte() }
         arriba.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; layoutParams = k.ancho(0); addView(View(a), LinearLayout.LayoutParams(k.dp(52), 1)); addView(nombre); addView(a.engranaje(Color.WHITE) { a.ajustes.menu() }) })
         // El mes, con flechas para mirar los anteriores.
         val primero = minOf(casa.desde.take(7), v.nodo.libro.dias().firstOrNull()?.fecha?.take(7) ?: "9999")
@@ -42,12 +43,15 @@ class Paga(private val a: MainActivity) {
         })
         arriba.addView(k.resorte())
         arriba.addView(blanco(if (cierre != null) "Total, cerrado" else "A pagar con lo recibido, estimado", 15f, arriba = 0).apply { alpha = 0.9f })
-        arriba.addView(blanco(Textos.plata(total), if (total >= 1e7) 38f else 46f, 700, 2).apply { setSingleLine(); letterSpacing = -0.02f })
+        arriba.addView(blanco(Textos.plata(total), if (enCentro) 32f else if (total >= 1e7) 38f else 46f, 700, 2).apply { setSingleLine(); letterSpacing = -0.02f })
         val d = v.nodo.libro.vigente(hoy).takeIf { actual }
         arriba.addView(blanco(Textos.horas(l.horas) + if (cierre == null && d != null && !Calculo.completo(d)) ". Hoy llegó a las ${d.tramos.last().entra}" else "", 17f, 500))
-        if (cierre == null && actual && casa.habituales.isNotEmpty()) {
-            val p = q.proyectar(m, hoy); arriba.addView(barra(if (p.total > 0) (l.total / p.total).toFloat() else 0f)); arriba.addView(blanco("Si ${nombre(m)} sigue como siempre: ${Textos.plata(Calculo.r2(total - l.total + p.total))}", 15f, arriba = 8))
-        }
+        if (enCentro) arriba.addView(a.inicio.mes(m, faltan(m)) { dias(m) })
+        if (Dato.ESTIMADO in a.inicio.datos && cierre == null && actual && casa.habituales.isNotEmpty()) arriba.addView(LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; layoutParams = k.ancho(0); tag = bitacora.ui.Kit.OPCIONAL
+            val p = q.proyectar(m, hoy); addView(barra(if (p.total > 0) (l.total / p.total).toFloat() else 0f)); addView(blanco("Si ${nombre(m)} sigue como siempre: ${Textos.plata(Calculo.r2(total - l.total + p.total))}", 15f, arriba = 8))
+        })
+        a.inicio.renglon(m) { d -> when (d) { Dato.HORA -> a.ajustes.valor(); Dato.AGUINALDO -> detalle(); Dato.PASADO -> dias(Cuentas.anterior(m)); else -> dias(m) } }?.let { arriba.addView(it) }
         arriba.addView(k.resorte()); col.addView(arriba, k.elastico())
 
         val base = a.trabaja.base(); val vacios = q.vacios(m, hoy)
@@ -56,8 +60,9 @@ class Paga(private val a: MainActivity) {
                 (if (vacios.isEmpty()) "" else if (vacios.size > 2) " Sin novedades de ${vacios.size} días." else " Sin novedades del " + vacios.joinToString(" ni del ") { Textos.bajo(it) } + ".")
         }, 16f, color = if (a.aviso.isNotEmpty()) Paleta.tinta else Paleta.suave, arriba = 0).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
         a.trabaja.amarillo(base, faltas(casa, q, hoy))
-        base.addView(k.fila(k.opcion("De dónde sale", "") { detalle() }, k.opcion("Día por día", "") { dias(if (actual) hoy else Cuentas.fin(m)) }, arriba = 12))
-        base.addView(k.fila(k.opcion(if (cierre == null) "Cerrar ${nombre(m)}" else "Guardar en PDF", "") { if (cierre == null) cerrar() else pdf() }, arriba = 8))
+        val sale = k.opcion("De dónde sale", "") { detalle() }; val fin = k.opcion(if (cierre == null) "Cerrar ${nombre(m)}" else "Guardar en PDF", "") { if (cierre == null) cerrar() else pdf() }
+        if (enCentro) base.addView(k.fila(sale, fin, arriba = 12)) // el calendario ya está a la vista
+        else { base.addView(k.fila(sale, k.opcion("Calendario", "") { dias(m) }, arriba = 12)); base.addView(k.fila(fin, arriba = 8)) }
         col.addView(base)
     }
 
@@ -94,6 +99,11 @@ class Paga(private val a: MainActivity) {
         if (casa.acuerdo.modo != Modo.MANUAL && casa.confirmado < m) add(Falta("Falta el valor hora de ${nombre(m)}", "Ver") { faltaEscala() })
         Cuentas.proponer(n.libro, casa.habituales, hoy)?.takeIf { it.toString() != v.p.getString("noHab", "") }?.let { p -> add(Falta("¿Cambiaron los días habituales?", "Ver") { proponer(p) }) }
         if (n.vinculado && (Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a))) add(Falta("Falta un permiso para recibir los datos", "Dar") { a.permisos { a.inicio(); if (Permisos.faltan(a).isNotEmpty()) a.ajustesDelTelefono() } })
+        if (n.vinculado && casa.habituales.isEmpty() && !v.p.getBoolean("sinFijos", false)) add(Falta("¿Qué días viene ${v.otro}?", "Elegir") {
+            a.pie(a.hoja("¿Qué días viene ${v.otro}?", "Con los días y horas de siempre, la app te avisa si falta anotar uno y te estima cuánto vas a pagar a fin de mes."),
+                k.boton("Elegir los días") { a.ajustes.habituales() }, k.boton("No tiene días fijos", Estilo.TONAL) { v.p.edit().putBoolean("sinFijos", true).apply(); a.inicio() })
+        })
+        a.faltaEnOtra()?.let { add(it) }
         a.faltaVersion()?.let { add(it) }
     }
 
@@ -142,19 +152,23 @@ class Paga(private val a: MainActivity) {
         p(if (r.viaTipo == bitacora.calculo.Viatico.PORCENTAJE) "Viáticos ${Textos.numero(r.via)}%" else "Viáticos por jornada", l.viaticos); p("Suma por única vez", l.unica); aj.forEach { (x, n) -> p("Ajuste de ${nombre(x)}", n) }
         col.addView(k.dato("Para ${v.otro}", Textos.plata(q.total(m), 2), true))
         col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(16); addView(k.texto("Aparte de ese total", 15f, 600, arriba = 0)); addView(k.dato("Aguinaldo, ${if (m.substring(5) <= "06") "primera" else "segunda"} cuota", Textos.plata(q.aguinaldo(m, Reloj.hoy())))); addView(k.dato("Cargas sociales (ARCA)", "Las pagás aparte"))
+            layoutParams = k.ancho(16); addView(k.texto("Aparte de ese total", 15f, 600, arriba = 0)); addView(k.dato("Aguinaldo, ${if (m.substring(5) <= "06") "primera" else "segunda"} cuota" + if (q.proporcion(m) < 1) ", proporcional" else "", Textos.plata(q.aguinaldo(m, Reloj.hoy())))); addView(k.dato("Cargas sociales (ARCA)", "Las pagás aparte"))
         })
         a.pie(col, k.boton("Guardar en PDF", Estilo.TONAL) { pdf() })
     }
 
     private fun marcaDe(d: Dia): String { val casa = v.casa!!; val q = v.cuentas!!; return when { d.fecha in q.sinContestar(v.nodo.estado.respuestas) -> "Le preguntaste. "; d.fecha in q.porRevisar() -> "Corregido. "; v.nodo.libro.dudosa(d.fecha) -> "Hora a revisar. "; else -> "" } + Textos.detalleOtro(d) }
-    private fun dias(enSemana: String) {
-        val q = v.cuentas!!; val m = mes; val col = a.trabaja.semana(nombre(m).replaceFirstChar { it.uppercase() }, Textos.horas((v.casa!!.cierres[m]?.l ?: q.liquidar(m)).horas), enSemana, ::dias, ::marcaDe, { unDia(it, enSemana) }, "Tocá un día para ver el detalle.")
-        col.addView(k.boton("Volver", Estilo.TONAL) { a.inicio() })
+    /** Los días que piden atención: van en amarillo. */
+    private fun faltan(m: String): Set<String> = v.cuentas!!.let { q -> (q.vacios(m, Reloj.hoy()) + q.porRevisar() + q.sinContestar(v.nodo.estado.respuestas)).toSet() }
+    private fun dias(m: String) {
+        mesVisto = if (m == Reloj.mes()) "" else m; val q = v.cuentas!!; val falta = faltan(m)
+        a.trabaja.calendario(nombre(m).replaceFirstChar { it.uppercase() } + if (m.take(4) != Reloj.hoy().take(4)) " ${m.take(4)}" else "", Textos.horas((v.casa!!.cierres[m]?.l ?: q.liquidar(m)).horas) + " · " + Textos.plata(q.total(m)), m, falta, false, ::dias, ::marcaDe) { unDia(it) }
     }
 
-    private fun unDia(f: String, enSemana: String) {
-        val l = v.nodo.libro; val d = l.vigente(f)!!; val col = a.hoja(Textos.largo(f), listOf(Textos.detalleOtro(d), Textos.cuenta(d, v.redondeo(f.take(7)))).filter { it.isNotEmpty() }.joinToString(" · ")) { dias(enSemana) }; val h = l.historial(f)
+    private fun unDia(f: String) {
+        val l = v.nodo.libro; val d = l.vigente(f); val volver = { dias(f.take(7)) }
+        if (d == null && l.historial(f).isEmpty()) { a.pie(a.hoja(Textos.largo(f), "${v.otro} no anotó nada ese día. Si trabajó, lo puede anotar desde su teléfono tocando ese día en el calendario.", volver)); return }
+        val col = a.hoja(Textos.largo(f), listOf(Textos.detalleOtro(d), d?.let { Textos.cuenta(it, v.redondeo(f.take(7))) } ?: "").filter { it.isNotEmpty() }.joinToString(" · "), volver); val h = l.historial(f)
         if (l.dudosa(f)) col.addView(k.texto("Hora a revisar: el reloj del teléfono estaba cambiado cuando lo anotó.", 16f, 500, arriba = 12))
         col.addView(k.tarjeta().apply {
             layoutParams = k.ancho(16); addView(k.texto(if (h.size > 4) "Lo último que se anotó" else "Lo que se anotó", 15f, 600, arriba = 0))
@@ -173,5 +187,5 @@ class Paga(private val a: MainActivity) {
         a.pie(col, k.boton("Cerrar ${nombre(m)}") { v.configurar { Cuentas(it, v.nodo.libro).cerrar(m, hoy) }; a.listo("${nombre(m).replaceFirstChar { it.uppercase() }} quedó cerrado.") })
     }
 
-    private fun pdf() { val m = mes; a.guardarComo("Horas de ${v.otro} $m.pdf", "application/pdf") { Informe.escribir(it, v, m) } }
+    private fun pdf() { val m = mes; a.guardarPdf("Horas de ${v.otro} $m.pdf", m) }
 }

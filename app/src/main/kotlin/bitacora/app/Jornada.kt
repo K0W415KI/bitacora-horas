@@ -38,6 +38,10 @@ class Jornada : Service() {
     private var oye = false
 
     private val terminar = Runnable { cerrar() }
+    /** «Me voy» se tocó muy tarde: no se anota esa hora, se pregunta. */
+    private var preguntar = false
+    /** Cada tanto se mira si la jornada sigue: después de medianoche, o si quedó sin salida, el aviso no puede decir cualquier cosa. */
+    private val vigilar = object : Runnable { override fun run() { if (v?.adentro == true) { mostrar(aviso()); h.postDelayed(this, CADA) } else cerrar() } }
     private val recordar = Runnable { if (v?.trabajando == true && Datos.marca(this, "recordar")) mostrar(aviso(pregunta = true)) }
     private val alCambiarBluetooth = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -51,16 +55,23 @@ class Jornada : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val x = Datos.conId(this, intent?.getStringExtra("v")) ?: Datos.vinculos(this).find { it.trabajando }
-        if (x == null) { stopSelf(); return START_NOT_STICKY }
+        val id = intent?.getStringExtra("v"); val x = if (id != null) Datos.conId(this, id) else Datos.vinculos(this).find { it.adentro }
+        if (x == null) {
+            // Un aviso viejo de una casa que ya no está. Android cierra la app si no se muestra uno igual, aunque sea por un instante.
+            if (v == null) { alFrente(); cerrar() } else alFrente()
+            return START_NOT_STICKY
+        }
         if (v != null && v !== x) parar()
-        v = x
-        if (intent?.action == ME_VOY && x.trabajando) try { x.cuaderno.salir(Reloj.hoy(), Reloj.hora(), Reloj.ms()) } catch (e: NoSePuede) { }
+        v = x; preguntar = false
+        if (intent?.action == ME_VOY && x.adentro) {
+            if (x.demasiado(entrada(x))) preguntar = true
+            else try { synchronized(x.nodo) { if (x.trabajando) x.cuaderno.salir(Reloj.hoy(), Reloj.hora(), Reloj.ms()) else x.cuaderno.salirDeAnoche(Reloj.hoy(), Reloj.hora(), Reloj.hora(), Reloj.ms()) } } catch (e: NoSePuede) { }
+        }
         if (!alFrente()) { stopSelf(); return START_NOT_STICKY }
-        h.removeCallbacks(terminar); h.removeCallbacks(recordar)
-        if (x.trabajando) {
-            val entra = bitacora.calculo.Calculo.minutos(x.nodo.libro.vigente(Reloj.hoy())!!.tramos.last().entra)
-            h.postDelayed(recordar, maxOf(60_000L, (entra + x.duracionHabitual() + 30 - Reloj.minutos()) * 60_000L))
+        h.removeCallbacks(terminar); h.removeCallbacks(recordar); h.removeCallbacks(vigilar)
+        if (x.adentro) {
+            if (x.trabajando) h.postDelayed(recordar, maxOf(60_000L, (bitacora.calculo.Calculo.minutos(entrada(x)) + x.duracionHabitual() + 30 - Reloj.minutos()) * 60_000L))
+            h.postDelayed(vigilar, CADA)
         } else { h.postDelayed(terminar, DESPUES); Sincro.cambio(this, x) }
         arrancar(x)
         return START_STICKY
@@ -71,6 +82,8 @@ class Jornada : Service() {
         Avisos.canales(this); val n = aviso()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(1, n); true
     } catch (e: RuntimeException) { false }
+
+    private fun entrada(x: Vinculo): String = (x.nodo.libro.vigente(Reloj.hoy()) ?: x.cuaderno.deAnoche(Reloj.hoy(), Reloj.hora()))!!.tramos.last().entra
 
     private fun arrancar(x: Vinculo) {
         if (viva) return
@@ -88,7 +101,7 @@ class Jornada : Service() {
                     if (x.nodo.vinculado && x.casa?.directo != false && vuelta++ % 10 == 0) Red.refrescar()
                     if (!(x.nodo.pendiente && Internet.probar(this, x) { viva })) Thread.sleep(30_000)
                     // Ya se fue y el camino directo no alcanzó: al buzón, sin esperar más.
-                    if (viva && !x.trabajando && x.nodo.pendiente) Buzones.dejar(this, x)
+                    if (viva && !x.adentro && x.nodo.pendiente) Buzones.dejar(this, x)
                 } catch (e: InterruptedException) { return@thread } catch (e: RuntimeException) { try { Thread.sleep(30_000) } catch (i: InterruptedException) { return@thread } }
             }
         }
@@ -114,7 +127,7 @@ class Jornada : Service() {
     private fun cerrar() { parar(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     private fun parar() {
         viva = false; activa = ""; enMarcha = null
-        h.removeCallbacks(terminar); h.removeCallbacks(recordar)
+        h.removeCallbacks(terminar); h.removeCallbacks(recordar); h.removeCallbacks(vigilar)
         if (oye) { try { unregisterReceiver(alCambiarBluetooth) } catch (e: RuntimeException) { }; oye = false }
         synchronized(this) { periferico?.parar(); periferico = null; sinWifi() }
     }
@@ -123,11 +136,12 @@ class Jornada : Service() {
     private fun mostrar(n: Notification) = getSystemService(NotificationManager::class.java).notify(1, n)
 
     private fun aviso(pregunta: Boolean = false): Notification {
-        val x = v!!; val trabajando = x.trabajando
-        val n = Notification.Builder(this, Avisos.JORNADA).setSmallIcon(R.drawable.ic_aviso).setOngoing(true).setContentIntent(Avisos.abrir(this, x)).setOnlyAlertOnce(!pregunta)
-            .setContentTitle(if (!trabajando) "Te fuiste" else if (pregunta) "¿Ya te fuiste?" else "Estás trabajando")
-            .setContentText(if (trabajando) "Llegaste a las ${x.nodo.libro.vigente(Reloj.hoy())!!.tramos.last().entra}. Cuando te vayas, tocá «Me voy»." else "Se están terminando de pasar los datos. Este aviso se va solo.")
-        if (trabajando) n.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_aviso), "Me voy",
+        val x = v ?: return Notification.Builder(this, Avisos.JORNADA).setSmallIcon(R.drawable.ic_aviso).setContentTitle("Bitácora de horas").build()
+        val trabajando = x.adentro; val tarde = trabajando && preguntar; val desde = if (trabajando) (if (x.trabajando) "" else "ayer ") + "a las ${entrada(x)}" else ""
+        val n = Notification.Builder(this, Avisos.JORNADA).setSmallIcon(R.drawable.ic_aviso).setOngoing(true).setContentIntent(Avisos.abrir(this, x)).setOnlyAlertOnce(!pregunta && !tarde)
+            .setContentTitle(if (!trabajando) "Te fuiste" else if (tarde) "¿A qué hora te fuiste?" else if (pregunta) "¿Ya te fuiste?" else "Estás trabajando")
+            .setContentText(if (tarde) "Llegaste $desde. Tocá acá para contestar." else if (trabajando) "Llegaste $desde. Cuando te vayas, tocá «Me voy»." else "Se están terminando de pasar los datos. Este aviso se va solo.")
+        if (trabajando && !tarde) n.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_aviso), "Me voy",
             PendingIntent.getForegroundService(this, 1, intento(this, x, ME_VOY), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
         return n.build()
     }
@@ -135,6 +149,7 @@ class Jornada : Service() {
     companion object {
         private const val ME_VOY = "bitacora.app.ME_VOY"
         private const val DESPUES = 7 * 60_000L
+        private const val CADA = 15 * 60_000L
         /** El vínculo cuya jornada está en marcha en este momento, o vacío. */
         @Volatile var activa = ""
         @SuppressLint("StaticFieldLeak") // se vacía al terminar la jornada
@@ -142,10 +157,13 @@ class Jornada : Service() {
         /** Cambió algo del vínculo, o el otro teléfono confirmó: puede haber caminos que prender o apagar, o un anuncio que cambiar. */
         fun revisar(v: Vinculo) { enMarcha?.takeIf { it.v === v }?.let { thread(name = "caminos") { try { it.caminos() } catch (e: RuntimeException) { } } } }
 
+        /** Se dejó de usar esa casa: el aviso se va con ella. */
+        fun soltar(v: Vinculo) { enMarcha?.takeIf { it.v === v }?.cerrar() }
+
         private fun intento(c: Context, v: Vinculo, accion: String?) = Intent(c, Jornada::class.java).setAction(accion).putExtra("v", v.id)
         /** Pone el aviso al día con lo anotado: lo muestra al llegar, lo cambia al irse. */
         fun actualizar(c: Context, v: Vinculo) {
-            if (!v.trabajando && activa != v.id) return
+            if (!v.adentro && activa != v.id) return
             if (!Permisos.bluetooth(c) && Build.VERSION.SDK_INT >= 34) return // sin ese permiso Android 14 no permite este aviso
             try { c.startForegroundService(intento(c, v, null)) } catch (e: RuntimeException) { }
         }

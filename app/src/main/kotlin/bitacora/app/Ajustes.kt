@@ -43,8 +43,8 @@ class Ajustes(private val a: MainActivity) {
             k.ajuste("Cómo se calcula", "recargos, viáticos…") { calculo() },
             k.ajuste("Cómo pasan los datos", "${caminosEnUso()} de 4") { caminos() },
             k.ajuste("Qué ve ${v.otro}", if (casa.veMonto) "horas y monto" else "solo horas") { v.configurar { c -> c.con(if (c.veMonto) "${c.trabaja} ve solo las horas." else "${c.trabaja} ve las horas y el monto.") { copy(veMonto = !veMonto) } }; menu() },
-            // Juntos en un renglón: ocho no entran en un teléfono chico.
-            k.fila(k.opcion("Más", "nombres y otros") { mas() }, a.app.boton(), arriba = 8),
+            // Juntos en un renglón: nueve no entran en un teléfono chico.
+            a.app.fila { mas() },
         ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
         a.pie(col)
     }
@@ -186,7 +186,8 @@ class Ajustes(private val a: MainActivity) {
     private fun aguinaldo() {
         val u = casa.unicas[mes] ?: 0.0; val col = a.hoja("Aguinaldo y sumas", "El aguinaldo es una parte del mejor mes del semestre.", ::calculo)
         col.addView(k.opcion("Porcentaje del mejor mes", n(r.sacPct) + "%") { pct("Aguinaldo", r.sacPct, 100.0, 50.0, "La ley fija el 50%.", ::aguinaldo) { copy(sacPct = it) } }.apply { layoutParams = k.ancho(16) })
-        col.addView(k.opcion("Mejor mes antes de usar la app", Textos.plata(casa.mejorMes, 2)) { numero("Mejor mes del semestre", "Si hubo uno mejor antes de empezar a usar la app.", casa.mejorMes, "$", 1e8, volver = ::aguinaldo) { x -> v.configurar { c -> c.con("Mejor mes del semestre: ${Textos.plata(x, 2)}.") { copy(mejorMes = x) } }; aguinaldo() } })
+        // Sirve solo en el semestre en que se empezó a usar la app.
+        if (Cuentas.semestre(casa.desde.take(7)) == Cuentas.semestre(mes)) col.addView(k.opcion("Mejor mes antes de usar la app", Textos.plata(casa.mejorMes, 2)) { numero("Mejor mes del semestre", "Si hubo uno mejor antes de empezar a usar la app.", casa.mejorMes, "$", 1e8, volver = ::aguinaldo) { x -> v.configurar { c -> c.con("Mejor mes del semestre: ${Textos.plata(x, 2)}.") { copy(mejorMes = x) } }; aguinaldo() } })
         if (mes !in casa.cierres) col.addView(k.opcion("Suma por única vez, ${nombre(mes)}", Textos.plata(u, 2)) { numero("Suma por única vez", "Se agrega solo al total de ${nombre(mes)}.", u, "$", 1e8, volver = ::aguinaldo) { x -> v.configurar { c -> c.con("Suma por única vez en ${nombre(mes)}: ${Textos.plata(x, 2)}.") { copy(unicas = unicas + (mes to x)) } }; aguinaldo() } }); a.pie(col)
     }
 
@@ -206,7 +207,7 @@ class Ajustes(private val a: MainActivity) {
             k.boton("Quitar", Estilo.PELIGRO) { v.configurar { c -> c.con("Feriado quitado: ${x.nombre}, ${fecha(f).take(5)}.") { copy(feriados = feriados - f) } }; feriados(m) })
     }
 
-    private fun habituales() {
+    fun habituales() {
         val col = a.hoja("Días y horas habituales", "Sirven para avisar si falta anotar un día y para estimar el mes. Si cambian, la app te lo propone.", ::menu)
         a.grilla(col, (1..7).map { d -> val h = casa.habituales[d]; k.opcion(Textos.dia(d), if (h == null) "no viene" else Textos.horas(h)) {
             numero(Textos.dia(d), "Cuántas horas suele trabajar. Con 0, ese día no viene.", h ?: 0.0, "h", 16.0, volver = ::habituales) { x -> v.configurar { c -> c.con("Días habituales: ${Textos.dia(d).lowercase()}, ${if (x == 0.0) "no viene" else Textos.horas(x)}.") { copy(habituales = if (x == 0.0) habituales - d else (habituales + (d to x)).toSortedMap()) } }; habituales() }

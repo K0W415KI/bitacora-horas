@@ -33,8 +33,15 @@ class MainActivity : Activity() {
     val paga by lazy { Paga(this) }
     val ajustes by lazy { Ajustes(this) }
     val app by lazy { LaApp(this) }
+    val inicio by lazy { Inicio(this) }
 
-    var aviso = ""; var deshacer = ""
+    /** Lo último que se hizo. Dura dos minutos y es de una casa sola: después vuelve a verse cómo está todo. */
+    var aviso = ""; set(x) { field = x; avisoDesde = Reloj.ms(); avisoDe = Datos.elegido(this)?.id }
+    private var avisoDesde = 0L; private var avisoDe: String? = null
+    var deshacer = ""
+    private var mirada: String? = null
+    /** Las pruebas la reemplazan: el Android simulado no sabe hacer PDF. */
+    var informe: (java.io.OutputStream, Vinculo, String) -> Unit = Informe::escribir
     /** Qué hacer con «atrás». null en la pantalla principal. */
     var atras: (() -> Unit)? = null
     /** Se corre al dejar una pantalla que usa algo: la cámara, el brillo, un reloj. */
@@ -47,17 +54,24 @@ class MainActivity : Activity() {
     /** El vínculo que se está mirando. */
     val v: Vinculo get() = Datos.elegido(this)!!
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); irAVersion(intent) }
+    override fun attachBaseContext(c: android.content.Context) { super.attachBaseContext(c); applyOverrideConfiguration(Configuration().apply { fontScale = Letra.escala(c) }) }
+    private var enLetra = false
+    /** Vuelve a armar la pantalla con el tamaño elegido y queda en el mismo lugar. */
+    fun conLetraNueva() { enLetra = true; recreate() }
+
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); irAVersion(intent); savedInstanceState?.getString("pdf")?.let { pdfDe = it }; if (savedInstanceState?.getBoolean("letra") == true && Datos.elegido(this) != null) app.letra() }
+    override fun onSaveInstanceState(s: Bundle) { super.onSaveInstanceState(s); s.putString("pdf", pdfDe); s.putBoolean("letra", enLetra) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); abrir(i); inicio(); irAVersion(i) }
     /** Al tocar el aviso «Hay una versión nueva». */
     private fun irAVersion(i: Intent?) { if (i?.getBooleanExtra("version", false) == true && Datos.elegido(this) != null && Version.disponible(this) != null) versionNueva() }
-    private fun abrir(i: Intent?) { Datos.conId(this, i?.getStringExtra("v"))?.let { Datos.elegir(this, it) } }
+    private fun abrir(i: Intent?) { Datos.conId(this, i?.getStringExtra("v"))?.let { ver(it) } }
+    fun ver(x: Vinculo) = Datos.elegir(this, x)
 
     override fun onResume() {
         super.onResume(); Sincro.aLaVista = true; Sincro.alCambiar = { refrescar() }
         h.removeCallbacks(tic); vueltas = 0; h.post(tic); Sincro.ahora(this)
         // Algunas marcas cierran el aviso de la jornada para ahorrar batería: al abrir la app, vuelve.
-        if (Jornada.activa.isEmpty()) Datos.vinculos(this).find { it.trabajando }?.let { Jornada.actualizar(this, it) }
+        if (Jornada.activa.isEmpty()) Datos.vinculos(this).find { it.adentro }?.let { Jornada.actualizar(this, it) }
     }
     override fun onPause() { super.onPause(); Sincro.aLaVista = false; Sincro.alCambiar = null; h.removeCallbacks(tic) }
     override fun onDestroy() { dejar(); super.onDestroy() }
@@ -74,6 +88,9 @@ class MainActivity : Activity() {
     fun inicio(animar: Boolean = true) {
         dejar(); atras = null; minuto = Reloj.minutos()
         val x = Datos.elegido(this)
+        if (aviso.isNotEmpty() && (avisoDe != x?.id || Reloj.ms() - avisoDesde !in 0..DURA)) { aviso = ""; deshacer = "" }
+        // Al pasar a otra casa o persona se empieza por el mes actual.
+        if (x?.id != mirada) { mirada = x?.id; paga.mesVisto = "" }
         if (x == null) alta.rol() else if (x.rol == Rol.ENVIA) trabaja.principal(animar) else paga.principal(animar)
     }
 
@@ -119,6 +136,10 @@ class MainActivity : Activity() {
     }
     fun faltaVersion(): Falta? = Version.disponible(this)?.let { Falta("Hay una versión nueva", "Ver") { versionNueva() } }
 
+    /** Con varias casas se ve una por vez: acá se avisa si en otra quedó algo por contestar o revisar. */
+    fun faltaEnOtra(): Falta? = Datos.vinculos(this).firstOrNull { x -> x !== v && if (x.rol == Rol.ENVIA) x.cuaderno.abiertos(Reloj.hoy()).isNotEmpty() || x.cuentas?.sinContestar(x.nodo.estado.respuestas)?.isNotEmpty() == true else x.cuentas?.porRevisar()?.isNotEmpty() == true }
+        ?.let { x -> Falta(if (x.rol == Rol.ENVIA) "Falta algo en ${x.titulo}" else "Falta revisar algo de ${x.titulo}", "Ver") { ver(x); inicio() } }
+
     fun listo(texto: String, comoDeshacer: String = "") { aviso = texto; deshacer = comoDeshacer; inicio() }
     /** Hace algo en el cuaderno y vuelve a la principal con el resultado, o con el motivo por el que no se pudo. */
     fun hacer(f: () -> Hecho) { try { f().let { listo(it.aviso, it.deshacer) }; Jornada.actualizar(this, v) } catch (e: NoSePuede) { listo(e.message ?: "") } }
@@ -134,7 +155,7 @@ class MainActivity : Activity() {
         l.drop(desde).take(6).forEachIndexed { i, x ->
             val valor = if (x.rol == Rol.RECIBE) x.cuentas?.let { Textos.plata(it.total(mes)) } ?: "" else Textos.horas(x.horasDelMes(mes))
             col.addView(k.renglon(k.texto(x.titulo, 17f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) },
-                if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { Datos.elegir(this, x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(14) })
+                if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(14) })
         }
         val pago = l.filter { it.rol == Rol.RECIBE }
         if (pago.size > 1) col.addView(k.dato("Entre todas las personas", Textos.plata(pago.sumOf { it.cuentas?.total(mes) ?: 0.0 }), true))
@@ -159,7 +180,7 @@ class MainActivity : Activity() {
     fun ajustesDelTelefono() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        tras?.let { tras = null; it() }; Sincro.ahora(this); Datos.vinculos(this).find { it.trabajando }?.let { Jornada.actualizar(this, it) }
+        tras?.let { tras = null; it() }; Sincro.ahora(this); Datos.vinculos(this).find { it.adentro }?.let { Jornada.actualizar(this, it) }
     }
 
     /** El código se muestra con la pantalla al máximo de brillo y sin apagarse. */
@@ -170,15 +191,18 @@ class MainActivity : Activity() {
 
     // Guardar un archivo donde la persona elija
 
-    var paraGuardar: ((java.io.OutputStream) -> Unit)? = null
-    fun guardarComo(nombre: String, tipo: String, escribir: (java.io.OutputStream) -> Unit) {
-        paraGuardar = escribir
-        try { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(tipo).putExtra(Intent.EXTRA_TITLE, nombre), 3) } catch (e: RuntimeException) { listo("Este teléfono no tiene dónde guardar archivos.") }
+    /** De quién y de qué mes es el PDF. Se recuerda aparte: Android puede cerrar la app mientras se elige la carpeta. */
+    private var pdfDe: String? = null
+    fun guardarPdf(nombre: String, mes: String) {
+        pdfDe = "${v.id} $mes"
+        try { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE, nombre), 3) } catch (e: RuntimeException) { listo("Este teléfono no tiene dónde guardar archivos.") }
     }
     @Deprecated("Alcanza para un solo uso, sin bibliotecas")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
-        val u = data?.data; val f = paraGuardar; paraGuardar = null
-        if (requestCode == 3 && resultCode == RESULT_OK && u != null && f != null) listo(try { contentResolver.openOutputStream(u)!!.use(f); "Guardado." } catch (e: java.io.IOException) { "No se pudo guardar el archivo." })
+        val u = data?.data; val de = pdfDe?.split(' '); pdfDe = null; val x = de?.let { Datos.conId(this, it[0]) }
+        if (requestCode == 3 && resultCode == RESULT_OK && u != null) listo(if (x?.casa == null) "No se pudo guardar el archivo." else try { contentResolver.openOutputStream(u)!!.use { informe(it, x, de[1]) }; "Guardado." } catch (e: java.io.IOException) { "No se pudo guardar el archivo." })
     }
+
+    private companion object { const val DURA = 2 * 60_000L }
 }

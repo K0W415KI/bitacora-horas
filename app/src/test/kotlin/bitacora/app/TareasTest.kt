@@ -67,13 +67,12 @@ class TareasTest : Base() {
     }
 
     @Test fun `tarea 5 - anotar un dia olvidado`() {
-        abrir(); tocar("Mi diciembre"); hay("Esta semana no hay nada anotado."); tocar("Me olvidé de un día")
-        hay("¿Qué día fue?"); tocar("Viernes 11"); hay("Viernes 11: ¿qué anotamos?"); tocar("Trabajé")
+        abrir(); tocar("Mi diciembre"); assertEquals("sin anotar", enCalendario("Viernes 11")); assertEquals("todavía no llegó", enCalendario("Martes 15")); tocar("Viernes 11"); hay("Viernes 11: ¿qué anotamos?"); tocar("Trabajé")
         hay("El viernes 11, ¿a qué hora llegaste?"); hay("08:00"); tocar("Guardar")
         hay("Llegaste a las 08:00. ¿A qué hora te fuiste?"); tocar("12:30"); tocar("Guardar")
         hay("Anotado: viernes 11, 08:00 a 12:30."); hay("Mi diciembre\n4 h 30 min")
-        tocar("Mi diciembre"); hay("Semana del 14 al 20"); tocar("←"); hay("Semana del 7 al 13"); hay("Viernes 11"); hay("08:00 a 12:30"); hay("4 h 30 min")
-        tocar("Me olvidé de un día"); noHay("Viernes 11"); tocar("Jueves 10"); tocar("Falté por enfermedad")
+        tocar("Mi diciembre"); hay("4,5 h"); assertEquals("08:00 a 12:30. 4 h 30 min", enCalendario("Viernes 11")); tocar("Viernes 11"); hay("Llegada\n08:00"); tocar("Volver"); hay("Mi diciembre")
+        tocar("Jueves 10"); tocar("Falté por enfermedad")
         hay("Anotado: jueves 10, falté por enfermedad.")
     }
 
@@ -109,11 +108,11 @@ class TareasTest : Base() {
             llegar("2026-12-12", "14:00", 20); cambiarHora("2026-12-12", 1, true, "15:00", hoy, "08:00", 21)
             llegar("2026-12-12", "16:00", 22); cambiarHora("2026-12-12", 2, true, "17:10", hoy, "08:00", 23)
         }
-        abrir(); tocar("Mi diciembre"); tocar("←")
-        hay("Lunes 7"); hay("Domingo 13"); hay("08:05 a 12:35 y 14:00 a 15:00 y 16:00 a 17:10"); hay("6 h 30 min")
+        abrir(); tocar("Mi diciembre")
+        enCalendario("Lunes 7"); enCalendario("Domingo 13"); assertEquals("08:05 a 12:35 y 14:00 a 15:00 y 16:00 a 17:10. cuenta como 6 h 30 min", enCalendario("Sábado 12")); hay("6,5 h")
         tocar("Sábado 12"); hay("Llegada\n16:00"); hay("Salida\n17:10"); hay("Borrar este día")
         tocar("No trabajé ese día"); hay("Sábado 12: ¿qué anotamos?")
-        tocar("Volver"); tocar("Ajustes", "Mis datos"); hay("No usa tu ubicación"); tocar("Volver", "Nombres"); hay("Nombre de quien te paga")
+        tocar("Volver", "Volver", "Volver"); tocar("Ajustes", "Mis datos"); hay("No usa tu ubicación"); tocar("Volver", "Nombres"); hay("Nombre de quien te paga")
     }
 
     @Test fun `copiar mis horas y cambio de dia`() {
@@ -139,7 +138,7 @@ class TareasTest : Base() {
 
     @Test @Config(qualifiers = "w360dp-h640dp-night-xhdpi") fun `de noche la pantalla usa los colores oscuros y todo sigue entrando`() {
         abrir(); assertTrue(bitacora.ui.Paleta.oscuro)
-        tocar("Llegué"); tocar("Llegué antes"); tocar("Guardar"); son("12:00"); tocar("Me voy"); tocar("Mi diciembre"); tocar("Lunes 14"); tocar("Volver"); tocar("Ajustes")
+        tocar("Llegué"); tocar("Llegué antes"); tocar("Guardar"); son("12:00"); tocar("Me voy"); tocar("Mi diciembre"); tocar("Lunes 14"); tocar("Volver", "Volver"); tocar("Ajustes")
         hay("Mis datos")
     }
 }

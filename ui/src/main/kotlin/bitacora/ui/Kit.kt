@@ -74,6 +74,12 @@ class Kit(private val a: Activity) {
         /** Las pruebas las apagan para que nada quede a medio mover. */
         @JvmStatic var animaciones = true
         private val letras = HashMap<Int, Typeface>()
+        /** La marca de lo que necesita lugar para servir: un código o la cámara. */
+        const val GRANDE = "grande"
+        /** La marca de lo que se puede no mostrar si la pantalla es chica. */
+        const val OPCIONAL = "opcional"
+        /** La marca de un renglón bajo que se puede apretar un poco más, hasta 20 dp. */
+        const val RENGLON = "renglon"
     }
 
     fun dp(n: Int): Int = (n * a.resources.displayMetrics.density).toInt()
@@ -192,7 +198,7 @@ class Kit(private val a: Activity) {
      * que queda detrás de la barra de estado y de la de navegación, para que no se vean cortes.
      */
     fun pantalla(arriba: Int = Paleta.fondo, abajo: Int = Paleta.fondo, relleno: Boolean = true, animar: Boolean = true): LinearLayout {
-        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; if (relleno) setPadding(dp(20), dp(18), dp(20), dp(16)) }
+        val col = Columna(a).apply { orientation = LinearLayout.VERTICAL; if (relleno) setPadding(dp(20), dp(18), dp(20), dp(16)) }
         val marco = FrameLayout(a).apply { background = DosMitades(arriba, abajo); addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
         // El fondo llega hasta los bordes de la pantalla; el contenido se corre para no quedar detrás de la
         // barra de estado, la de navegación, el recorte de la cámara ni el teclado. Se hace a mano porque
@@ -250,5 +256,42 @@ class Kit(private val a: Activity) {
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(colorFilter: ColorFilter?) {}
         @Deprecated("Lo pide la clase base") override fun getOpacity(): Int = PixelFormat.OPAQUE
+    }
+}
+
+/**
+ * La columna de una pantalla. Como no hay scroll, con la letra del teléfono agrandada lo de abajo podría
+ * quedar afuera: si no entra, primero se saca lo opcional y después la letra se achica de a poco, lo justo, y nunca menos que el tamaño normal.
+ */
+private class Columna(private val a: Activity) : LinearLayout(a) {
+    private var escala = 1f
+    private val sacadas = mutableListOf<View>(); private var antes = 0
+    override fun onMeasure(ancho: Int, alto: Int) {
+        val minima = 1f / a.resources.configuration.fontScale
+        // Si cambió el lugar (pantalla partida, por ejemplo), lo opcional vuelve a tener su oportunidad.
+        if (MeasureSpec.getMode(alto) == MeasureSpec.EXACTLY && MeasureSpec.getSize(alto) != antes) { antes = MeasureSpec.getSize(alto); sacadas.forEach { it.visibility = VISIBLE }; sacadas.clear() }
+        if (MeasureSpec.getMode(alto) == MeasureSpec.EXACTLY) while (true) {
+            super.onMeasure(ancho, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (measuredHeight + reserva(this) <= MeasureSpec.getSize(alto)) break
+            val sobra = opcionales(this).lastOrNull(); if (sobra != null) { sobra.visibility = GONE; sacadas += sobra; continue }
+            if (apretar(this)) continue
+            if (escala <= minima) break
+            val nueva = maxOf(minima, escala * 0.95f); achicar(this, nueva / escala); escala = nueva
+        }
+        super.onMeasure(ancho, alto)
+    }
+    private fun opcionales(v: View): List<View> = if (v.visibility != VISIBLE) emptyList() else if (v.tag == Kit.OPCIONAL) listOf(v) else if (v is ViewGroup) (0 until v.childCount).flatMap { opcionales(v.getChildAt(it)) } else emptyList()
+    private fun apretar(v: View): Boolean {
+        val p = v.resources.displayMetrics.density; val lp = v.layoutParams
+        if (v.tag == Kit.RENGLON) return if (lp.height > 20 * p) { lp.height = maxOf(20 * p, lp.height - 2 * p).toInt(); v.requestLayout(); true } else false
+        return v is ViewGroup && (0 until v.childCount).map { apretar(v.getChildAt(it)) }.any { it }
+    }
+    private fun achicar(v: View, por: Float) { if (v is TextView) v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.textSize * por) else if (v is ViewGroup) for (i in 0 until v.childCount) achicar(v.getChildAt(i), por) }
+    /** Lo que se estira no se mide solo: el dibujo y los códigos necesitan un mínimo. */
+    private fun reserva(v: View): Int = when {
+        v is PuertaView -> a.resources.displayMetrics.density.times(130).toInt()
+        v.tag == Kit.GRANDE -> a.resources.displayMetrics.density.times(240).toInt()
+        v is ViewGroup -> (0 until v.childCount).maxOfOrNull { reserva(v.getChildAt(it)) } ?: 0
+        else -> 0
     }
 }
