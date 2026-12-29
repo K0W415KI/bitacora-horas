@@ -10,6 +10,7 @@ import bitacora.calculo.Escala
 import bitacora.calculo.Escalas
 import bitacora.calculo.Feriado
 import bitacora.calculo.Feriados
+import bitacora.calculo.LectorEscala
 import bitacora.calculo.Modo
 import bitacora.calculo.Textos
 import bitacora.nucleo.Rol
@@ -26,7 +27,7 @@ object Actualizador {
     class Novedad(val id: Long, val titulo: String, val texto: String, val aMano: Boolean, val antes: String?)
 
     /** De dónde salen los datos. Las pruebas la reemplazan. */
-    interface Fuente { fun escala(mes: String): Escala?; fun feriados(anio: Int): Map<String, Feriado>? }
+    interface Fuente { /** El mes que dice el documento y los valores. */ fun escala(mes: String): Pair<String, Escala>?; fun feriados(anio: Int): Map<String, Feriado>? }
     @Volatile var fuente: Fuente = FuenteOficial
 
     private fun lista(v: Vinculo) = JSONArray(v.p.getString("novedades", "[]"))
@@ -61,18 +62,18 @@ object Actualizador {
         val faltaEscala = l.any { mes !in it.casa!!.escalas }
         val escala = if (faltaEscala) fuente.escala(mes) else null
         val feriados = (listOf(anio) + if (mes.endsWith("12")) listOf(anio + 1) else emptyList()).associateWith { fuente.feriados(it) }
-        for (v in l) { if (escala != null && mes !in v.casa!!.escalas) aplicarEscala(c, v, escala, mes); feriados.forEach { (_, f) -> if (f != null) aplicarFeriados(c, v, f) } }
+        for (v in l) { if (escala != null && mes !in v.casa!!.escalas) aplicarEscala(c, v, escala.second, mes, escala.first); feriados.forEach { (_, f) -> if (f != null) aplicarFeriados(c, v, f) } }
         val respondio = escala != null || feriados.values.any { it != null }
         val e = p(c).edit().putLong("t", Reloj.ms()); if (respondio && (escala != null || !faltaEscala)) e.putString("dia", Reloj.hoy()); e.apply()
         Handler(Looper.getMainLooper()).post { Sincro.alCambiar?.invoke() }
         return when { escala != null -> "Llegó la escala de ${Textos.mes("$mes-01")}."; faltaEscala -> "Todavía no está la escala de ${Textos.mes("$mes-01")}. La app vuelve a buscar mañana."; respondio -> "No hay cambios."; else -> "Las fuentes no respondieron. La app vuelve a probar mañana." }
     }
 
-    fun aplicarEscala(c: Context, v: Vinculo, nueva: Escala, mes: String) {
+    fun aplicarEscala(c: Context, v: Vinculo, nueva: Escala, mes: String, leido: String = mes) {
         val casa = v.casa!!; val nom = Textos.mes("$mes-01"); val vigente = casa.ultimaEscala; val anterior = casa.escalas[vigente]; val act = casa.valorEn("$mes-01"); val hoyVale = Textos.plata(act, 2)
         // Si pasaron varios meses sin leerla, el tope de aumento vale por cada uno.
         var meses = 1; var m = Cuentas.siguiente(vigente); while (m < mes) { meses++; m = Cuentas.siguiente(m) }
-        val d = if (anterior == null) Decision.NoCierra(listOf("No hay una escala anterior para comparar.")) else Escalas.decidir(casa.acuerdo, act, nueva, anterior, mes, mes, casa.salto * meses, casa.autoValor)
+        val d = if (anterior == null) Decision.NoCierra(listOf("No hay una escala anterior para comparar.")) else Escalas.decidir(casa.acuerdo, act, nueva, anterior, leido, mes, casa.salto * meses, casa.autoValor)
         fun guardar(nota: String?, f: Casa.() -> Casa = { this }) = v.configurar { x -> x.con(nota) { copy(escalas = (escalas + (mes to nueva)).toSortedMap().entries.toList().takeLast(4).associate { it.key to it.value }).f() } }
         if (mes in casa.cierres) { if (d !is Decision.NoCierra) guardar(null); return }
         when (d) {
@@ -98,8 +99,27 @@ object Actualizador {
     }
 }
 
-/** ARCA publica la escala en un PDF por mes; los feriados salen de ArgentinaDatos. */
+/**
+ * ARCA publica la escala en un PDF por mes, con un nombre que sigue un patrón; si no está ahí, se busca
+ * el enlace en su página. Los feriados salen de ArgentinaDatos, que no es oficial. No se manda nada
+ * de la persona: son páginas públicas.
+ */
 object FuenteOficial : Actualizador.Fuente {
-    override fun escala(mes: String): Escala? = null // TODO lector del PDF
-    override fun feriados(anio: Int): Map<String, Feriado>? = null
+    private const val ARCA = "https://www.arca.gob.ar"
+
+    override fun escala(mes: String): Pair<String, Escala>? {
+        val (a, m) = mes.split('-'); val directo = "$ARCA/casasparticulares/categorias-y-remuneraciones/documentos/$a/Casas-particulares-remuneraciones-$m-${a.drop(2)}.pdf"
+        bajar(directo)?.let { LectorEscala.leer(it) }?.takeIf { it.first == mes }?.let { return it }
+        val pagina = bajar("$ARCA/casasparticulares/")?.let { String(it) } ?: return null
+        return Regex("""href="([^"]*remuneraciones[^"]*\.pdf)"""", RegexOption.IGNORE_CASE).findAll(pagina).map { it.groupValues[1] }.distinct().take(3)
+            .map { if (it.startsWith("/")) ARCA + it else it }.filter { it.startsWith("$ARCA/") && it != directo }.mapNotNull { u -> bajar(u)?.let { LectorEscala.leer(it) } }.firstOrNull { it.first == mes }
+    }
+    override fun feriados(anio: Int): Map<String, Feriado>? = bajar("https://api.argentinadatos.com/v1/feriados/$anio")?.let { Feriados.leer(String(it), anio) }
+
+    private fun bajar(url: String): ByteArray? = try {
+        (java.net.URL(url).openConnection() as java.net.HttpURLConnection).run {
+            connectTimeout = 15_000; readTimeout = 20_000; setRequestProperty("User-Agent", "Mozilla/5.0")
+            try { if (responseCode != 200) null else inputStream.use { i -> val o = java.io.ByteArrayOutputStream(); val t = ByteArray(16384); while (true) { val n = i.read(t); if (n < 0) break; o.write(t, 0, n); if (o.size() > 3_000_000) return null }; o.toByteArray() } } finally { disconnect() }
+        }
+    } catch (e: java.io.IOException) { null }
 }

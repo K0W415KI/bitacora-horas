@@ -37,11 +37,14 @@ object Feriados {
         ).map { (d, n) -> trasladar(d) to n }).associate { (d, n) -> d.toString() to Feriado(n) }.toSortedMap()
     }
 
-    /** Lee la lista de ArgentinaDatos. null si no se entiende o no parece la lista de ese año. */
+    /**
+     * Lee la lista de ArgentinaDatos. null si no se entiende o no parece la lista de ese año.
+     * A los trasladables se les aplica la regla: la lista de un año futuro los trae en su fecha original.
+     */
     fun leer(json: String, anio: Int): Map<String, Feriado>? = try {
         val a = JSONArray(json)
         val m = (0 until a.length()).associate { i ->
-            a.getJSONObject(i).let { o -> LocalDate.parse(o.getString("fecha")).toString() to Feriado(o.getString("nombre").trim().take(60), puente = o.optString("tipo").let { it == "puente" || it == "nolaborable" }) }
+            a.getJSONObject(i).let { o -> LocalDate.parse(o.getString("fecha")).let { d -> if (o.optString("tipo") == "trasladable") trasladar(d) else d }.toString() to Feriado(o.getString("nombre").trim().take(60), puente = o.optString("tipo").let { it == "puente" || it == "nolaborable" }) }
         }
         m.takeIf { it.size >= 12 && it.keys.all { f -> f.startsWith("$anio-") } && listOf("01-01", "05-01", "07-09", "12-25").all { d -> "$anio-$d" in it } }
     } catch (e: JSONException) { null } catch (e: java.time.DateTimeException) { null }

@@ -48,7 +48,13 @@ class Buzon(
     fun conectar(espera: Long = 8000): Int {
         servidores.forEach { conexiones[it] = Conexion(it) }
         val fin = System.nanoTime() + espera * 1_000_000
-        conexiones.values.forEach { it.abierta.await(maxOf(1, fin - System.nanoTime()), TimeUnit.NANOSECONDS) }
+        fun esperar() = conexiones.values.forEach { it.abierta.await(maxOf(1, fin - System.nanoTime()), TimeUnit.NANOSECONDS) }
+        esperar()
+        // Los servidores muy usados rechazan conexiones de a ratos: a los que fallaron se les insiste, si queda tiempo.
+        for (pausa in listOf(700L, 1500L)) {
+            val mal = conexiones.values.filter { !it.lista }; if (mal.isEmpty() || fin - System.nanoTime() < (pausa + 1000) * 1_000_000) break
+            Thread.sleep(pausa); mal.forEach { conexiones[it.servidor] = Conexion(it.servidor) }; esperar()
+        }
         return conexiones.values.count { it.lista }
     }
 
@@ -168,8 +174,8 @@ class Buzon(
     companion object {
         const val TIPO = 1059
         const val TAMANIO = 640
-        /** Lista inicial. La prueba dice cuáles sirven; en la app se va a poder cambiar. */
-        val SERVIDORES = listOf("wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom", "wss://offchain.pub")
+        /** Los que aceptaron y devolvieron los paquetes el 29/12/2026: ver BuzonRealTest. En la app la lista se puede cambiar. */
+        val SERVIDORES = listOf("wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom", "wss://offchain.pub", "wss://relay.snort.social")
         private val cliente: OkHttpClient by lazy {
             OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
         }

@@ -245,7 +245,7 @@ class Trabaja(private val a: MainActivity) {
     }
 
     private fun miMes(enSemana: String) {
-        val mes = Reloj.mes(); val col = semana("Mi ${Textos.mes("$mes-01")}", resumenDelMes(mes), enSemana, ::miMes, { Textos.detalle(it) }, ::corregir, "Tocá un día para corregirlo.")
+        val mes = Reloj.mes(); val col = semana("Mi ${Textos.mes("$mes-01")}", Textos.horas(v.horasDelMes(mes)), enSemana, ::miMes, { Textos.detalle(it) }, ::corregir, "Tocá un día para corregirlo.")
         col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { a.inicio() }, k.boton("Me olvidé de un día", Estilo.TONAL) { meOlvide() }.apply { layoutParams = k.parte(peso = 1.6f) }))
     }
 

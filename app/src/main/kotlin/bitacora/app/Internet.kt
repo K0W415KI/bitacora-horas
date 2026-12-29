@@ -17,7 +17,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * lee en los mismos. La lista se puede cambiar en Ajustes.
  */
 object Servidores {
-    val INICIALES = Buzon.SERVIDORES + listOf("wss://relay.nostr.band", "wss://nostr.wine", "wss://relay.snort.social", "wss://nostr-pub.wellorder.net", "wss://relay.nostr.bg")
+    /** Los cinco comprobados, y dos conocidos de repuesto que ese día rechazaban conexiones por exceso de uso. */
+    val INICIALES = Buzon.SERVIDORES + listOf("wss://relay.damus.io", "wss://nostr-pub.wellorder.net")
     private const val EN_USO = 5
     private const val FALLAS = 6
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("servidores", Context.MODE_PRIVATE)

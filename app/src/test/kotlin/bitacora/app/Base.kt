@@ -50,7 +50,7 @@ abstract class Base {
 
     @Before fun preparar() {
         bitacora.ui.Kit.animaciones = false; Boveda.actual = BovedaDePrueba; Datos.olvidarTodo(ctx); son("08:00"); Sincro.aLaVista = false; Jornada.activa = ""
-        Actualizador.fuente = object : Actualizador.Fuente { override fun escala(mes: String) = null; override fun feriados(anio: Int) = null }
+        Actualizador.fuente = object : Actualizador.Fuente { override fun escala(mes: String): Pair<String, bitacora.calculo.Escala>? = null; override fun feriados(anio: Int) = null }
     }
 
     protected fun trabajadora() = Datos.nuevo(ctx, Rol.ENVIA, "Ana", "Pablo")

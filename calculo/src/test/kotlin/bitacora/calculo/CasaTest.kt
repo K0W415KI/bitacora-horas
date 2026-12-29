@@ -81,6 +81,8 @@ class CasaTest {
         fun j(vararg x: Pair<String, String>) = org.json.JSONArray(x.map { org.json.JSONObject().put("fecha", it.first).put("tipo", it.second).put("nombre", "x") }).toString()
         val buena = j(*(f.keys.map { it to "inamovible" } + ("2026-12-07" to "puente")).toTypedArray())
         assertEquals(17, Feriados.leer(buena, 2026)!!.size); assertTrue(Feriados.leer(buena, 2026)!!.getValue("2026-12-07").puente)
+        val sinTrasladar = j(*(Feriados.nacionales(2027).keys.filter { it != "2027-06-21" }.map { it to "inamovible" } + ("2027-06-17" to "trasladable")).toTypedArray())
+        assertEquals(Feriados.nacionales(2027).keys, Feriados.leer(sinTrasladar, 2027)!!.keys, "el jueves 17 de junio pasa al lunes 21")
         assertNull(Feriados.leer(buena, 2027)); assertNull(Feriados.leer("<html>", 2026)); assertNull(Feriados.leer(j("2026-01-01" to "x"), 2026))
     }
 
