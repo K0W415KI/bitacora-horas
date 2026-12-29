@@ -53,6 +53,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume(); Sincro.aLaVista = true; Sincro.alCambiar = { refrescar() }
         h.removeCallbacks(tic); h.post(tic); Sincro.ahora(this)
+        // Algunas marcas cierran el aviso de la jornada para ahorrar batería: al abrir la app, vuelve.
+        if (Jornada.activa.isEmpty()) Datos.vinculos(this).find { it.trabajando }?.let { Jornada.actualizar(this, it) }
     }
     override fun onPause() { super.onPause(); Sincro.aLaVista = false; Sincro.alCambiar = null; h.removeCallbacks(tic) }
     override fun onDestroy() { dejar(); super.onDestroy() }

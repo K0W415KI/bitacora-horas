@@ -1,62 +1,75 @@
 # Traspaso
 
-Fecha: 28 de diciembre de 2026. Alcanza con este archivo, PLAN.md y docs/ para seguir.
+Fecha: 29 de diciembre de 2026. Alcanza con este archivo, PLAN.md y docs/ para seguir.
 
-## Qué se pidió
-
-El dueño del repo autorizó crear un repo **privado** en su cuenta y programar **la app mínima de la prueba de conexión**: comprobar en dos teléfonos Android reales si los datos pasan por Bluetooth, WiFi e internet. Lo demás del plan depende de ese resultado.
-
-No está autorizado: hacer el repo público, tocar otros repos, abrir cuentas ni publicar en Google Play.
-
-Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono extra en la casa; ningún nombre ni valor fijo; pensada para que la use cualquiera, sin conocimientos técnicos. En el repo, las pruebas y los commits no van datos reales de personas ni de recibos. La interfaz va en español rioplatense.
+Límites del dueño: el repo es privado y sigue privado; no tocar otros repos, abrir cuentas ni publicar en Google Play. Sin servidor propio; sin WhatsApp; sin un teléfono extra en la casa; ningún nombre ni valor fijo; pensada para que la use cualquiera, sin conocimientos técnicos. En el repo, las pruebas y los commits no van datos reales de personas ni de recibos. La interfaz va en español rioplatense. **Si una pantalla tiene scroll, está mal.**
 
 ## Estado
 
-| Parte | Estado |
-|---|---|
-| `nucleo/`: vínculo, cifrado, firma, buzón, red local, conexión directa, registro, resumen, paquete del encuentro y calendario de rondas | Compila. **Pasan sus 13 pruebas** en computadora |
-| Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Compila. Lint: 0 errores. **Pasan 5 pruebas** en un Android simulado (Robolectric): primer uso de cada papel, resumen y compartir, aviso fijo de la jornada, y una que guarda imágenes en `docs/pantallas/prueba/`. Tampoco tiene scroll: se mide igual que la app |
-| `calculo/`: cálculo del mes, controles de la escala y libro de registros (etapa 2 del plan) | Compila. **Pasan sus 7 pruebas**. Da lo mismo que el prototipo, al centavo, en 300 meses inventados y 27 controles de escala |
-| `calculo/Cuaderno.kt`: lo que puede hacer quien trabaja (llegar, irse, volver, corregir, día olvidado, «no me acuerdo», deshacer) | **Pasan 7 pruebas más** (14 en el módulo) |
-| `app/`: la app, por ahora solo la pantalla de quien trabaja (etapa 3). Guarda en el teléfono, no se conecta con nada | Compila. Lint: 0 errores. **Pasan 11 pruebas** en Android simulado: las siete tareas tocando la pantalla, con la comprobación de que nada necesita scroll, y una que guarda imágenes en `docs/pantallas/` |
-| APK de prueba | Se genera: `prueba/build/outputs/apk/debug/prueba-debug.apk` (1,5 MB) |
-| `docs/PRUEBA.md`: pasos para instalar y hacer la prueba | Escrito |
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Sigue probarla en teléfonos reales y pulir.
 
-**Nada se probó en teléfonos físicos ni contra los servidores del buzón.** El Android simulado de las pruebas (Robolectric) no tiene Bluetooth, WiFi ni internet.
+| Módulo | Qué es | Pruebas |
+|---|---|---|
+| `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 26 |
+| `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 16 |
+| `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
+| `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
+| `app/` | **La app**, para los dos papeles | 26 |
+| `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
-### Lo que sí se probó en un emulador (29/12)
+Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
 
-Android 11 completo, emulado por software porque la máquina no tiene aceleración (arranca en unos 5 minutos y a veces avisa «System UI isn't responding»; se toca «Wait»).
+### Probado de verdad y no
 
-- **App:** alta con los dos nombres, «Llegué», «Me voy», «Mi mes», cambio a modo oscuro con lo anotado intacto. Sin cierres inesperados.
-- **App de prueba, envía:** el servicio queda en primer plano con el aviso «Estás trabajando» y el botón «Me voy»; al irse el aviso pasa a «Te fuiste». Sin cierres.
-- **Camino de WiFi, de punta a punta:** con `adb forward`, la computadora hizo de teléfono que recibe (`ContraTelefonoTest`): la app entregó el paquete cifrado, no le contestó a otro código y anotó la confirmación.
-- **Buzón:** desde ese entorno no se llega a los servidores. Sirvió para ver el camino de falla: quedó anotado «no conectó con ningún servidor».
-- **App de prueba, recibe:** rechaza un código mal escrito, y con los permisos dados la búsqueda por Bluetooth queda armada y la tarea de 15 minutos, programada.
-- **Defecto encontrado y corregido:** los botones de abajo quedaban en parte detrás de la barra de navegación. Robolectric no lo mostraba. Ahora `Kit.pantalla()` aplica a mano los márgenes de las barras, el recorte y el teclado.
-
-Lo que el emulador no puede contestar: si el Bluetooth entre dos teléfonos despierta la app con la pantalla apagada, la batería, el internet directo y el buzón real. Y Android 15, donde el borde a borde es obligatorio: se probó en Android 11.
-
-Para repetirlo: `sdkmanager "emulator" "system-images;android-30;default;x86_64"`, crear el AVD con `avdmanager` y arrancar con `ANDROID_I_WANT_MY_TCG=yes emulator -avd <nombre> -no-window -accel off -gpu swiftshader_indirect`. La imagen `aosp_atd` no sirve para mirar: no dibuja la pantalla ni tiene barras.
+- **Buzón, contra servidores públicos reales** (29/12, datos inventados): cinco de diez aceptaron y devolvieron todo, dos veces. Son los que quedaron en la lista. `BuzonRealTest` lo repite.
+- **Escala de ARCA:** el lector entiende los doce PDF de 2026 y todos pasan los controles encadenados. `LectorEscalaTest`.
+- **Emulador de Android 11:** ver más abajo.
+- **Nada se probó en teléfonos físicos:** Bluetooth, cámara, pantalla apagada, batería, internet directo entre dos redes, ni Android 12 o posterior.
 
 ## Comandos
 
 ```
-sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 14 + 14 + 6 + 14 pruebas (una del núcleo se saltea si no hay un teléfono conectado)
-sh gradlew :prueba:assembleDebug :app:assembleDebug  # deja prueba/build/outputs/apk/debug/prueba-debug.apk y app/build/outputs/apk/debug/app-debug.apk
-sh gradlew :prueba:lintDebug
-node docs/prueba-calculo.js
-node docs/casos-calculo.js                           # rehace calculo/src/test/resources/casos.json desde el prototipo
+sh gradlew test                              # todas; las que necesitan red o un teléfono se saltean solas
+sh gradlew :app:assembleDebug :prueba:assembleDebug
+sh gradlew :app:lintDebug
+node docs/casos-calculo.js                   # rehace los casos de contraste con el prototipo
+BITACORA_BUZON="wss://nos.lol wss://nostr.mom" sh gradlew :enlace:test --tests '*BuzonReal*' -i
+BITACORA_PDF=<carpeta con esc-01.pdf a esc-12.pdf> sh gradlew :calculo:test --tests '*LectorEscala*' -i
 ```
 
-Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complemento de Android 8.11.1, compileSdk 35, OkHttp 4.12.0, org.json 20240303 (en el teléfono la trae Android), Robolectric 4.14.1 solo para pruebas.
+Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complemento de Android 8.11.1, compileSdk 35, minSdk 26, OkHttp 4.12.0, Tink 1.24.0, secp256k1-kmp 0.19.0 (las siguientes piden un Kotlin más nuevo), ZXing 3.5.3, Robolectric 4.14.1 solo para pruebas.
 
-**Entorno en la nube:**
+**Entorno en la nube:** Maven Central contesta 429 seguido; por eso `settings.gradle.kts` usa primero el repositorio de Google y su espejo de Maven Central. El SDK se instala con `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"` y `local.properties` (no va al repo) lleva `sdk.dir=`. Están permitidos `dl.google.com`, ARCA, ArgentinaDatos y los servidores del buzón.
 
-- Maven Central contesta 429 (demasiados pedidos) muy seguido, y un 429 hace que Gradle deje de buscar en los demás repositorios. Por eso `settings.gradle.kts` pone primero el repositorio de Google (solo para sus grupos) y el espejo de Maven Central que mantiene Google (`maven-central.storage-download.googleapis.com`). Robolectric baja su Android simulado del mismo espejo.
-- `dl.google.com` ya está permitido en el entorno Default. El SDK se instala con `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"`, y `local.properties` (no va al repo) lleva `sdk.dir=` con esa carpeta.
-- `prueba/prueba.keystore` es una clave **solo para pruebas** (contraseña `android`), guardada en el repo para que una versión nueva se instale encima de la anterior. La app definitiva se firma con otra, que no va al repo.
-- `android.useAndroidX=true` está solo porque lo piden las bibliotecas de prueba. La app no usa AndroidX.
+`prueba/prueba.keystore` es una clave **solo para pruebas** (contraseña `android`), en el repo para que una versión nueva se instale encima de la anterior. La definitiva no va al repo: ver [docs/PUBLICAR.md](docs/PUBLICAR.md).
+
+## Cómo funciona
+
+**Vinculación.** En persona y una sola vez. Quien paga escanea primero el código de quien trabaja y contesta con el suyo, que lleva la huella del primero: así el segundo código no puede ser de otro encuentro. Cada teléfono tiene por vínculo una clave de firma ECDSA P-256 en Android Keystore, una de cifrado HPKE (X25519, Tink) y una del buzón. De los dos códigos sale además una clave común para encontrarse (nombre en la WiFi, servicio Bluetooth, sondas de internet).
+
+**Mensajes** (`enlace/Nodo.kt`). Cada uno es completo: quien trabaja manda los asientos desde el mes anterior y además todo lo que el otro no confirmó, con la última huella firmada; quien paga manda la configuración entera. Todos dicen qué se recibió, así se sabe si falta algo. Un mensaje viejo o repetido no hace nada. Un libro que no encadena con el ya recibido se rechaza entero y se avisa.
+
+**Cambio de teléfono.** Se vinculan de nuevo; el código dice si ese lado tiene copia y el nuevo la pide. Lo que ya se había anotado en el nuevo se vuelve a anotar encima.
+
+**Caminos** (en `app/`):
+- `Jornada.kt`: mientras se trabaja, aviso fijo, anuncio por WiFi y Bluetooth e intento directo cada tres minutos si hay algo sin entregar. Tras «Me voy» sigue siete minutos; si el directo no alcanzó, deja en el buzón.
+- `Recepcion.kt`: quien paga busca por Bluetooth con la app cerrada; al encontrar prueba primero la WiFi. `Tarea`, cada 15 minutos, prueba WiFi y buzón (el buzón seguido solo si se espera algo).
+- `Internet.kt`: buzón e internet directo. `Sincro.kt` une todo; `Pendiente` insiste cuando vuelve internet.
+- `Alta.conCodigo`: pasar los datos con la cámara, en códigos que se muestran uno tras otro.
+
+**Quien paga** (`calculo/Casa.kt`, `Cuentas`). Las reglas rigen por mes: un cambio vale desde este mes o el siguiente y no toca los anteriores. Un mes cerrado no se reabre; la diferencia pasa una sola vez al siguiente cierre. Un día sin datos se avisa, nunca cuenta como 0.
+
+**Actualización** (`Actualizador.kt`). Una vez por día. La escala se aplica solo si pasa los controles; si no, pregunta. Nunca baja el valor sola, avisa a los dos y se puede volver atrás. Si pasaron varios meses sin leerla, el tope de aumento vale por cada mes. A los feriados trasladables se les aplica la regla de la Ley 27.399, porque la lista de un año futuro los trae en su fecha original.
+
+**Pantallas.** `MainActivity` lleva de una a otra; `Alta`, `Trabaja`, `Paga` y `Ajustes` las dibujan con las piezas de `ui/Kit.kt`. Los números y las horas se cargan con teclado propio, para que nada quede tapado. Las pruebas de `app/` (`Base.sinScroll`) miden cada pantalla después de cada toque en un teléfono de 360 x 640 dp y fallan si no entra. Imágenes en `docs/pantallas/`.
+
+## Qué falta
+
+1. La prueba en los dos teléfonos reales: [docs/PRUEBA.md](docs/PRUEBA.md) para los caminos, y la app misma. Si internet directo conecta menos de la mitad de las veces, el plan dice sacarlo.
+2. Un mes en paralelo con el papel (etapa 6).
+3. Avisar si aparece una norma que modifica la ley del sector: está en el plan y **no está hecho**. No hay una fuente que una app pueda interpretar; habría que elegir cuál mirar.
+4. Contraste con recibos reales de octubre y noviembre: no van al repo. Se puede hacer cargando los valores en la app.
+5. Lo de [docs/PUBLICAR.md](docs/PUBLICAR.md).
 
 ## Qué hay en `prueba/`
 
@@ -79,58 +92,13 @@ Decisiones de esta etapa que conviene revisar al compilar y probar:
 - En Android 13 y posteriores se usa la devolución nueva de lectura GATT; en anteriores, la vieja.
 - La lista de servidores del buzón y los de STUN siguen sin verificar: desde este entorno no se llega a ellos.
 
-## Qué hay en `nucleo/`
+## La prueba dentro de un teléfono
 
-- `Vinculo.kt`: de un código de 16 dígitos (14 al azar y 2 de control) salen la clave AES-GCM, el UUID de Bluetooth, el nombre en la red local y las claves del buzón. **Es solo para la prueba**, con datos inventados. La app definitiva intercambia claves propias con códigos QR.
-- `Bip340.kt`: firma Schnorr para Nostr, hecha a mano. No es de tiempo constante. La app definitiva necesita una biblioteca auditada.
-- `Buzon.kt`: cinco servidores públicos de Nostr a la vez, tipo 1059, tamaño fijo, vencimiento, e identificación NIP-42 si la piden. La lista de servidores **no está verificada**: la prueba tiene que decir cuáles aceptan.
-- `Lan.kt`: intercambio por TCP en la red de la casa.
-- `Directo.kt`: sondas UDP simultáneas, rondas de 20 s con puerto distinto en cada una, y consulta STUN de la IPv4 externa.
-- `Registro.kt`: una línea por intento (camino, hora, resultado, demora, si llegó sin abrir la app, si la pantalla estaba apagada) y el resumen en palabras simples. No guarda direcciones IP.
+`app/src/androidTest/.../EnTelefono.kt` corre dentro de un Android, emulador o teléfono, y hace de los dos lados en uno. **Borra los datos de la app.** Los comandos están al principio del archivo.
 
-## Qué hay en `calculo/`
+En un emulador de Android 11 (29/12), todo bien: claves en el Keystore, Tink, la firma auditada, leer un código dibujado por la app, guardar y volver a leer, el aviso de la jornada, **encontrarse por la WiFi con el anuncio de Android y pasarse los datos**, la conexión directa contra sí mismo, el lector de ARCA y el PDF. Después, tocando la pantalla: alta de los dos papeles, la cámara abre, «Me voy», «Volví a entrar», y al abrir la app se sincroniza sola. El emulador no tiene Bluetooth entre dos aparatos ni salida a internet desde ese entorno.
 
-Kotlin puro, sin Android. Todavía no lo usa ninguna pantalla.
-
-- `Calculo.kt`: `liquidar()` y sus piezas, copiadas paso a paso del prototipo y en el mismo orden de operaciones, con números `Double` como allá. Así da lo mismo al centavo.
-- `Escala.kt`: `controlar()` (los controles contra una lectura equivocada), mínimo, valor sugerido y `decidir()`, que es la única puerta por la que el valor cambia solo. Nunca lo baja.
-- `Libro.kt`: el registro que solo crece. Una corrección o un borrado son asientos nuevos, cada uno con la huella SHA-256 del anterior. La copia del otro teléfono acepta un asiento solo si encadena. El campo `firma` queda vacío hasta la etapa de vinculación.
-
-Pendiente de esta etapa, para cuando se junten las piezas:
-
-- El plan dice «con octubre y noviembre como pruebas». Esos meses son recibos reales y no van al repo: el contraste se hizo con casos inventados. Quien tenga los recibos puede cargarlos en el prototipo y comparar a mano.
-- Una escala repetida (la del mes anterior presentada como la nueva) pasa los controles si el mes declarado coincide. El control del mes depende de leer bien el mes del PDF.
-- Cada envío tiene que llevar completos el mes en curso y el anterior: falta definir cómo la copia verifica un tramo del libro sin tener el principio.
-
-## Qué hay en `ui/`
-
-Biblioteca Android con las piezas de pantalla que comparten las dos apps, para que se vean iguales.
-
-- `Kit.kt`: paleta del prototipo en dos juegos, claro y oscuro, que sigue al teléfono (la pared, la puerta y el amarillo no cambian; `TareasTest` comprueba el contraste de los dos), letra Rubik (la del prototipo; va en `assets/`, con su licencia abierta en `ui/LICENCIA-Rubik-OFL.txt`), botones redondeados con onda al tocar (principal, tonal, peligro), tarjetas, etiquetas de estado, renglones que se tocan enteros y `pantalla()`, que arma cada pantalla sin scroll y pinta lo que queda detrás de las barras del sistema.
-- `PuertaView.kt`: la puerta, que se abre y se cierra animada. Vibra al tocarla.
-- Las acciones de cada hoja van abajo, al alcance del pulgar; «Volver» siempre es el último botón.
-- `Kit.animaciones = false` en las pruebas, para que nada quede a medio mover.
-
-## Qué hay en `app/`
-
-Paquete `bitacora.app`, sin permisos y sin bibliotecas de interfaz. El identificador `bitacora.horas` es provisorio: no se puede cambiar después de publicar, así que el dueño lo tiene que confirmar antes.
-
-- `MainActivity.kt`: la pantalla principal tiene solo la puerta («Llegué» / «Me voy»), una franja de estado con deshacer, una franja amarilla de un renglón cuando falta una salida, y dos accesos: «Mi mes» y «Ayuda». Lo demás va en hojas que ocupan toda la pantalla y siempre tienen «Volver».
-- **Regla de diseño del dueño: si una pantalla tiene scroll, está mal.** No hay ninguna vista con scroll. «Mi mes» se ve de a una semana; la hora se elige sin teclado (sugeridas y botones ± 5 min y ± 1 h); los días para anotar van de a dos por renglón. `TareasTest` mide cada pantalla después de cada toque en un teléfono chico (360 x 640 dp) y falla si no entra. Toda pantalla nueva tiene que pasar por esa comprobación.
-- `Datos.kt`: nombres (ninguno viene puesto) y el libro, en un archivo del teléfono. `Reloj` se puede reemplazar en las pruebas.
-
-Lo que esta pantalla todavía no tiene, porque depende de etapas siguientes:
-
-- El aviso fijo «Estás trabajando» y el envío: van con la etapa 4. Hoy el texto dice «Cuando los dos teléfonos estén vinculados, le va a llegar solo».
-- El monto estimado, los feriados, los días habituales y la pregunta «no anotaste nada, ¿trabajaste?»: dependen de lo que configura quien paga (etapa 5). «Fue feriado» se ofrece siempre.
-- Varias casas.
-- El criterio del plan, «resuelve sola seis de siete tareas», es con una persona real. Las pruebas automáticas solo confirman que cada tarea se puede hacer.
-
-## Qué falta
-
-1. La prueba de conexión en los dos teléfonos reales, con [docs/PRUEBA.md](docs/PRUEBA.md). La hace el dueño. **La etapa 4 espera ese resultado**: se programa con los caminos que pasen.
-2. La prueba de la pantalla de quien trabaja con una persona, con `app-debug.apk`.
-3. Etapa 4: vinculación con QR, firma y cifrado definitivos, y envío. Etapa 5: pantalla de quien paga, ajustes y actualización automática.
+Para el emulador: `sdkmanager "emulator" "system-images;android-30;default;x86_64"`, crear el AVD y arrancar con `ANDROID_I_WANT_MY_TCG=yes emulator -avd <nombre> -no-window -accel off -gpu swiftshader_indirect`. Sin aceleración es lento: a veces el sistema se reinicia al arrancar y hay que esperar a que vuelva. La WiFi puede necesitar `adb shell cmd wifi connect-network AndroidWifi open`.
 
 ## Riesgos que la prueba tiene que contestar
 

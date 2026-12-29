@@ -77,8 +77,8 @@ object Calculo {
     fun completo(d: Dia): Boolean = d.tipo != Tipo.TRABAJO || d.tramos.all { it.sale != null }
     fun minutos(d: Dia): Int = d.tramos.sumOf { t -> t.sale?.let { minutos(it) - minutos(t.entra) } ?: 0 }
 
-    /** Un día de trabajo sin la salida no suma hasta que se complete. */
-    fun horasDia(d: Dia, modo: Redondeo): Double = if (d.tipo != Tipo.TRABAJO) d.horas else if (completo(d)) redondear(minutos(d), modo) else 0.0
+    /** Una entrada sin su salida no suma hasta que se complete. Si ese día hubo otra ya completa, esa sí cuenta. */
+    fun horasDia(d: Dia, modo: Redondeo): Double = if (d.tipo != Tipo.TRABAJO) d.horas else redondear(minutos(d), modo)
 
     /** Años cumplidos entre el ingreso y esa fecha. */
     fun aniosAl(ingreso: String, fecha: String): Int {

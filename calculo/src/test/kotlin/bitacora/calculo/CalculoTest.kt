@@ -74,6 +74,7 @@ class CalculoTest {
         assertEquals(8000.0, total(trabajo("2026-12-13", "09:00" to "13:00")))
         assertEquals(4500.0, total(trabajo("2026-12-09", "08:00" to "12:00"), base.copy(viaTipo = Viatico.POR_JORNADA, viaMonto = 500.0)))
         assertEquals(0.0, total(trabajo("2026-12-09", "08:00" to null)), "sin la salida no suma")
+        assertEquals(4000.0, total(trabajo("2026-12-09", "08:00" to "12:00", "14:00" to null)), "volvió a entrar: lo de la mañana ya cuenta")
         assertEquals(4.5, Calculo.redondear(280, Redondeo.CERCANA)); assertEquals(4.5, Calculo.redondear(284, Redondeo.CERCANA)); assertEquals(5.0, Calculo.redondear(285, Redondeo.CERCANA)); assertEquals(4.5, Calculo.redondear(295, Redondeo.ABAJO))
         assertEquals(1000.0, Calculo.valorEn("2026-12-31", base.valores)); assertEquals(0.0, Calculo.valorEn("2025-12-31", base.valores))
     }

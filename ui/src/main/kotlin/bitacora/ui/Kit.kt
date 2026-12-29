@@ -217,6 +217,7 @@ class Kit(private val a: Activity) {
             if (claroAbajo) f = f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             v.systemUiVisibility = f
         }
+        if (Build.VERSION.SDK_INT >= 29) a.window.isNavigationBarContrastEnforced = false // sin la franja gris del sistema: el fondo ya contrasta
         if (Build.VERSION.SDK_INT < 35) { a.window.statusBarColor = Color.TRANSPARENT; a.window.navigationBarColor = Color.TRANSPARENT; a.window.setDecorFitsSystemWindowsCompat() }
     }
 
