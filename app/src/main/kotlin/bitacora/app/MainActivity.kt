@@ -20,11 +20,15 @@ import bitacora.ui.Estilo
 import bitacora.ui.Kit
 import bitacora.ui.Paleta
 
+/** Los tres lugares de la barra de abajo. */
+enum class Lugar(val nombre: String, val icono: Int) { HOY("Hoy", R.drawable.ic_hoy), MES("Mes", R.drawable.ic_mes), AJUSTES("Ajustes", R.drawable.ic_ajustes) }
+
 /**
  * La única actividad: lleva de una pantalla a otra. Cada grupo de pantallas está en su archivo:
  * [Alta] (primer uso y vinculación), [Trabaja] (quien anota sus horas), [Paga] y [Ajustes].
  * Regla de diseño: ninguna pantalla tiene scroll. Lo que no entra va a una hoja aparte, que ocupa
- * toda la pantalla y siempre tiene «Volver» abajo, al alcance del pulgar.
+ * toda la pantalla y siempre tiene «Volver» abajo, al alcance del pulgar. Hoy, Mes y Ajustes no lo
+ * necesitan: tienen la [barra], y con «atrás» se vuelve a Hoy.
  */
 class MainActivity : Activity() {
     val k by lazy { Kit(this) }
@@ -39,7 +43,6 @@ class MainActivity : Activity() {
     var aviso = ""; set(x) { field = x; avisoDesde = Reloj.ms(); avisoDe = Datos.elegido(this)?.id }
     private var avisoDesde = 0L; private var avisoDe: String? = null
     var deshacer = ""
-    private var mirada: String? = null
     /** Las pruebas la reemplazan: el Android simulado no sabe hacer PDF. */
     var informe: (java.io.OutputStream, Vinculo, String) -> Unit = Informe::escribir
     /** Qué hacer con «atrás». null en la pantalla principal. */
@@ -59,7 +62,7 @@ class MainActivity : Activity() {
     /** Vuelve a armar la pantalla con el tamaño elegido y queda en el mismo lugar. */
     fun conLetraNueva() { enLetra = true; recreate() }
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); irAVersion(intent); savedInstanceState?.getString("pdf")?.let { pdfDe = it }; if (savedInstanceState?.getBoolean("letra") == true && Datos.elegido(this) != null) app.letra() }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); k /* fija los colores de día o de noche antes de dibujar nada */; abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); irAVersion(intent); savedInstanceState?.getString("pdf")?.let { pdfDe = it }; if (savedInstanceState?.getBoolean("letra") == true && Datos.elegido(this) != null) app.letra() }
     override fun onSaveInstanceState(s: Bundle) { super.onSaveInstanceState(s); s.putString("pdf", pdfDe); s.putBoolean("letra", enLetra) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); abrir(i); inicio(); irAVersion(i) }
     /** Al tocar el aviso «Hay una versión nueva». */
@@ -89,33 +92,73 @@ class MainActivity : Activity() {
         dejar(); atras = null; minuto = Reloj.minutos()
         val x = Datos.elegido(this)
         if (aviso.isNotEmpty() && (avisoDe != x?.id || Reloj.ms() - avisoDesde !in 0..DURA)) { aviso = ""; deshacer = "" }
-        // Al pasar a otra casa o persona se empieza por el mes actual.
-        if (x?.id != mirada) { mirada = x?.id; paga.mesVisto = "" }
+        // Hoy es siempre el mes actual: los anteriores se miran en Mes.
+        paga.mesVisto = ""
         if (x == null) alta.rol() else if (x.rol == Rol.ENVIA) trabaja.principal(animar) else paga.principal(animar)
     }
 
     /** Una hoja con un título, que ocupa toda la pantalla. [volver] es a dónde se vuelve. */
     fun hoja(titulo: String, detalle: String = "", volver: () -> Unit = { inicio() }): LinearLayout {
         dejar(); atras = volver
-        val col = k.pantalla(); col.addView(k.titulo(titulo))
-        if (detalle.isNotEmpty()) col.addView(k.texto(detalle, 16f, color = Paleta.suave, arriba = 6))
+        val adentro = Datos.elegido(this)?.rol == Rol.RECIBE; val col = k.hoja(bitacora.ui.ParedView(this, adentro), if (adentro) Paleta.profundo else Paleta.salmon); col.addView(k.titulo(titulo))
+        if (detalle.isNotEmpty()) col.addView(k.texto(detalle, 16f, color = Paleta.suave))
         return col
     }
 
+    /** La hoja de uno de los lugares de la barra. */
+    fun hojaDe(l: Lugar): LinearLayout { dejar(); atras = { inicio() }; return k.pantalla(barra = barra(l)).apply { addView(k.titulo(l.nombre)) } }
+
     /** Las acciones de una hoja van abajo, al alcance del pulgar. «Volver» es siempre la última. */
     fun pie(col: LinearLayout, vararg antes: View, volver: Boolean = true) {
-        col.addView(k.resorte()); antes.forEach { col.addView(it) }
-        if (volver) col.addView(k.boton("Volver", Estilo.TONAL) { atras?.invoke() ?: inicio() })
+        val todas = antes.toMutableList<View>()
+        if (volver) todas.add(k.boton("Volver", Estilo.TONAL) { atras?.invoke() ?: inicio() })
+        todas.forEachIndexed { i, x -> if (i == 0) (x.layoutParams as LinearLayout.LayoutParams).topMargin = k.dp(24); col.addView(x) }
     }
+    /** Los renglones de un lugar de la barra se reparten el alto: más grandes para tocar si hay lugar. */
+    fun repartir(col: LinearLayout, filas: List<View>) = col.addView(k.grupo(filas.size * 96, 24).apply { filas.forEachIndexed { i, x ->
+        x.layoutParams = k.elastico(if (i == 0) 0 else 8); if (x is LinearLayout && !x.hasOnClickListeners()) for (j in 0 until x.childCount) x.getChildAt(j).layoutParams.height = LinearLayout.LayoutParams.MATCH_PARENT; addView(x)
+    } })
 
-    /** El engranaje, arriba a la derecha en las dos pantallas principales. */
-    fun engranaje(color: Int, abrir: () -> Unit): View = android.widget.ImageButton(this).apply {
-        setImageResource(R.drawable.ic_ajustes); setColorFilter(color); scaleType = android.widget.ImageView.ScaleType.CENTER; setPadding(0, 0, 0, 0); contentDescription = "Ajustes"
-        background = k.fondo(android.graphics.Color.TRANSPARENT, 26, onda = if (color == android.graphics.Color.WHITE) 0x55FFFFFF else 0x33000000); layoutParams = LinearLayout.LayoutParams(k.dp(52), k.dp(52)); setOnClickListener { abrir() }
+    /** La barra de abajo: dónde estoy y a dónde puedo ir. Siempre en el mismo lugar, en los dos papeles. */
+    fun barra(aca: Lugar): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setBackgroundColor(Paleta.fondo); layoutParams = k.ancho(0)
+        addView(View(context).apply { setBackgroundColor(Paleta.linea) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, k.dp(1)))
+        addView(LinearLayout(context).apply {
+            Lugar.values().forEach { l -> val color = if (l == aca) Paleta.petroleo else Paleta.suave
+                addView(k.texto(l.nombre, 14f, if (l == aca) 700 else 500, color, 0).apply {
+                    // La barra no crece con la letra: les sacaría lugar a todas las pantallas.
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize.coerceIn(k.dpf(12f), k.dpf(15f)))
+                    tag = "barra"; isSelected = l == aca; gravity = android.view.Gravity.CENTER; setSingleLine(); minHeight = k.dp(56); setPadding(0, k.dp(8), 0, k.dp(6))
+                    compoundDrawablePadding = k.dp(4); setCompoundDrawables(null, icono(l.icono, color), null, null); background = k.fondo(android.graphics.Color.TRANSPARENT, 16, onda = 0x22000000 or (color and 0xFFFFFF)); layoutParams = k.parte()
+                    setOnClickListener { ir(l) }
+                })
+            }
+        })
+    }
+    fun ir(l: Lugar) { val yo = v.rol == Rol.ENVIA; when (l) { Lugar.HOY -> inicio(); Lugar.MES -> if (yo) trabaja.miMes(Reloj.mes()) else paga.dias(Reloj.mes()); Lugar.AJUSTES -> if (yo) trabaja.ajustes() else ajustes.menu() } }
+
+    fun icono(cual: Int, color: Int, dp: Int = 24): android.graphics.drawable.Drawable = getDrawable(cual)!!.mutate().apply { setTint(color); setBounds(0, 0, k.dp(dp), k.dp(dp)) }
+    /** Una flecha para pasar de mes. */
+    fun flecha(cual: Int, que: String, si: Boolean, tocar: () -> Unit): View = android.widget.ImageButton(this).apply {
+        setImageDrawable(icono(cual, Paleta.petroleo)); scaleType = android.widget.ImageView.ScaleType.CENTER; setPadding(0, 0, 0, 0); contentDescription = que; background = k.fondo(Paleta.tonal, onda = if (Paleta.oscuro) 0x33FFFFFF else 0x33000000)
+        layoutParams = LinearLayout.LayoutParams(k.dp(48), k.dp(48)); if (!si) visibility = View.INVISIBLE; setOnClickListener { tocar() }
+    }
+    /** La opción que está elegida: se nota por la marca y el borde. No se pinta entera: ese es el aspecto de lo que hay que tocar. */
+    fun elegida(b: android.widget.Button) = b.apply { isSelected = true; setTextColor(Paleta.petroleo); background = k.fondo(Paleta.tonal, borde = Paleta.petroleo); setCompoundDrawables(icono(R.drawable.ic_marca, Paleta.petroleo, 20), null, null, null) }
+
+    /** Lo de arriba en Hoy: un renglón grande y otro abajo. Con más de una casa o persona, se toca para pasar de una a otra. */
+    fun encabezado(grande: String, chico: String, color: Int): View = LinearLayout(this).apply {
+        val varias = Datos.vinculos(this@MainActivity).size > 1; val paga = v.rol == Rol.RECIBE; orientation = LinearLayout.VERTICAL; layoutParams = k.ancho(0)
+        fun renglon(s: String, sp: Float, peso: Int, arriba: Int, nombre: Boolean) = k.texto(s, sp, peso, color, arriba).apply {
+            setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END
+            if (varias && nombre) { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = k.dp(arriba) }; compoundDrawablePadding = k.dp(4); setCompoundDrawables(null, null, icono(R.drawable.ic_abajo, color), null) }
+        }
+        addView(renglon(grande, 30f, 700, 0, paga)); addView(renglon(chico, 17f, 500, 4, !paga))
+        if (varias) { contentDescription = "$grande. $chico. Tocá para cambiar"; background = k.fondo(android.graphics.Color.TRANSPARENT, 12, onda = 0x22888888); setOnClickListener { elegir() } }
     }
 
     /** Un menú de opciones, de a dos por renglón. */
-    fun grilla(col: LinearLayout, opciones: List<View>, arriba: Int = 14) = opciones.chunked(2).forEachIndexed { i, par -> col.addView(k.fila(*par.toTypedArray(), arriba = if (i == 0) arriba else 8)) }
+    fun grilla(col: LinearLayout, opciones: List<View>, arriba: Int = 24) = opciones.chunked(2).forEachIndexed { i, par -> col.addView(k.fila(*par.toTypedArray(), arriba = if (i == 0) arriba else 12)) }
 
     /** Hay una versión nueva. Una sola pantalla: si falta el permiso, el mismo botón lleva a darlo. */
     fun versionNueva(volver: () -> Unit = { inicio() }) {
@@ -155,7 +198,7 @@ class MainActivity : Activity() {
         l.drop(desde).take(6).forEachIndexed { i, x ->
             val valor = if (x.rol == Rol.RECIBE) x.cuentas?.let { Textos.plata(it.total(mes)) } ?: "" else Textos.horas(x.horasDelMes(mes))
             col.addView(k.renglon(k.texto(x.titulo, 17f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) },
-                if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(14) })
+                if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(24) })
         }
         val pago = l.filter { it.rol == Rol.RECIBE }
         if (pago.size > 1) col.addView(k.dato("Entre todas las personas", Textos.plata(pago.sumOf { it.cuentas?.total(mes) ?: 0.0 }), true))

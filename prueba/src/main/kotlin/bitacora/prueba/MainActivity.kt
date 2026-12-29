@@ -159,7 +159,7 @@ class MainActivity : Activity() {
         arriba.addView(conMargen(k.boton(rotulo) { tocarPuerta() }.apply {
             textSize = 30f; typeface = k.letra(700); minHeight = k.dp(72); minimumHeight = k.dp(72); layoutParams = k.ancho(0)
             setTextColor(if (trabajando) Paleta.profundo else Color.WHITE)
-            background = k.fondo(if (trabajando) Color.WHITE else Paleta.petroleoFijo, 24, onda = if (trabajando) 0x33000000 else 0x55FFFFFF)
+            background = k.fondo(if (trabajando) Color.WHITE else Paleta.profundo, 24, onda = if (trabajando) 0x33000000 else 0x55FFFFFF)
             setOnClickListener { k.vibrar(it); tocarPuerta() }
         }))
         col.addView(arriba, k.elastico())

@@ -27,11 +27,13 @@ class Alta(private val a: MainActivity) {
         // La primera imagen es la puerta: es lo que después se toca todos los días.
         val col = k.pantalla(arriba = Paleta.salmon, abajo = Paleta.fondo, relleno = false).apply { setBackgroundColor(Paleta.salmon) }
         col.addView(k.texto("Bitácora de horas", 28f, 700, Paleta.sobreSalmon, 24).apply { gravity = android.view.Gravity.CENTER })
-        col.addView(k.texto("Las horas de trabajo, claras para los dos", 17f, color = Paleta.sobreSalmon, arriba = 6).apply { gravity = android.view.Gravity.CENTER; setPadding(k.dp(20), 0, k.dp(20), 0) })
+        col.addView(k.texto("Las horas de trabajo, claras para los dos", 17f, color = Paleta.sobreSalmon, arriba = 8).apply { gravity = android.view.Gravity.CENTER; setPadding(k.dp(20), 0, k.dp(20), 0) })
         col.addView(bitacora.ui.PuertaView(a), k.elastico(12))
-        col.addView(a.trabaja.base().apply {
+        col.addView(LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(16), k.dp(20), k.dp(16)); val r = k.dpf(26f)
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Paleta.fondo); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
             addView(k.texto("¿Para qué vas a usar la app?", 20f, 600, arriba = 4))
-            addView(k.boton("Para anotar mis horas") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(14); minHeight = k.dp(64); minimumHeight = k.dp(64) })
+            addView(k.boton("Para anotar mis horas") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(24); minHeight = k.dp(64); minimumHeight = k.dp(64) })
             addView(k.boton("Para saber cuánto pagar") { nombres(Rol.RECIBE) }.apply { minHeight = k.dp(64); minimumHeight = k.dp(64) })
             addView(k.texto("Se pueden hacer las dos cosas con el mismo teléfono.", 15f, color = Paleta.suave, arriba = 12))
             if (volver != null) addView(k.boton("Volver", Estilo.TONAL) { volver() })
@@ -40,7 +42,7 @@ class Alta(private val a: MainActivity) {
 
     fun agregar() {
         val col = a.hoja("¿Qué querés agregar?")
-        col.addView(k.boton("Otra casa donde trabajo") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(18) })
+        col.addView(k.boton("Otra casa donde trabajo") { nombres(Rol.ENVIA) }.apply { layoutParams = k.ancho(24) })
         col.addView(k.boton("Una persona a la que le pago") { nombres(Rol.RECIBE) })
         col.addView(k.texto("Cada una tiene sus propios valores y claves. Una casa nunca ve las horas de otra.", 15f, color = Paleta.suave, arriba = 12))
         a.pie(col)
@@ -66,7 +68,7 @@ class Alta(private val a: MainActivity) {
         // «Siguiente» y «Listo» del teclado hacen lo mismo que tocar la pantalla.
         c.forEach { it.imeOptions = if (it === c.last()) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT }
         c.last().setOnEditorActionListener { _, que, _ -> if (que == EditorInfo.IME_ACTION_DONE) { seguir(); true } else false }
-        col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { volver() }, k.boton("Seguir") { seguir() }, arriba = 6))
+        col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { volver() }, k.boton("Seguir") { seguir() }, arriba = 8))
     }
 
     private fun nombres(r: Rol) {
@@ -82,9 +84,9 @@ class Alta(private val a: MainActivity) {
     private fun bienvenida() {
         val v = a.v; val col = a.hoja("Listo, ${v.yo}")
         col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(14); addView(k.texto("Cuando llegues, tocá la puerta. Cuando te vayas, también.", 18f, 500, arriba = 0)); addView(k.texto("Si te equivocás, todo se puede corregir."))
+            layoutParams = k.ancho(24); addView(k.texto("Cuando llegues, tocá la puerta. Cuando te vayas, también.", 18f, 500, arriba = 0)); addView(k.texto("Si te equivocás, todo se puede corregir."))
         })
-        col.addView(k.texto("La app guarda tus días y horas. No usa tu ubicación, tus contactos ni tus fotos. Solo las ven vos y ${v.otro}, y siempre te queda tu copia.", 16f, color = Paleta.suave, arriba = 14))
+        col.addView(k.texto("La app guarda tus días y horas. No usa tu ubicación, tus contactos ni tus fotos. Solo las ven vos y ${v.otro}, y siempre te queda tu copia.", 16f, color = Paleta.suave, arriba = 16))
         a.pie(col, k.boton("Vincular con el teléfono de ${v.otro}") { buzon { vincular() } }, k.boton("Empezar y vincular después", Estilo.TONAL) { a.inicio() }, volver = false)
     }
 
@@ -92,7 +94,7 @@ class Alta(private val a: MainActivity) {
 
     private fun vieneDeAntes(yo: String, otro: String) {
         val col = a.hoja("¿Ya usabas la app con $otro en otro teléfono?")
-        col.addView(k.boton("No, es la primera vez") { categoria(yo, otro) }.apply { layoutParams = k.ancho(18) })
+        col.addView(k.boton("No, es la primera vez") { categoria(yo, otro) }.apply { layoutParams = k.ancho(24) })
         col.addView(k.boton("Sí, cambié de teléfono", Estilo.TONAL) { Datos.nuevo(a, Rol.RECIBE, yo, otro); buzon { vincular() } })
         col.addView(k.texto("Si cambiaste de teléfono, los valores y las horas vuelven desde el teléfono de $otro.", 15f, color = Paleta.suave, arriba = 12))
         a.pie(col)
@@ -100,19 +102,19 @@ class Alta(private val a: MainActivity) {
 
     private fun categoria(yo: String, otro: String) {
         val col = a.hoja("¿Qué trabajo hace $otro?", "Con esto se toma el valor hora de la escala oficial. Después lo cambiás cuando quieras.") { vieneDeAntes(yo, otro) }
-        Categoria.values().forEachIndexed { i, c -> col.addView(k.boton(k.conDetalle(c.nombre, c.detalle)) { if (c == Categoria.CASEROS) ingreso(yo, otro, c, false) else modalidad(yo, otro, c) }.apply { if (i == 0) layoutParams = k.ancho(14) }) }
+        Categoria.values().forEachIndexed { i, c -> col.addView(k.boton(k.conDetalle(c.nombre, c.detalle)) { if (c == Categoria.CASEROS) ingreso(yo, otro, c, false) else modalidad(yo, otro, c) }.apply { if (i == 0) layoutParams = k.ancho(24) }) }
         a.pie(col)
     }
     private fun modalidad(yo: String, otro: String, c: Categoria) {
         val col = a.hoja("¿Vive en la casa?") { categoria(yo, otro) }
-        col.addView(k.boton("No, vuelve a su casa\n(con retiro)") { ingreso(yo, otro, c, true) }.apply { layoutParams = k.ancho(18) }); col.addView(k.boton("Sí, vive en la casa\n(sin retiro)") { ingreso(yo, otro, c, false) }); a.pie(col)
+        col.addView(k.boton("No, vuelve a su casa\n(con retiro)") { ingreso(yo, otro, c, true) }.apply { layoutParams = k.ancho(24) }); col.addView(k.boton("Sí, vive en la casa\n(sin retiro)") { ingreso(yo, otro, c, false) }); a.pie(col)
     }
     private fun ingreso(yo: String, otro: String, c: Categoria, conRetiro: Boolean) {
         val hoy = Reloj.hoy(); val col = a.hoja("¿Desde cuándo trabaja con vos?", "La fecha define la antigüedad: 1% por cada año cumplido.") { if (c == Categoria.CASEROS) categoria(yo, otro) else modalidad(yo, otro, c) }
         fun crear(f: String) {
             Datos.nuevo(a, Rol.RECIBE, yo, otro, Casa.nueva(otro, yo, c, conRetiro, f, hoy, Escalas.MES_INICIAL, Escalas.INICIAL)); buzon { vincular() }
         }
-        col.addView(k.boton("Elegir la fecha") { fecha(hoy, hoy) { crear(it) } }.apply { layoutParams = k.ancho(18) })
+        col.addView(k.boton("Elegir la fecha") { fecha(hoy, hoy) { crear(it) } }.apply { layoutParams = k.ancho(24) })
         col.addView(k.boton("Empieza ahora", Estilo.TONAL) { crear(hoy) }); a.pie(col)
     }
     fun fecha(inicial: String, maxima: String?, minima: String? = null, elegida: (String) -> Unit) {
@@ -166,12 +168,12 @@ class Alta(private val a: MainActivity) {
         val v = a.v; val col = a.hoja("Listo, ya están vinculados", if (v.rol == Rol.ENVIA) "Lo que anotes le llega solo a ${v.otro}." else "${v.otro} anota sus horas y te llegan solas. Las horas las cambia ${v.otro}; vos podés preguntar y ajustar los valores.")
         val fondo = android.os.Build.VERSION.SDK_INT in 29..30 && v.rol == Rol.RECIBE
         if (Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a)) col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(16); addView(k.texto("Un último paso", 17f, 600, arriba = 0))
+            layoutParams = k.ancho(24); addView(k.texto("Un último paso", 17f, 600, arriba = 0))
             addView(k.texto(when {
                 android.os.Build.VERSION.SDK_INT >= 31 -> "El teléfono va a pedir «Dispositivos cercanos» y «Notificaciones». Con eso los dos se encuentran cuando están en la casa."
                 fondo -> "El teléfono va a pedir la ubicación, y después «Permitir todo el tiempo». En este Android hace falta para usar el Bluetooth. La app no usa tu ubicación."
                 else -> "El teléfono va a pedir la ubicación. En este Android hace falta para usar el Bluetooth. La app no usa tu ubicación."
-            }, 16f, color = Paleta.suave, arriba = 6))
+            }, 16f, color = Paleta.suave, arriba = 8))
         })
         a.pie(col, k.boton("Seguir") { a.permisos { a.aviso = ""; a.inicio() }; Sincro.ahora(a) }, volver = false)
     }
@@ -184,7 +186,7 @@ class Alta(private val a: MainActivity) {
             val c = a.hoja("Que ${v.otro} lo escanee", "El código va cambiando: hay que dejar la cámara quieta hasta que avise.") { conCodigo(volver) }
             c.addView(Codigos.vista(a, bitacora.enlace.Cuadros.partir(v.nodo.llaves!!.cifrar("paquete", Sincro.mensaje(a, v)))), k.elastico(12)); a.brillo(true); val para = a.alSalir; a.alSalir = { a.brillo(false); para?.invoke() }
             c.addView(k.boton("Volver", Estilo.TONAL) { conCodigo(volver) })
-        }.apply { layoutParams = k.ancho(18) })
+        }.apply { layoutParams = k.ancho(24) })
         col.addView(k.boton("Escanear el de ${v.otro}") {
             a.conCamara({
                 val c = a.hoja("Apuntá al código de ${v.otro}") { conCodigo(volver) }; val junta = bitacora.enlace.Cuadros.Junta(); val cuanto = k.texto("Buscando el código…", 16f, 500); c.addView(cuanto)
