@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 /** Las siete tareas que quien trabaja tiene que poder resolver, más los errores esperables. Datos inventados. */
 class CuadernoTest {
     private var guardados = 0
-    private val c = Cuaderno(Libro()) { guardados++ }
+    private val c = Cuaderno(Libro(), alGuardar = { guardados++ })
     private val hoy = "2026-12-14" // lunes
     private var reloj = 0L
     private fun t() = ++reloj

@@ -1,17 +1,22 @@
 package bitacora.nucleo
 
+import fr.acinq.secp256k1.Secp256k1
 import java.math.BigInteger
 import java.security.MessageDigest
 
 /**
  * Firma Schnorr sobre secp256k1 (BIP-340), la que piden los servidores del buzón.
- * Android ya no trae esta curva. Esta versión es corta y legible, no de tiempo constante:
- * sirve para la prueba y se comprueba contra los vectores oficiales, pero la app
- * definitiva tiene que usar una biblioteca auditada.
+ * Android ya no trae esta curva. En la app la hace libsecp256k1, la biblioteca auditada de Bitcoin,
+ * por medio de secp256k1-kmp. Si no está incluida (la app de prueba no la lleva), queda esta versión:
+ * corta, comprobada contra los vectores oficiales, y no de tiempo constante.
  */
 object Bip340 {
     private val P = BigInteger("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F", 16)
     val N = BigInteger("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141", 16)
+    /** La biblioteca nativa, si el teléfono la pudo cargar. */
+    private val nativa: Secp256k1? by lazy { try { Secp256k1.get().also { it.pubkeyCreate(b32(BigInteger.ONE)) } } catch (e: Throwable) { null } }
+    val auditada: Boolean get() = nativa != null
+
     private val DOS = BigInteger.valueOf(2)
     private val TRES = BigInteger.valueOf(3)
 
@@ -65,10 +70,16 @@ object Bip340 {
     fun sha256(vararg b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run { b.forEach { update(it) }; digest() }
     private fun etiqueta(t: String, vararg b: ByteArray): ByteArray = sha256(t.toByteArray()).let { sha256(it, it, *b) }
 
-    fun publica(d: BigInteger): ByteArray = b32(por(d, G).afin().first)
+    fun publica(d: BigInteger): ByteArray = nativa?.pubkeyCreate(b32(d))?.copyOfRange(1, 33) ?: publicaPropia(d)
+    internal fun publicaPropia(d: BigInteger): ByteArray = b32(por(d, G).afin().first)
 
     fun firmar(d0: BigInteger, mensaje: ByteArray, extra: ByteArray = ByteArray(32).also { Vinculo.azar.nextBytes(it) }): ByteArray {
         require(d0.signum() > 0 && d0 < N)
+        if (mensaje.size == 32) nativa?.let { return it.signSchnorr(mensaje, b32(d0), extra) }
+        return firmarPropia(d0, mensaje, extra)
+    }
+
+    internal fun firmarPropia(d0: BigInteger, mensaje: ByteArray, extra: ByteArray): ByteArray {
         val (px, py) = por(d0, G).afin()
         val d = if (py.testBit(0)) N - d0 else d0
         val h = etiqueta("BIP0340/aux", extra); val db = b32(d)

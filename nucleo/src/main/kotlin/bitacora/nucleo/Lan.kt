@@ -12,7 +12,7 @@ import kotlin.concurrent.thread
  * Intercambio por la red de la casa: quien recibe se conecta, lee un paquete cerrado y deja el acuse.
  * [paquete] arma el mensaje en el momento; [acuse] recibe la respuesta ya abierta.
  */
-class ServidorLan(private val v: Vinculo, puerto: Int, private val paquete: () -> ByteArray, private val acuse: (ByteArray) -> Unit) : AutoCloseable {
+class ServidorLan(private val v: Llaves, puerto: Int, private val paquete: () -> ByteArray, private val acuse: (ByteArray) -> Unit) : AutoCloseable {
     private val s = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(puerto)) }
     val puerto: Int get() = s.localPort
 
@@ -41,18 +41,22 @@ class ServidorLan(private val v: Vinculo, puerto: Int, private val paquete: () -
 
 object ClienteLan {
     /** Devuelve el paquete abierto, o null si del otro lado no está el teléfono vinculado. */
-    fun pedir(v: Vinculo, destino: InetSocketAddress, acuse: ByteArray, espera: Int = 5000, preparar: (Socket) -> Unit = {}): ByteArray? = try {
+    fun pedir(v: Llaves, destino: InetSocketAddress, acuse: ByteArray, espera: Int = 5000, preparar: (Socket) -> Unit = {}): ByteArray? =
+        pedir(v, destino, espera, preparar) { acuse }
+
+    /** Igual, pero el acuse se arma después de leer el paquete: así ya cuenta lo que acaba de llegar. */
+    fun pedir(v: Llaves, destino: InetSocketAddress, espera: Int, preparar: (Socket) -> Unit, acuse: (ByteArray) -> ByteArray): ByteArray? = try {
         Socket().use {
             preparar(it); it.connect(destino, espera); it.soTimeout = espera
             val e = DataInputStream(it.getInputStream()); val o = DataOutputStream(it.getOutputStream())
             escribirBloque(o, v.cifrar("pedido", "hola".toByteArray()))
-            v.abrir("paquete", leerBloque(e))?.also { escribirBloque(o, v.cifrar("acuse", acuse)) }
+            v.abrir("paquete", leerBloque(e))?.also { p -> escribirBloque(o, v.cifrar("acuse", acuse(p))) }
         }
     } catch (e: IOException) { null }
 }
 
 private fun escribirBloque(o: DataOutputStream, b: ByteArray) { o.writeInt(b.size); o.write(b); o.flush() }
 private fun leerBloque(e: DataInputStream): ByteArray {
-    val n = e.readInt(); if (n !in 1..65536) throw IOException("tamaño inválido")
+    val n = e.readInt(); if (n !in 1..1_048_576) throw IOException("tamaño inválido")
     return ByteArray(n).also { e.readFully(it) }
 }

@@ -171,6 +171,34 @@ class NucleoTest {
         assertTrue(n.isEmpty())
     }
 
+    @Test fun `la firma auditada y la propia dan lo mismo`() {
+        assertTrue(Bip340.auditada)
+        repeat(5) {
+            val d = java.math.BigInteger(250, Vinculo.azar) + java.math.BigInteger.ONE; val m = Bip340.sha256(byteArrayOf(it.toByte())); val x = ByteArray(32) { 7 }
+            assertEquals(Bip340.publicaPropia(d).hex(), Bip340.publica(d).hex()); assertEquals(Bip340.firmarPropia(d, m, x).hex(), Bip340.firmar(d, m, x).hex())
+        }
+    }
+
+    /** Dos teléfonos en la misma máquina, con una red que pierde un paquete de cada tres. */
+    private fun intercambio(tamA: Int, tamB: Int, perder: Boolean, conDireccion: Boolean = true): Pair<List<ByteArray?>, List<Conexion>> {
+        val lo = java.net.InetAddress.getLoopbackAddress(); val azar = java.util.Random(3)
+        class Red : DatagramSocket(0, lo) { override fun send(p: DatagramPacket) { if (!perder || synchronized(azar) { azar.nextInt(3) } != 0) super.send(p) } }
+        val sa = Red(); val sb = Red(); val a = ByteArray(tamA) { (it * 7).toByte() }; val b = ByteArray(tamB) { (it * 3).toByte() }
+        val llegadas = arrayOfNulls<ByteArray>(2); val r = arrayOfNulls<Conexion>(2); val fin = System.currentTimeMillis() + if (conDireccion) 12_000 else 700
+        val t = listOf(
+            kotlin.concurrent.thread { r[0] = Directo.intercambiar(v, Rol.ENVIA, 5, sa, listOf(InetSocketAddress(lo, sb.localPort)), fin, a) { llegadas[0] = it } },
+            kotlin.concurrent.thread { r[1] = Directo.intercambiar(if (conDireccion) Vinculo(codigo) else Vinculo(Vinculo.nuevoCodigo()), Rol.RECIBE, 5, sb, listOf(InetSocketAddress(lo, sa.localPort)), fin, b) { llegadas[1] = it } })
+        t.forEach { it.join() }; sa.close(); sb.close()
+        if (conDireccion) { assertTrue(b.contentEquals(llegadas[0])); assertTrue(a.contentEquals(llegadas[1])) }
+        return llegadas.toList() to r.map { it!! }
+    }
+
+    @Test fun `directo pasa mensajes grandes aunque se pierdan paquetes`() {
+        val (_, r) = intercambio(30_500, 900, perder = true); assertTrue(r.all { it.ok }, r.map { it.detalle }.toString())
+        val (_, q) = intercambio(64_000, 1, perder = false); assertTrue(q.all { it.ok })
+        val (l, x) = intercambio(500, 500, perder = false, conDireccion = false); assertTrue(l.all { it == null } && x.none { it.ok }, "con otras claves no pasa nada")
+    }
+
     @Test fun `resumen`() {
         val r = Registro(File.createTempFile("reg", ".jsonl")).also { it.borrar() }
         val h = 3_600_000L

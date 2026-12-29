@@ -30,7 +30,9 @@ class Evento(privada: BigInteger, tipo: Int, etiquetas: List<List<String>>, cont
 class Respuesta(val servidor: String, val ok: Boolean, val detalle: String)
 
 /** Mensaje ya descifrado que vino del buzón. */
-class Mensaje(val servidor: String, val id: String, val creado: Long, val cuerpo: JSONObject)
+class Mensaje(val servidor: String, val id: String, val creado: Long, val bytes: ByteArray) {
+    val cuerpo: JSONObject by lazy { JSONObject(String(bytes).trim()) }
+}
 
 /**
  * Conexión con varios servidores públicos a la vez. Cada paquete va cerrado con la clave del
@@ -38,7 +40,7 @@ class Mensaje(val servidor: String, val id: String, val creado: Long, val cuerpo
  * clave de destino, la hora, el tamaño y la conexión.
  */
 class Buzon(
-    private val v: Vinculo, private val yo: Rol, private val servidores: List<String> = SERVIDORES,
+    private val v: Llaves, private val yo: Rol, private val servidores: List<String> = SERVIDORES,
     private val alRecibir: (Mensaje) -> Unit = {},
 ) : AutoCloseable {
     private val conexiones = ConcurrentHashMap<String, Conexion>()
@@ -55,11 +57,15 @@ class Buzon(
     /** Deja el mensaje en todos los servidores y devuelve qué contestó cada uno. */
     fun publicar(cuerpo: JSONObject, espera: Long = 8000, venceEnDias: Int = 14): List<Respuesta> {
         val claro = cuerpo.toString().toByteArray()
-        val relleno = claro.copyOf(maxOf(TAMANIO, claro.size)).also { it.fill(' '.code.toByte(), claro.size, it.size) }
+        return publicar(claro.copyOf(maxOf(TAMANIO, claro.size)).also { it.fill(' '.code.toByte(), claro.size, it.size) }, espera, venceEnDias)
+    }
+
+    /** Deja [claro], cerrado con las claves del vínculo. El relleno hasta un tamaño fijo es de quien llama. */
+    fun publicar(claro: ByteArray, espera: Long = 8000, venceEnDias: Int = 60): List<Respuesta> {
         val ahora = System.currentTimeMillis() / 1000
         val una = BigInteger(248, Vinculo.azar) + BigInteger.ONE
         val e = Evento(una, TIPO, listOf(listOf("p", v.publica(yo.otro)), listOf("expiration", (ahora + venceEnDias * 86400L).toString())),
-            Base64.getEncoder().encodeToString(v.cifrar("buzon", relleno)), ahora)
+            Base64.getEncoder().encodeToString(v.cifrar("buzon", claro)), ahora)
         val esperas = conexiones.values.map { it to it.enviar(e) }
         val fin = System.nanoTime() + espera * 1_000_000
         return esperas.map { (c, p) ->
@@ -139,7 +145,7 @@ class Buzon(
                     val e = m.getJSONObject(2)
                     val datos = try { Base64.getDecoder().decode(e.getString("content")) } catch (x: IllegalArgumentException) { return }
                     val claro = v.abrir("buzon", datos) ?: return
-                    alRecibir(Mensaje(servidor, e.getString("id"), e.getLong("created_at"), JSONObject(String(claro).trim())))
+                    alRecibir(Mensaje(servidor, e.getString("id"), e.getLong("created_at"), claro))
                 }
                 "EOSE" -> { lectura = "ok"; leido.countDown() }
                 "CLOSED" -> {

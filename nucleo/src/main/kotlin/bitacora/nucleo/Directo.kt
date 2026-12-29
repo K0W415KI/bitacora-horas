@@ -32,7 +32,7 @@ object Directo {
      * Los dos teléfonos mandan sondas a la vez hacia las direcciones del otro. Cuenta como conexión
      * solo si las sondas llegaron en los dos sentidos.
      */
-    fun sondear(v: Vinculo, yo: Rol, ronda: Long, s: DatagramSocket, destinos: Collection<InetSocketAddress>, hastaMs: Long, reloj: () -> Long = System::currentTimeMillis): Conexion {
+    fun sondear(v: Llaves, yo: Rol, ronda: Long, s: DatagramSocket, destinos: Collection<InetSocketAddress>, hastaMs: Long, reloj: () -> Long = System::currentTimeMillis): Conexion {
         val inicio = reloj()
         val a = LinkedHashSet(destinos)
         if (a.isEmpty()) return Conexion(false, 0, "", "no había una dirección del otro teléfono")
@@ -61,6 +61,55 @@ object Directo {
             enviados == 0 -> "el teléfono no tiene salida hacia esa dirección"
             vio -> "llegó en un solo sentido"
             else -> "no llegó ninguna respuesta"
+        })
+    }
+
+    private const val TROZO = 1000
+
+    /**
+     * Encuentra al otro teléfono igual que [sondear] y, con la misma conexión, los dos se pasan un
+     * mensaje ya cerrado. Va en trozos numerados que se repiten hasta que el otro confirma haberlos
+     * recibido. [mio] puede medir hasta 64 trozos. [alRecibir] recibe el mensaje completo del otro.
+     * El resultado es bueno solo si los dos mensajes llegaron enteros.
+     */
+    fun intercambiar(v: Llaves, yo: Rol, ronda: Long, s: DatagramSocket, destinos: Collection<InetSocketAddress>, hastaMs: Long, mio: ByteArray,
+                     reloj: () -> Long = System::currentTimeMillis, alRecibir: (ByteArray) -> Unit): Conexion {
+        val inicio = reloj(); val a = LinkedHashSet(destinos)
+        if (a.isEmpty()) return Conexion(false, 0, "", "no había una dirección del otro teléfono")
+        val trozos = mio.toList().chunked(TROZO).map { it.toByteArray() }
+        require(trozos.size in 1..64) { "El mensaje es demasiado grande para este camino" }
+        var vio = false; var familia = ""; var enviados = 0; var suTotal = 0; var recibidos = 0L; var confirmados = 0L; var completo = false; var camino: InetSocketAddress? = null
+        val suyos = HashMap<Int, ByteArray>()
+        fun todos(n: Int) = if (n == 64) -1L else (1L shl n) - 1
+        // Encabezado: ronda, quién, cuántos trozos mando, cuáles recibí (un bit por trozo), si me falta algo, y qué trozo viene.
+        fun mandar(i: Int) {
+            val t = if (i < 0) ByteArray(0) else trozos[i]
+            val m = v.cifrar("sonda", ByteBuffer.allocate(20 + t.size).putLong(ronda).put(yo.ordinal.toByte()).put(trozos.size.toByte()).putLong(recibidos).put(if (vio) 1 else 0).put(i.toByte()).put(t).array())
+            (camino?.let { listOf(it) } ?: a).forEach { d -> try { s.send(DatagramPacket(m, m.size, d)); enviados++ } catch (e: IOException) { /* sin ruta para esa familia */ } }
+        }
+        fun tanda() { if (!vio) mandar(-1) else trozos.indices.filter { confirmados and (1L shl it) == 0L }.take(12).ifEmpty { listOf(-1) }.forEach(::mandar) }
+        val b = ByteArray(1500); s.soTimeout = 80; var proximo = 0L; var despedida = 0
+        while (reloj() < hastaMs) {
+            if (reloj() >= proximo) { tanda(); proximo = reloj() + 200; if (completo && confirmados == todos(trozos.size) && ++despedida > 5) break }
+            val p = DatagramPacket(b, b.size)
+            try { s.receive(p) } catch (e: SocketTimeoutException) { continue } catch (e: IOException) { continue }
+            val r = v.abrir("sonda", b.copyOf(p.length))?.takeIf { it.size >= 20 }?.let { ByteBuffer.wrap(it) } ?: continue
+            if (r.long != ronda || r.get().toInt() != yo.otro.ordinal) continue
+            val total = r.get().toInt(); val tiene = r.long; val elVio = r.get().toInt() == 1; val i = r.get().toInt()
+            if (!vio) { vio = true; familia = if (p.address is Inet4Address) "IPv4" else "IPv6"; proximo = 0 }
+            if (elVio && camino == null) camino = p.socketAddress as InetSocketAddress
+            if (camino == null) a.add(p.socketAddress as InetSocketAddress)
+            confirmados = confirmados or tiene
+            if (total in 1..64) suTotal = total
+            if (i in 0 until suTotal && suyos[i] == null) {
+                suyos[i] = ByteArray(r.remaining()).also { r.get(it) }; recibidos = recibidos or (1L shl i)
+                if (suyos.size == suTotal) { completo = true; alRecibir((0 until suTotal).map { suyos.getValue(it) }.fold(ByteArray(0)) { x, y -> x + y }); proximo = 0 }
+            }
+        }
+        val ok = completo && confirmados == todos(trozos.size)
+        return Conexion(ok, reloj() - inicio, familia, when {
+            ok -> ""; enviados == 0 -> "el teléfono no tiene salida hacia esa dirección"
+            completo -> "llegó lo del otro, pero no confirmó lo propio"; vio -> "se cortó antes de terminar"; else -> "no llegó ninguna respuesta"
         })
     }
 

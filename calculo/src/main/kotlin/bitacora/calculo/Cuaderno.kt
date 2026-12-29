@@ -30,6 +30,13 @@ object Textos {
         return if (r != 0) (if (h != 0) "$h h " else "") + "$r min" else "$h h"
     }
 
+    /** «$ 4.918,66». */
+    fun plata(n: Double, decimales: Int = 0): String = (if (n < 0) "- " else "") + "$ " +
+        String.format(java.util.Locale("es", "AR"), "%,.${decimales}f", abs(n))
+
+    fun numero(n: Double): String = java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols(java.util.Locale("es", "AR"))).format(n)
+    fun dia(semana: Int): String = DIAS[semana - 1]
+
     private val QUE_PASO = mapOf(Tipo.FERIADO to "Fue feriado", Tipo.ENFERMA to "Falté por enfermedad", Tipo.VACACIONES to "Estuve de vacaciones", Tipo.NOVINO to "No trabajé")
     fun quePaso(t: Tipo): String = QUE_PASO[t] ?: ""
 
@@ -39,6 +46,16 @@ object Textos {
     fun detalle(d: Dia): String = when {
         d.tipo != Tipo.TRABAJO -> quePaso(d.tipo)
         !Calculo.completo(d) -> tramos(d, "Llegaste") + ". Falta la salida"
+        else -> tramos(d, "")
+    }
+
+    private val QUE_PASO_OTRO = mapOf(Tipo.FERIADO to "Feriado", Tipo.ENFERMA to "Enfermedad", Tipo.VACACIONES to "Vacaciones", Tipo.NOVINO to "No trabajó")
+
+    /** El mismo día contado a quien paga. */
+    fun detalleOtro(d: Dia?): String = when {
+        d == null -> "sin anotar"
+        d.tipo != Tipo.TRABAJO -> QUE_PASO_OTRO[d.tipo] ?: ""
+        !Calculo.completo(d) -> tramos(d, "Llegó") + ". Falta la salida"
         else -> tramos(d, "")
     }
 
@@ -62,13 +79,13 @@ class NoSePuede(mensaje: String) : Exception(mensaje)
  * también: vuelve a anotar el día como estaba. Las horas las cambia solo quien trabaja.
  * [alGuardar] se llama después de cada cambio.
  */
-class Cuaderno(val libro: Libro, private val alGuardar: (Libro) -> Unit = {}) {
+class Cuaderno(val libro: Libro, private val dudosa: () -> Boolean = { false }, private val alGuardar: (Libro) -> Unit = {}) {
     private var previo: Pair<String, Dia?>? = null
     val sePuedeDeshacer: Boolean get() = previo != null
 
     private fun poner(d: Dia, ahora: Long) {
         val antes = libro.vigente(d.fecha)
-        try { libro.anotar(d, ahora) } catch (e: IllegalArgumentException) { throw NoSePuede(e.message ?: "No se pudo anotar.") } catch (e: java.time.DateTimeException) { throw NoSePuede("La fecha no es válida.") }
+        try { libro.anotar(d, ahora, dudosa()) } catch (e: IllegalArgumentException) { throw NoSePuede(e.message ?: "No se pudo anotar.") } catch (e: java.time.DateTimeException) { throw NoSePuede("La fecha no es válida.") }
         previo = d.fecha to antes; alGuardar(libro)
     }
 
@@ -142,7 +159,7 @@ class Cuaderno(val libro: Libro, private val alGuardar: (Libro) -> Unit = {}) {
 
     fun borrar(fecha: String, ahora: Long): Hecho {
         val antes = dia(fecha) ?: throw NoSePuede("Ese día no está anotado.")
-        libro.borrar(fecha, ahora); previo = fecha to antes; alGuardar(libro)
+        libro.borrar(fecha, ahora, dudosa()); previo = fecha to antes; alGuardar(libro)
         return Hecho("Borramos el ${Textos.bajo(fecha)}.", "Recuperar ese día")
     }
 

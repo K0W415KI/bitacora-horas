@@ -9,17 +9,20 @@ import java.security.MessageDigest
  * Un renglón del libro. Nunca se cambia ni se borra: una corrección es otro asiento para la misma
  * fecha, y borrar un día es un asiento con [dia] en null. Cada uno lleva la huella del anterior,
  * así que no se puede sacar ni reordenar uno sin que se note.
- * [firma] queda vacía hasta la etapa de vinculación: ahí la pone la clave del teléfono de quien trabaja.
+ * No hace falta firmar cada uno: al enviar, el teléfono de quien trabaja firma la última huella,
+ * y esa huella cubre a todos los anteriores.
+ * [dudosa]: al anotarlo, el reloj del teléfono había cambiado. No bloquea nada; se muestra «hora a revisar».
  */
-data class Asiento(val n: Int, val anterior: String, val creado: Long, val fecha: String, val dia: Dia?, val firma: String = "") {
-    /** Lo que se firma y se encadena: todo menos la firma. */
+data class Asiento(val n: Int, val anterior: String, val creado: Long, val fecha: String, val dia: Dia?, val dudosa: Boolean = false) {
+    /** Lo que se encadena. */
     val texto: String get() = "$n|$anterior|$creado|$fecha|" + (dia?.let { d ->
         d.tipo.name + "|" + d.tramos.joinToString(",") { it.entra + "-" + (it.sale ?: "") } + "|" + d.horas + (if (d.noRecuerda) "|no recuerda" else "")
-    } ?: "borrado")
+    } ?: "borrado") + (if (dudosa) "|dudosa" else "")
 
     val huella: String get() = MessageDigest.getInstance("SHA-256").digest(texto.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
-    fun json(): String = JSONObject().put("n", n).put("a", anterior).put("c", creado).put("f", fecha).put("s", firma).also { j ->
+    fun json(): String = JSONObject().put("n", n).put("a", anterior).put("c", creado).put("f", fecha).also { j ->
+        if (dudosa) j.put("du", true)
         if (dia != null) j.put("t", dia.tipo.name).put("h", dia.horas).put("nr", dia.noRecuerda).put("x", JSONArray(dia.tramos.map { JSONArray().put(it.entra).put(it.sale ?: "") }))
     }.toString()
 
@@ -30,7 +33,7 @@ data class Asiento(val n: Int, val anterior: String, val creado: Long, val fecha
                 val dia = if (!has("t")) null else Dia(f, Tipo.valueOf(getString("t")), optJSONArray("x").let { x ->
                     if (x == null) emptyList() else (0 until x.length()).map { i -> x.getJSONArray(i).let { Tramo(it.getString(0), it.getString(1).ifEmpty { null }) } }
                 }, optDouble("h", 0.0), optBoolean("nr"))
-                Asiento(getInt("n"), getString("a"), getLong("c"), f, dia, optString("s"))
+                Asiento(getInt("n"), getString("a"), getLong("c"), f, dia, optBoolean("du"))
             }
         } catch (e: JSONException) { null } catch (e: IllegalArgumentException) { null }
     }
@@ -46,17 +49,18 @@ class Libro(asientos: List<Asiento> = emptyList()) {
 
     init { asientos.forEach { require(aceptar(it)) { "El asiento ${it.n} no encadena con el anterior" } } }
 
-    private val ultima: String get() = lista.lastOrNull()?.huella ?: ""
+    /** La huella del último asiento. Firmarla es firmar todo el libro. */
+    val ultima: String get() = lista.lastOrNull()?.huella ?: ""
 
     /** Anota o corrige un día. Devuelve el asiento nuevo. */
-    fun anotar(dia: Dia, ahora: Long): Asiento {
+    fun anotar(dia: Dia, ahora: Long, dudosa: Boolean = false): Asiento {
         validar(dia)
-        return Asiento(lista.size + 1, ultima, ahora, dia.fecha, dia).also { lista += it }
+        return Asiento(lista.size + 1, ultima, ahora, dia.fecha, dia, dudosa).also { lista += it }
     }
 
-    fun borrar(fecha: String, ahora: Long): Asiento {
+    fun borrar(fecha: String, ahora: Long, dudosa: Boolean = false): Asiento {
         require(vigente(fecha) != null) { "Ese día no está anotado." }
-        return Asiento(lista.size + 1, ultima, ahora, fecha, null).also { lista += it }
+        return Asiento(lista.size + 1, ultima, ahora, fecha, null, dudosa).also { lista += it }
     }
 
     /** Para la copia del otro teléfono: suma el asiento solo si es el que sigue. Repetir uno ya recibido no falla. */
@@ -75,6 +79,27 @@ class Libro(asientos: List<Asiento> = emptyList()) {
     /** Todo lo que se anotó para esa fecha, en orden. El historial no se borra. */
     fun historial(fecha: String): List<Asiento> = lista.filter { it.fecha == fecha }
     fun corregido(fecha: String): Boolean = historial(fecha).size > 1
+
+    /**
+     * El número del último asiento que quien paga tiene que revisar, o 0. Marcar la llegada y la salida
+     * en el día no es una corrección; sí lo es anotar o cambiar un día más tarde, o tocar una entrada
+     * que ya estaba completa.
+     */
+    fun correccion(fecha: String, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): Int {
+        val h = historial(fecha); var ultimo = 0
+        h.forEachIndexed { i, a ->
+            val tarde = java.time.Instant.ofEpochMilli(a.creado).atZone(zona).toLocalDate().toString() > fecha
+            val antes = h.getOrNull(i - 1)?.dia
+            val cerrados = antes?.tramos?.filter { it.sale != null } ?: emptyList()
+            val toca = antes != null && a.dia != antes && (a.dia == null || antes.tipo != a.dia.tipo || cerrados != a.dia.tramos.take(cerrados.size))
+            if (tarde || toca) ultimo = a.n
+        }
+        return ultimo
+    }
+
+    /** Cómo estaba ese día antes del asiento [n]. */
+    fun antesDe(fecha: String, n: Int): Dia? = lista.lastOrNull { it.fecha == fecha && it.n < n }?.dia
+    fun dudosa(fecha: String): Boolean = lista.lastOrNull { it.fecha == fecha }?.dudosa ?: false
 
     /** Recorre la cadena entera. false si alguien tocó, sacó o reordenó un asiento. */
     fun integro(): Boolean { var h = ""; return lista.withIndex().all { (i, a) -> (a.n == i + 1 && a.anterior == h).also { h = a.huella } } }
