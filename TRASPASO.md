@@ -18,7 +18,7 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 | Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Compila. Lint: 0 errores. **Pasan 4 pruebas** en un Android simulado (Robolectric): primer uso de cada papel, resumen y compartir, aviso fijo de la jornada |
 | `calculo/`: cálculo del mes, controles de la escala y libro de registros (etapa 2 del plan) | Compila. **Pasan sus 7 pruebas**. Da lo mismo que el prototipo, al centavo, en 300 meses inventados y 27 controles de escala |
 | `calculo/Cuaderno.kt`: lo que puede hacer quien trabaja (llegar, irse, volver, corregir, día olvidado, «no me acuerdo», deshacer) | **Pasan 7 pruebas más** (14 en el módulo) |
-| `app/`: la app, por ahora solo la pantalla de quien trabaja (etapa 3). Guarda en el teléfono, no se conecta con nada | Compila. Lint: 0 errores. **Pasan 10 pruebas** en Android simulado: las siete tareas tocando la pantalla, y una que guarda imágenes en `docs/pantallas/` |
+| `app/`: la app, por ahora solo la pantalla de quien trabaja (etapa 3). Guarda en el teléfono, no se conecta con nada | Compila. Lint: 0 errores. **Pasan 11 pruebas** en Android simulado: las siete tareas tocando la pantalla, con la comprobación de que nada necesita scroll, y una que guarda imágenes en `docs/pantallas/` |
 | APK de prueba | Se genera: `prueba/build/outputs/apk/debug/prueba-debug.apk` (1,5 MB) |
 | `docs/PRUEBA.md`: pasos para instalar y hacer la prueba | Escrito |
 
@@ -27,7 +27,7 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 ## Comandos
 
 ```
-sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 13 + 14 + 4 + 10 pruebas
+sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 13 + 14 + 4 + 11 pruebas
 sh gradlew :prueba:assembleDebug :app:assembleDebug  # deja prueba/build/outputs/apk/debug/prueba-debug.apk y app/build/outputs/apk/debug/app-debug.apk
 sh gradlew :prueba:lintDebug
 node docs/prueba-calculo.js
@@ -91,7 +91,8 @@ Pendiente de esta etapa, para cuando se junten las piezas:
 
 Paquete `bitacora.app`, sin permisos y sin bibliotecas de interfaz. El identificador `bitacora.horas` es provisorio: no se puede cambiar después de publicar, así que el dueño lo tiene que confirmar antes.
 
-- `MainActivity.kt`: la puerta («Llegué» / «Me voy»), «Llegué antes», «Volví a entrar», la pregunta amarilla de a una, «Mi mes» con «Corregir», «Me olvidé de anotar un día» y «Ayuda y ajustes». Las hojas ocupan toda la pantalla y siempre tienen «Volver».
+- `MainActivity.kt`: la pantalla principal tiene solo la puerta («Llegué» / «Me voy»), una franja de estado con deshacer, una franja amarilla de un renglón cuando falta una salida, y dos accesos: «Mi mes» y «Ayuda». Lo demás va en hojas que ocupan toda la pantalla y siempre tienen «Volver».
+- **Regla de diseño del dueño: si una pantalla tiene scroll, está mal.** No hay ninguna vista con scroll. «Mi mes» se ve de a una semana; la hora se elige sin teclado (sugeridas y botones ± 5 min y ± 1 h); los días para anotar van de a dos por renglón. `TareasTest` mide cada pantalla después de cada toque en un teléfono chico (360 x 640 dp) y falla si no entra. Toda pantalla nueva tiene que pasar por esa comprobación.
 - `PuertaView.kt`: el dibujo de la puerta, con las formas del prototipo.
 - `Datos.kt`: nombres (ninguno viene puesto) y el libro, en un archivo del teléfono. `Reloj` se puede reemplazar en las pruebas.
 

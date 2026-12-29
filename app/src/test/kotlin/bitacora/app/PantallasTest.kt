@@ -25,16 +25,15 @@ import java.time.LocalDateTime
 class PantallasTest {
     private fun vistas(v: View): List<View> = if (v is ViewGroup) (0 until v.childCount).flatMap { vistas(v.getChildAt(it)) } + v else listOf(v)
 
+    /** La pantalla tal como se ve en un teléfono de 360 x 760 dp, sin las barras del sistema. */
     private fun foto(a: MainActivity, nombre: String) {
         shadowOf(a.mainLooper).idle()
-        val raiz = a.findViewById<View>(android.R.id.content)
-        val ancho = 720
-        raiz.measure(View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        val contenido = (raiz as ViewGroup).getChildAt(0).let { (it as ViewGroup).getChildAt(0) }
-        contenido.measure(View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        contenido.layout(0, 0, ancho, contenido.measuredHeight)
-        val b = Bitmap.createBitmap(ancho, maxOf(1, contenido.measuredHeight), Bitmap.Config.ARGB_8888)
-        Canvas(b).apply { drawColor(android.graphics.Color.WHITE); contenido.draw(this) }
+        val col = ((a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
+        val ancho = 720; val alto = (760 - 72) * 2
+        col.measure(View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(alto, View.MeasureSpec.EXACTLY))
+        col.layout(0, 0, ancho, alto)
+        val b = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply { drawColor(android.graphics.Color.WHITE); col.draw(this) }
         val carpeta = File("build/pantallas").apply { mkdirs() }
         FileOutputStream(File(carpeta, "$nombre.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue(File(carpeta, "$nombre.png").length() > 1000)
@@ -46,10 +45,14 @@ class PantallasTest {
         Reloj.ahora = { LocalDateTime.parse("2026-12-14T08:00:00") }
         Datos(ctx).apply { miNombre = "Ana"; suNombre = "Pablo"; cuaderno.llegar("2026-12-09", "08:00", 1); cuaderno.anotarDia("2026-12-11", "08:10", "12:40", "2026-12-14", "08:00", 2) }
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        fun tocar(t: String) { vistas(a.window.decorView).filterIsInstance<Button>().first { it.text.toString() == t }.performClick() }
+        fun tocar(t: String) { vistas(a.window.decorView).filterIsInstance<Button>().let { l -> l.firstOrNull { it.text.toString() == t } ?: l.first { t in it.text } }.performClick() }
+        File("build/pantallas").deleteRecursively()
         foto(a, "1-afuera")
-        tocar("Llegué"); foto(a, "2-adentro")
-        tocar("Llegué antes"); foto(a, "3-hora")
-        tocar("Volver"); Reloj.ahora = { LocalDateTime.parse("2026-12-14T12:30:00") }; tocar("Me voy"); foto(a, "4-listo")
+        tocar("Contestar"); foto(a, "2-pregunta")
+        tocar("Otra hora"); foto(a, "3-hora")
+        tocar("Volver"); tocar("Llegué"); foto(a, "4-adentro")
+        Reloj.ahora = { LocalDateTime.parse("2026-12-14T12:30:00") }; tocar("Me voy"); foto(a, "5-listo")
+        tocar("Mi diciembre"); tocar("← Antes"); foto(a, "6-mi-mes")
+        tocar("Viernes 11"); foto(a, "7-corregir")
     }
 }

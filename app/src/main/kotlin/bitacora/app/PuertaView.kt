@@ -11,6 +11,7 @@ import android.view.View
 /**
  * El dibujo de la puerta. Afuera: pared salmón y puerta cerrada. Adentro: pared petróleo, puerta
  * abierta y luz prendida. Mismas formas que el prototipo, sobre una grilla de 360 por 214.
+ * Ocupa el lugar que le quede en la pantalla: el dibujo se achica para entrar, apoyado en el piso.
  */
 class PuertaView(c: Context) : View(c) {
     var abierta = false
@@ -19,11 +20,6 @@ class PuertaView(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val camino = Path()
     private val r = RectF()
-
-    override fun onMeasure(ancho: Int, alto: Int) {
-        val w = MeasureSpec.getSize(ancho)
-        setMeasuredDimension(w, minOf(w * 214 / 360, (260 * resources.displayMetrics.density).toInt()))
-    }
 
     private fun rect(c: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int, radio: Float = 0f) {
         p.color = color; r.set(x, y, x + w, y + h); c.drawRoundRect(r, radio, radio, p)

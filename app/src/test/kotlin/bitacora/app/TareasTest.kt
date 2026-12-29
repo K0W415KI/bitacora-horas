@@ -28,10 +28,11 @@ import java.time.LocalDateTime
 /**
  * Las siete tareas de quien trabaja, hechas tocando la pantalla en un Android simulado.
  * No reemplaza la prueba con una persona: confirma que cada camino existe, funciona y dice lo esperado.
+ * Después de cada toque revisa la regla de diseño: ninguna pantalla tiene scroll, tampoco en un teléfono chico.
  * Nombres y horas inventados.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") // un teléfono chico
 class TareasTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private lateinit var a: MainActivity
@@ -43,7 +44,18 @@ class TareasTest {
         Datos(ctx).apply { miNombre = "Ana"; suNombre = "Pablo" }
     }
 
-    private fun abrir() { a = Robolectric.buildActivity(MainActivity::class.java).setup().get() }
+    private fun abrir() { a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); sinScroll() }
+
+    /** Lo que se muestra tiene que entrar en 360 x 568 dp: una pantalla de 640 de alto menos las barras del sistema. */
+    private fun sinScroll() {
+        val todas = vistas(a.window.decorView)
+        assertTrue("Hay una vista con scroll", todas.none { it is android.widget.ScrollView || it is android.widget.HorizontalScrollView || it is android.widget.ListView })
+        val col = ((a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
+        col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val puerta = todas.any { it is PuertaView }
+        val tope = (568 - if (puerta) 130 else 0) * 2 // la puerta se estira: se le reservan al menos 130 dp
+        assertTrue("No entra sin scroll: necesita ${col.measuredHeight / 2} dp y hay ${tope / 2}. Se ve: ${textos()}", col.measuredHeight <= tope)
+    }
     private fun vistas(v: View): List<View> = if (v is ViewGroup) (0 until v.childCount).flatMap { vistas(v.getChildAt(it)) } + v else listOf(v)
     private fun textos(): List<String> = vistas(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }.filter { it.isNotEmpty() }
     private fun hay(parte: String) = assertTrue("Falta «$parte». Hay: ${textos()}", textos().any { parte in it })
@@ -51,9 +63,9 @@ class TareasTest {
     private fun tocar(texto: String) {
         val b = vistas(a.window.decorView).filterIsInstance<Button>().let { l -> l.firstOrNull { it.text.toString() == texto } ?: l.firstOrNull { texto in it.text } }
             ?: error("No hay un botón «$texto». Hay: ${textos()}")
-        b.performClick(); shadowOf(a.mainLooper).idle()
+        b.performClick(); shadowOf(a.mainLooper).idle(); sinScroll()
     }
-    private fun escribir(hora: String) { vistas(a.window.decorView).filterIsInstance<EditText>().single().setText(hora) }
+    private fun tocar(texto: String, veces: Int) = repeat(veces) { tocar(texto) }
     private fun guardado() = Libro.deLineas(File(ctx.filesDir, "libro.jsonl").readText())!!
     private val hoy = "2026-12-14"
 
@@ -69,41 +81,43 @@ class TareasTest {
 
     @Test fun `tareas 1 y 2 - marcar la llegada y la salida`() {
         abrir(); tocar("Llegué")
-        hay("Llegaste a las 08:00"); hay("Anotamos tu llegada: 08:00."); hay("Me voy"); hay("a Pablo le va a llegar solo")
+        hay("Llegaste a las 08:00"); hay("Anotamos tu llegada: 08:00."); hay("Me voy")
         son("12:25"); tocar("Me voy")
-        hay("✓ Hoy: 08:00 a 12:25"); hay("cuenta como 4 h 30 min"); hay("Mi diciembre"); hay("4 h 30 min"); noHay("Me voy")
+        hay("✓ Hoy: 08:00 a 12:25"); hay("cuenta como 4 h 30 min"); hay("Mi diciembre: 4 h 30 min"); noHay("Me voy")
         assertEquals("12:25", guardado().vigente(hoy)!!.tramos.single().sale)
-        abrir(); hay("✓ Hoy: 08:00 a 12:25") // al volver a abrir la app sigue todo
+        abrir(); hay("✓ Hoy: 08:00 a 12:25"); hay("Guardado en tu teléfono.") // al volver a abrir la app sigue todo
     }
 
     @Test fun `tarea 3 - llegue antes de lo que marque`() {
         son("08:20"); abrir(); tocar("Llegué"); tocar("Llegué antes")
-        hay("¿A qué hora llegaste?")
-        escribir("9"); tocar("Guardar"); hay("Esa hora todavía no pasó.")
-        escribir("ocho"); tocar("Guardar"); hay("Escribí la hora así: 8:30.")
-        escribir("8"); tocar("Guardar")
+        hay("¿A qué hora llegaste?"); hay("08:20")
+        tocar("+ 1 h"); tocar("Guardar"); hay("Esa hora todavía no pasó.")
+        tocar("− 1 h"); noHay("Esa hora todavía no pasó."); tocar("− 5 min", 4); tocar("Guardar")
         hay("Llegaste a las 08:00"); hay("Listo: llegaste a las 08:00.")
-        tocar("Llegué antes"); tocar("− 5 min"); tocar("Guardar"); hay("Llegaste a las 07:55")
+        assertTrue("la hora se elige sin teclado", vistas(a.window.decorView).none { it is EditText })
     }
 
     @Test fun `tarea 4 - completar una salida olvidada, de a una pregunta por vez`() {
         Datos(ctx).cuaderno.apply { llegar("2026-12-09", "08:00", 1); llegar("2026-12-11", "08:10", 2) }
         abrir()
-        hay("El miércoles 9 llegaste a las 08:00. ¿A qué hora te fuiste?"); hay("Después queda 1 más."); noHay("El viernes 11 llegaste")
+        hay("! Falta la salida del miércoles 9"); noHay("viernes 11")
+        tocar("Contestar"); hay("El miércoles 9 llegaste a las 08:00. ¿A qué hora te fuiste?"); hay("Después queda 1 más.")
         tocar("12:00")
-        hay("Listo: el miércoles 9 saliste a las 12:00."); hay("El viernes 11 llegaste a las 08:10. ¿A qué hora te fuiste?")
-        tocar("Otra hora"); escribir("7"); tocar("Guardar"); hay("Tiene que ser después de las 08:10, cuando llegaste.")
-        tocar("Volver"); tocar("No me acuerdo")
-        hay("No pasa nada. Queda pendiente para hablarlo."); hay("Queda para hablarlo con Pablo"); noHay("¿A qué hora te fuiste?")
+        hay("Listo: el miércoles 9 saliste a las 12:00."); hay("! Falta la salida del viernes 11")
+        tocar("Contestar"); tocar("Otra hora"); hay("El viernes 11, ¿a qué hora te fuiste?"); hay("12:10")
+        tocar("− 1 h", 5); tocar("Guardar"); hay("Tiene que ser después de las 08:10, cuando llegaste.")
+        tocar("Volver"); tocar("Contestar"); tocar("No me acuerdo")
+        hay("No pasa nada. Queda pendiente para hablarlo."); noHay("Falta la salida")
         assertTrue(guardado().vigente("2026-12-11")!!.noRecuerda)
     }
 
     @Test fun `tarea 5 - anotar un dia olvidado`() {
-        abrir(); tocar("Me olvidé de anotar un día")
+        abrir(); tocar("Mi diciembre"); hay("Esta semana no hay nada anotado."); tocar("Me olvidé de anotar un día")
         hay("¿Qué día fue?"); tocar("Viernes 11"); hay("Viernes 11: ¿qué anotamos?"); tocar("Trabajé")
-        hay("El viernes 11, ¿a qué hora llegaste?"); escribir("8"); tocar("Guardar")
+        hay("El viernes 11, ¿a qué hora llegaste?"); hay("08:00"); tocar("Guardar")
         hay("Llegaste a las 08:00. ¿A qué hora te fuiste?"); tocar("12:30"); tocar("Guardar")
-        hay("Anotado: viernes 11, 08:00 a 12:30."); hay("Viernes 11"); hay("4 h 30 min")
+        hay("Anotado: viernes 11, 08:00 a 12:30."); hay("Mi diciembre: 4 h 30 min")
+        tocar("Mi diciembre"); hay("Semana del 14 al 20"); tocar("← Antes"); hay("Semana del 7 al 13"); hay("Viernes 11 · 4 h 30 min · 08:00 a 12:30")
         tocar("Me olvidé de anotar un día"); noHay("Viernes 11"); tocar("Jueves 10"); tocar("Falté por enfermedad")
         hay("Anotado: jueves 10, falté por enfermedad.")
     }
@@ -113,15 +127,16 @@ class TareasTest {
         son("14:00"); tocar("Volví a entrar")
         hay("Llegaste a las 14:00"); hay("Anotamos que volviste: 14:00.")
         son("15:30"); tocar("Me voy"); hay("✓ Hoy: 08:00 a 12:00 y 14:00 a 15:30"); hay("5 h 30 min")
+        tocar("Mi diciembre"); tocar("Lunes 14"); hay("Llegada 08:00"); hay("Salida 12:00"); hay("Llegada 14:00"); hay("Salida 15:30")
     }
 
     @Test fun `tarea 7 - deshacer, corregir y borrar`() {
         abrir(); tocar("Llegué"); tocar("Borrar esta llegada")
         hay("Listo, quedó como antes."); hay("Son las 08:00"); assertNull(guardado().vigente(hoy))
         tocar("Llegué"); son("12:00"); tocar("Me voy")
-        son("13:00"); tocar("Corregir"); hay("Lunes 14"); tocar("Cambiar la salida: 12:00"); escribir("12.30"); tocar("Guardar")
+        son("13:00"); tocar("Mi diciembre"); tocar("Lunes 14 · 4 h · 08:00 a 12:00"); tocar("Salida 12:00"); tocar("+ 5 min", 6); tocar("Guardar")
         hay("✓ Hoy: 08:00 a 12:30")
-        tocar("Corregir"); tocar("Borrar este día"); hay("Borramos el lunes 14."); tocar("Recuperar ese día"); hay("✓ Hoy: 08:00 a 12:30")
+        tocar("Mi diciembre"); tocar("Lunes 14"); tocar("Borrar este día"); hay("Borramos el lunes 14."); tocar("Recuperar ese día"); hay("✓ Hoy: 08:00 a 12:30")
         val l = guardado()
         assertTrue(l.integro()); assertEquals(7, l.asientos.size) // nada se pierde: cada paso quedó anotado
     }
@@ -129,15 +144,28 @@ class TareasTest {
     @Test fun `si paso mucho mas que una jornada, pregunta a que hora se fue`() {
         abrir(); tocar("Llegué"); son("20:00"); tocar("Me voy")
         hay("Son las 20:00. ¿A qué hora te fuiste?"); hay("Llegaste a las 08:00.")
-        tocar("Me fui antes"); tocar("12:00"); tocar("Guardar")
-        hay("✓ Hoy: 08:00 a 12:00")
+        tocar("Me fui antes"); tocar("11:30"); tocar("Guardar")
+        hay("✓ Hoy: 08:00 a 11:30")
+    }
+
+    @Test fun `una semana llena y un dia con tres entradas entran sin scroll`() {
+        Datos(ctx).cuaderno.apply {
+            for (d in 7..13) anotarDia("2026-12-%02d".format(d), "08:05", "12:35", hoy, "08:00", d.toLong())
+            llegar("2026-12-12", "14:00", 20); cambiarHora("2026-12-12", 1, true, "15:00", hoy, "08:00", 21)
+            llegar("2026-12-12", "16:00", 22); cambiarHora("2026-12-12", 2, true, "17:10", hoy, "08:00", 23)
+        }
+        abrir(); tocar("Mi diciembre"); tocar("← Antes")
+        hay("Lunes 7"); hay("Domingo 13"); hay("Sábado 12 · 6 h 30 min · 08:05 a 12:35 y 14:00 a 15:00 y 16:00 a 17:10")
+        tocar("Sábado 12"); hay("Llegada 16:00"); hay("Salida 17:10"); hay("Borrar este día")
+        tocar("No trabajé ese día"); hay("Sábado 12: ¿qué anotamos?")
+        tocar("Volver"); tocar("Ayuda"); hay("No usa tu ubicación"); tocar("Cambiar los nombres"); hay("Los nombres")
     }
 
     @Test fun `copiar mis horas y cambio de dia`() {
-        abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy"); tocar("Ayuda y ajustes"); tocar("Copiar mis horas")
+        abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy"); tocar("Ayuda"); tocar("Copiar mis horas")
         val copiado = ctx.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
         assertEquals("Diciembre 2026\nLunes 14: 08:00 a 12:00. 4 h\nTotal: 4 h", copiado)
         son("08:05", dia = 15); abrir()
-        hay("Martes 15 de diciembre"); hay("Son las 08:05"); hay("Llegué"); hay("Lunes 14"); assertEquals("Lunes 14", Textos.largo(hoy))
+        hay("Martes 15 de diciembre"); hay("Son las 08:05"); hay("Llegué"); hay("Mi diciembre: 4 h"); assertEquals("Lunes 14", Textos.largo(hoy))
     }
 }
