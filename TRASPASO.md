@@ -15,7 +15,7 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 | Parte | Estado |
 |---|---|
 | `nucleo/`: vínculo, cifrado, firma, buzón, red local, conexión directa, registro, resumen, paquete del encuentro y calendario de rondas | Compila. **Pasan sus 13 pruebas** en computadora |
-| Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Compila. Lint: 0 errores. **Pasan 4 pruebas** en un Android simulado (Robolectric): primer uso de cada papel, resumen y compartir, aviso fijo de la jornada |
+| Módulo Android `prueba/`: pantalla, Bluetooth, servicio de la jornada, tareas en segundo plano, pruebas de buzón e internet directo | Compila. Lint: 0 errores. **Pasan 5 pruebas** en un Android simulado (Robolectric): primer uso de cada papel, resumen y compartir, aviso fijo de la jornada, y una que guarda imágenes en `docs/pantallas/prueba/`. Tampoco tiene scroll: se mide igual que la app |
 | `calculo/`: cálculo del mes, controles de la escala y libro de registros (etapa 2 del plan) | Compila. **Pasan sus 7 pruebas**. Da lo mismo que el prototipo, al centavo, en 300 meses inventados y 27 controles de escala |
 | `calculo/Cuaderno.kt`: lo que puede hacer quien trabaja (llegar, irse, volver, corregir, día olvidado, «no me acuerdo», deshacer) | **Pasan 7 pruebas más** (14 en el módulo) |
 | `app/`: la app, por ahora solo la pantalla de quien trabaja (etapa 3). Guarda en el teléfono, no se conecta con nada | Compila. Lint: 0 errores. **Pasan 11 pruebas** en Android simulado: las siete tareas tocando la pantalla, con la comprobación de que nada necesita scroll, y una que guarda imágenes en `docs/pantallas/` |
@@ -27,7 +27,7 @@ Reglas fijas del dueño: sin servidor propio; sin WhatsApp; sin un teléfono ext
 ## Comandos
 
 ```
-sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 13 + 14 + 4 + 11 pruebas
+sh gradlew :nucleo:test :calculo:test :prueba:testDebugUnitTest :app:testDebugUnitTest   # 13 + 14 + 5 + 11 pruebas
 sh gradlew :prueba:assembleDebug :app:assembleDebug  # deja prueba/build/outputs/apk/debug/prueba-debug.apk y app/build/outputs/apk/debug/app-debug.apk
 sh gradlew :prueba:lintDebug
 node docs/prueba-calculo.js
@@ -47,7 +47,7 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 Paquete `bitacora.prueba`, minSdk 26, targetSdk 35, sin servicios de Google ni bibliotecas de interfaz.
 
-- `MainActivity.kt`: elegir papel, código, aceptar el buzón, y la pantalla de cada teléfono con el resumen.
+- `MainActivity.kt`: elegir papel, código, aceptar el buzón y la pantalla de cada teléfono. Sin scroll: la principal tiene lo de todos los días, y «Otras pruebas» y «Resumen» son hojas aparte. El resumen es un renglón por camino; tocarlo muestra el detalle. Los textos de estado ocupan el lugar que queda y se cortan si no entran, con lo más urgente primero.
 - `Jornada.kt`: servicio en primer plano `connectedDevice`. «Llegué» lo inicia; «Me voy» deja un aviso en el buzón y sigue 5 minutos. Se cierra solo a las 14 horas.
 - `Ble.kt`: `Periferico` (anuncio y GATT del que envía) y `Central` (conecta, lee el paquete, escribe el acuse).
 - `Recepcion.kt`: `Escaneo` con `PendingIntent` y filtro por UUID, en dos variantes (normal y por tandas de 10 s); `Receptor`; `Encuentro` (Bluetooth y después WiFi); `Tarea` cada 15 minutos con `JobScheduler`; permisos.

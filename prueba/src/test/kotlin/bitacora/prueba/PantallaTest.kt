@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 
 /** Abre la app en un Android simulado. No prueba Bluetooth ni red: solo que las pantallas y el servicio no se caen. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w360dp-h640dp-xhdpi") // un teléfono chico
 class PantallaTest {
     private val c: Context get() = RuntimeEnvironment.getApplication()
 
@@ -38,9 +38,19 @@ class PantallaTest {
     private fun textos(a: Activity): List<String> = vistas(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
     private fun tocar(a: Activity, parte: String) {
         val b = vistas(a.window.decorView).filterIsInstance<Button>().firstOrNull { parte in it.text } ?: error("No hay un botón con «$parte». Hay: ${textos(a)}")
-        b.performClick(); shadowOf(a.mainLooper).idle()
+        b.performClick(); shadowOf(a.mainLooper).idle(); sinScroll(a)
     }
-    private fun abrir(): MainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+    private fun abrir(): MainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get().also { sinScroll(it) }
+
+    /** Regla de diseño: nada tiene scroll, y todo entra en 360 x 568 dp (una pantalla de 640 de alto menos las barras). */
+    private fun sinScroll(a: Activity) {
+        assertTrue("Hay una vista con scroll", vistas(a.window.decorView).none { it is android.widget.ScrollView || it is android.widget.ListView })
+        val col = ((a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
+        col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        // Los textos elásticos se cortan solos; se les reservan 3 renglones, y 110 dp al botón grande.
+        val reserva = vistas(col).sumOf { v -> val p = v.layoutParams; if (p is android.widget.LinearLayout.LayoutParams && p.weight > 0 && p.height == 0) (if (v is Button) 110 else if (v is TextView) 66 else 0) - v.measuredHeight / 2 else 0 }
+        assertTrue("No entra sin scroll: necesita ${col.measuredHeight / 2 + reserva} dp y hay 568. Se ve: ${textos(a)}", col.measuredHeight / 2 + reserva <= 568)
+    }
 
     @Test fun `primer uso del telefono que envia`() {
         val a = abrir()
@@ -50,8 +60,12 @@ class PantallaTest {
         tocar(a, "Usar el buzón")
         assertEquals(true, Estado.buzon(c))
         val t = textos(a)
-        assertTrue(t.contains("Llegué")); assertTrue(t.contains(Vinculo.legible(Estado.codigo(c)!!)))
-        assertTrue("el resumen dice qué falta", t.any { it == "Falta" })
+        assertTrue(t.contains("Llegué")); assertTrue(t.any { Vinculo.legible(Estado.codigo(c)!!) in it })
+        tocar(a, "Resumen"); assertTrue("el resumen dice qué falta", textos(a).any { it == "Falta · Buzón cifrado" })
+        tocar(a, "Lo último que pasó"); tocar(a, "Volver"); tocar(a, "Volver"); tocar(a, "Otras pruebas")
+        assertTrue(textos(a).containsAll(listOf("Probar el buzón: dejar 20 envíos", "Probar internet directo", "Medir la batería sin el aviso", "Empezar de nuevo")))
+        tocar(a, "Medir la batería"); assertTrue(textos(a).any { "Medición empezada" in it }); tocar(a, "Terminar la medición")
+        tocar(a, "Volver"); assertTrue(textos(a).contains("Llegué"))
     }
 
     @Test fun `el telefono que recibe rechaza un codigo mal escrito y acepta el bueno`() {
@@ -66,6 +80,7 @@ class PantallaTest {
         tocar(a, "Seguir sin buzón")
         assertEquals(false, Estado.buzon(c))
         assertTrue(textos(a).contains("Teléfono que recibe"))
+        tocar(a, "Otras pruebas"); assertTrue(textos(a).any { "Búsqueda Bluetooth: normal" in it })
         tocar(a, "Probar internet directo")
         assertTrue("sin buzón no se puede coordinar", textos(a).any { "necesita el buzón" in it })
     }
@@ -75,9 +90,11 @@ class PantallaTest {
         Estado.recibido(c, 1, "por Bluetooth. Jornada 1, sigue trabajando")
         Estado.anotar(c, Intento(System.currentTimeMillis(), Camino.BLUETOOTH, true, 2300, sola = true, apagada = true, jornada = 1, red = "búsqueda normal"))
         val a = abrir()
+        assertTrue(textos(a).any { "Último dato recibido" in it })
+        tocar(a, "Resumen"); tocar(a, "Falta · Bluetooth")
         val t = textos(a)
         assertTrue(t.toString(), t.any { "Llegó solo en 1 de 1 jornada, 1 con la pantalla apagada" in it })
-        tocar(a, "Compartir el resumen")
+        tocar(a, "Volver"); tocar(a, "Compartir")
         val enviado = shadowOf(a).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!.getStringExtra(Intent.EXTRA_TEXT)!!
         assertTrue(enviado, "Teléfono que recibe" in enviado && "Bluetooth" in enviado)
         assertFalse("el resumen no lleva direcciones", Regex("""\d+\.\d+\.\d+\.\d+""").containsMatchIn(enviado))
