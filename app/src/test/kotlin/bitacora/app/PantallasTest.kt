@@ -38,7 +38,7 @@ class PantallasTest : Base() {
         t.cuaderno.apply { llegar("2026-12-09", "08:00", ms("2026-12-09", 8)); anotarDia("2026-12-02", "08:00", "12:30", hoy, "08:00", ms("2026-12-02")); anotarDia("2026-12-04", "08:10", "12:40", hoy, "08:00", ms("2026-12-04")); anotarDia("2026-12-07", "08:00", "12:30", hoy, "08:00", ms("2026-12-07")); anotarDia("2026-12-11", "08:10", "12:40", hoy, "08:00", ms("2026-12-12")) }
         pasar(p, t); pasar(t, p); pasar(p, t)
         abrir(t); foto("t1-afuera"); tocar("Contestar"); foto("t2-pregunta"); tocar("Otra hora"); foto("t3-hora"); tocar("Volver", "Llegué"); foto("t4-adentro"); son("12:30"); tocar("Me voy"); foto("t5-listo")
-        tocar("Mi diciembre", "←"); foto("t6-mi-mes"); tocar("Volver", "Ayuda"); foto("t7-ayuda"); tocar("Cómo se calcula"); foto("t8-calculo")
+        tocar("Mi diciembre", "←"); foto("t6-mi-mes"); tocar("Volver", "Ajustes"); foto("t7-ajustes"); tocar("La app"); foto("t9-la-app"); tocar("Volver", "Cómo se calcula"); foto("t8-calculo")
         pasar(t, p); pasar(p, t); abrir(p); foto("p1-principal"); tocar("Revisar"); foto("p2-revisar"); tocar("Volver", "De dónde sale"); foto("p3-detalle"); tocar("Volver", "Día por día", "←"); foto("p4-dias")
         tocar("Volver", "Ajustes"); foto("p5-ajustes"); tocar("Valor hora"); foto("p6-valor"); tocar("Cargar un valor a mano", "Escribir el valor nuevo"); foto("p7-numero"); tocar("Volver", "Volver", "Volver", "Días habituales"); foto("p8-habituales")
         val n = Datos.nuevo(ctx, bitacora.nucleo.Rol.ENVIA, "Ana", "Eva"); abrir(n); tocar("Vincular con el teléfono de Eva"); foto("v1-buzon"); tocar("Usar el buzón"); foto("v2-codigo")

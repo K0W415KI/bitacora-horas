@@ -21,8 +21,8 @@ import kotlin.concurrent.thread
  * último redirige a su etiqueta (`v0.4`) y ahí está el APK. No se manda ningún dato. Android solo acepta la
  * actualización si está firmada con la misma clave que la instalada, así que un APK ajeno no puede entrar.
  *
- * La primera vez la persona toca «Actualizar» y confirma. Desde entonces la app figura como su propio instalador y,
- * en Android 12 y posteriores, se actualiza sola cuando nadie está trabajando, por WiFi y con la pantalla apagada.
+ * La app avisa y la persona toca «Actualizar». No se instala sola: aunque Android lo permita, Google Play Protect abre
+ * un cartel con cada versión nueva (visto en los dos teléfonos, también con la pantalla apagada), y sin contexto confunde.
  */
 object Version {
     private const val RELEASES = "https://github.com/K0W415KI/bitacora-horas/releases"
@@ -74,31 +74,36 @@ object Version {
         val t = System.currentTimeMillis(); if (dePlay(c) || t - p(c).getLong("t", 0) < CADA || !Red.hay(c)) return
         val u = fuente.ultima() ?: return
         p(c).edit().putLong("t", t).putString("nueva", u).apply()
-        if (disponible(c) != null) Handler(Looper.getMainLooper()).post { Sincro.alCambiar?.invoke() }
+        if (disponible(c) == null) return
+        Handler(Looper.getMainLooper()).post { Sincro.alCambiar?.invoke() }
+        // Un solo aviso por versión, y ninguno si la app está a la vista: ahí ya aparece en la pantalla.
+        if (!Sincro.aLaVista && p(c).getString("avisada", null) != u) { p(c).edit().putString("avisada", u).apply(); Avisos.version(c, "Hay una versión nueva", "Tocá para actualizar la app. Tus horas quedan como están.", true) }
     }
 
-    /** Con la app cerrada: la instala sin molestar, solo si Android deja hacerlo sin preguntar. */
-    fun sola(c: Context) {
-        val v = disponible(c) ?: return
-        val puede = Build.VERSION.SDK_INT >= 31 && instalador(c) == c.packageName && c.packageManager.canRequestPackageInstalls()
-        if (!puede || molesta(c) || Red.wifi(c) == null || System.currentTimeMillis() - p(c).getLong("solaT", 0) < CADA) return
-        p(c).edit().putLong("solaT", System.currentTimeMillis()).apply(); traer(c, v, { !molesta(c) }) { }
+    /** El botón «Buscar»: pregunta ahora. [listo] recibe si se pudo saber, en el hilo de la pantalla. */
+    fun buscar(c: Context, listo: (Boolean) -> Unit) {
+        val ap = c.applicationContext; val h = Handler(Looper.getMainLooper())
+        thread(name = "version") { val u = fuente.ultima(); if (u != null) p(ap).edit().putLong("t", System.currentTimeMillis()).putString("nueva", u).putString("avisada", u).apply(); h.post { listo(u != null) } }
     }
-    /** Instalar cierra la app: no se hace en plena jornada. Y con la pantalla prendida Play Protect puede abrir un cartel encima de lo que la persona esté haciendo. */
-    fun molesta(c: Context) = c.getSystemService(android.os.PowerManager::class.java).isInteractive || Sincro.aLaVista || Jornada.activa.isNotEmpty() || Datos.vinculos(c).any { it.trabajando }
+
+    /** La primera vez que se abre después de actualizarse devuelve el número nuevo. */
+    fun recienActualizada(c: Context): String? {
+        val antes = p(c).getString("vista", null); val hoy = actual(c); if (antes != hoy) p(c).edit().putString("vista", hoy).apply()
+        Avisos.quitarVersion(c); return hoy.takeIf { antes != null && esNueva(hoy, antes) }
+    }
 
     /** Lo que hace el botón «Actualizar». [avance] y [falla] llegan en el hilo de la pantalla. */
     fun actualizar(c: Context, avance: (Int) -> Unit, falla: (String) -> Unit) {
         val v = disponible(c) ?: return; val ap = c.applicationContext; val h = Handler(Looper.getMainLooper()); alFallar = { x -> h.post { falla(x) } }
-        thread(name = "version") { val e = traer(ap, v, { true }) { x -> h.post { avance(x) } }; if (e != null) h.post { falla(e) } }
+        thread(name = "version") { val e = traer(ap, v) { x -> h.post { avance(x) } }; if (e != null) h.post { falla(e) } }
     }
 
     /** Baja e instala. Devuelve qué salió mal, o null si Android ya la tiene. */
-    private fun traer(c: Context, v: String, seguir: () -> Boolean, avance: (Int) -> Unit): String? {
+    private fun traer(c: Context, v: String, avance: (Int) -> Unit): String? {
         if (!ocupado.compareAndSet(false, true)) return "Ya se está bajando."
         val f = File(c.cacheDir, APK)
         return try {
-            if (!fuente.bajar(v, f, avance)) "No se pudo bajar. Probá de nuevo con buena conexión." else { if (seguir()) instalar(c, f); null }
+            if (!fuente.bajar(v, f, avance)) "No se pudo bajar. Probá de nuevo con buena conexión." else { instalar(c, f); null }
         } catch (e: IOException) { "No se pudo instalar. Fijate si queda lugar en el teléfono." } catch (e: RuntimeException) { "Android no dejó instalarla." } finally { f.delete(); ocupado.set(false) }
     }
 

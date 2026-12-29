@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     val trabaja by lazy { Trabaja(this) }
     val paga by lazy { Paga(this) }
     val ajustes by lazy { Ajustes(this) }
+    val app by lazy { LaApp(this) }
 
     var aviso = ""; var deshacer = ""
     /** Qué hacer con «atrás». null en la pantalla principal. */
@@ -46,8 +47,10 @@ class MainActivity : Activity() {
     /** El vínculo que se está mirando. */
     val v: Vinculo get() = Datos.elegido(this)!!
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); abrir(intent); inicio() }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); abrir(i); inicio() }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); irAVersion(intent) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); abrir(i); inicio(); irAVersion(i) }
+    /** Al tocar el aviso «Hay una versión nueva». */
+    private fun irAVersion(i: Intent?) { if (i?.getBooleanExtra("version", false) == true && Datos.elegido(this) != null && Version.disponible(this) != null) versionNueva() }
     private fun abrir(i: Intent?) { Datos.conId(this, i?.getStringExtra("v"))?.let { Datos.elegir(this, it) } }
 
     override fun onResume() {
@@ -92,15 +95,16 @@ class MainActivity : Activity() {
     fun grilla(col: LinearLayout, opciones: List<View>, arriba: Int = 14) = opciones.chunked(2).forEachIndexed { i, par -> col.addView(k.fila(*par.toTypedArray(), arriba = if (i == 0) arriba else 8)) }
 
     /** Hay una versión nueva. Una sola pantalla: si falta el permiso, el mismo botón lleva a darlo. */
-    fun versionNueva() {
-        val col = hoja("Hay una versión nueva", "Tus horas y tus ajustes quedan como están."); val nota = k.texto("", 16f, 500, arriba = 16); var bajando = false
+    fun versionNueva(volver: () -> Unit = { inicio() }) {
+        val col = hoja("Hay una versión nueva", "Tus horas y tus ajustes quedan como están.", volver); val nota = k.texto("", 16f, 500, arriba = 16); var bajando = false
         fun permitida() = packageManager.canRequestPackageInstalls()
         if (!permitida()) nota.text = "La primera vez, Android pide un permiso: prendé «Permitir», volvé acá y tocá «Actualizar» otra vez."
+        else nota.text = "Si Google Play Protect pide analizar la app, aceptá y esperá.\n\nLa app se cierra sola, y un aviso te dice cuándo quedó lista."
         col.addView(nota)
         pie(col, k.boton("Actualizar") {
             if (bajando) return@boton
             if (!permitida()) try { startActivity(Version.permiso(this)) } catch (e: android.content.ActivityNotFoundException) { ajustesDelTelefono() }
-            else { bajando = true; nota.text = "Bajando…"; Version.actualizar(this, { x -> nota.text = if (x < 100) "Bajando… $x%" else "Lista. Si Android o Play Protect preguntan, aceptá. La app se cierra: volvé a abrirla." }) { x -> bajando = false; nota.text = x } }
+            else { bajando = true; nota.text = "Bajando…"; Version.actualizar(this, { x -> nota.text = if (x < 100) "Bajando… $x%" else "Instalando. Si Google Play Protect pide analizar la app, aceptá y esperá.\n\nLa app se cierra sola, y un aviso te dice cuándo quedó lista." }) { x -> bajando = false; nota.text = x } }
         })
     }
     fun faltaVersion(): Falta? = Version.disponible(this)?.let { Falta("Hay una versión nueva", "Ver") { versionNueva() } }

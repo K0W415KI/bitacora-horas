@@ -35,7 +35,7 @@ Mientras la app no esté en Google Play, los dos teléfonos consultan varias vec
 
 ## Cómo se borra
 
-En «Ayuda» o «Ajustes», «Dejar de usar» borra ese vínculo del teléfono. Al desinstalar la app se borra todo lo de ese teléfono. La otra persona conserva su copia: es el registro de las dos partes.
+En «Ajustes», «Más», «Dejar de usar» borra ese vínculo del teléfono. Al desinstalar la app se borra todo lo de ese teléfono. La otra persona conserva su copia: es el registro de las dos partes.
 
 ## Fuentes y alcance
 

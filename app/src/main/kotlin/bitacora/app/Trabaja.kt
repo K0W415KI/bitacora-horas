@@ -116,7 +116,7 @@ class Trabaja(private val a: MainActivity) {
         amarillo(base, faltas(hoy))
         base.addView(k.fila(
             k.boton(k.dosRenglones("Mi ${Textos.mes(hoy)}", resumenDelMes(hoy.take(7))), Estilo.TONAL) { miMes(hoy) }.apply { layoutParams = k.parte(peso = 2.4f); textSize = 15f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; contentDescription = "Mi ${Textos.mes(hoy)}: ${resumenDelMes(hoy.take(7))}" },
-            k.boton("Ayuda", Estilo.TONAL) { ayuda() }, arriba = 12))
+            k.boton("Ajustes", Estilo.TONAL) { ajustes() }, arriba = 12))
         col.addView(base)
     }
 
@@ -286,19 +286,28 @@ class Trabaja(private val a: MainActivity) {
         col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { a.inicio() }, k.boton("Borrar este día", Estilo.PELIGRO) { a.hacer { synchronized(v.nodo) { c.borrar(f, Reloj.ms()) } } }))
     }
 
-    // Ayuda
+    // Ajustes
 
-    fun ayuda() {
-        val col = a.hoja("Ayuda"); val n = v.nodo; val nota = k.texto("", 16f, 500, Paleta.verde, 8)
-        a.grilla(col, listOfNotNull(
-            if (v.casa != null && veMonto) k.opcion("Cómo se calcula", "mi pago") { calculo() } else null,
-            k.opcion("Mis datos", "") { misDatos() },
+    fun ajustes() {
+        val col = a.hoja("Ajustes"); val n = v.nodo; val recordar = Datos.marca(a, "recordar")
+        listOfNotNull(
+            if (v.casa != null && veMonto) k.ajuste("Cómo se calcula mi pago", "") { calculo() } else null,
+            k.ajuste("Recordar la salida", if (recordar) "sí" else "no") { Datos.marca(a, "recordar", !recordar); ajustes() },
+            k.ajuste("Buzón", if (v.casa?.buzon == false) "apagado por ${v.otro}" else if (n.estado.buzonMio) "encendido" else "apagado") { buzon() },
+            k.ajuste("Nombres", "${v.yo} y ${v.otro}") { a.alta.pedirTextos("Los nombres", listOfNotNull("Tu nombre" to v.yo, if (v.casa == null) "Nombre de quien te paga" to v.otro else null), { ajustes() }) { t -> v.yo = t[0]; if (t.size > 1) v.otro = t[1]; a.inicio() } },
+            k.ajuste("Mis datos", "quién los ve") { misDatos() },
+            k.ajuste("Más", "copiar, casas, teléfono…") { mas() },
+            a.app.renglon(),
+        ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
+        a.pie(col)
+    }
+
+    private fun mas() {
+        val col = a.hoja("Más") { ajustes() }; val nota = k.texto("", 16f, 500, Paleta.verde, 8)
+        a.grilla(col, listOf(
             k.opcion("Copiar", "mis horas") { copiar(); nota.text = "Copiado. Lo podés pegar donde quieras." },
-            if (n.vinculado) k.opcion("Pasar mis horas", "con un código") { a.alta.conCodigo { ayuda() } } else k.opcion("Vincular con", v.otro) { a.alta.buzon { a.alta.vincular() } },
-            k.opcion("Buzón", if (v.casa?.buzon == false) "apagado por ${v.otro}" else if (n.estado.buzonMio) "encendido" else "apagado") { buzon() },
-            k.opcion("Recordar la salida", if (Datos.marca(a, "recordar")) "sí" else "no") { Datos.marca(a, "recordar", !Datos.marca(a, "recordar")); ayuda() },
+            if (v.nodo.vinculado) k.opcion("Pasar mis horas", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.alta.buzon { a.alta.vincular() } },
             k.opcion("Cambié", "de teléfono") { cambie() },
-            k.opcion("Los nombres", "") { a.alta.pedirTextos("Los nombres", listOfNotNull("Tu nombre" to v.yo, if (v.casa == null) "Nombre de quien te paga" to v.otro else null), { ayuda() }) { t -> v.yo = t[0]; if (t.size > 1) v.otro = t[1]; a.inicio() } },
             k.opcion("Agregar", "otra casa") { a.alta.agregar() },
             k.opcion("Dejar de usar", v.titulo) { dejarCasa() },
         ))
@@ -306,7 +315,7 @@ class Trabaja(private val a: MainActivity) {
     }
 
     private fun calculo() {
-        val casa = v.casa!!; val mes = Reloj.mes(); val r = casa.reglasDe(mes); val l = v.cuentas!!.liquidar(mes); val col = a.hoja("Cómo se calcula mi pago") { ayuda() }
+        val casa = v.casa!!; val mes = Reloj.mes(); val r = casa.reglasDe(mes); val l = v.cuentas!!.liquidar(mes); val col = a.hoja("Cómo se calcula mi pago") { ajustes() }
         col.addView(k.dato("Valor de la hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)).apply { layoutParams = k.ancho(14) })
         casa.minimo()?.let { col.addView(k.dato("Mínimo de ARCA, ${Textos.mes("${casa.ultimaEscala}-01")}", Textos.plata(it, 2))) }
         col.addView(k.dato("Categoría", casa.acuerdo.categoria.nombre)); col.addView(k.dato("Modalidad", if (casa.acuerdo.conRetiro) "con retiro" else "sin retiro"))
@@ -317,7 +326,7 @@ class Trabaja(private val a: MainActivity) {
         a.pie(col)
     }
     private fun misDatos() {
-        val col = a.hoja("Mis datos") { ayuda() }
+        val col = a.hoja("Mis datos") { ajustes() }
         col.addView(k.tarjeta().apply {
             layoutParams = k.ancho(16); addView(k.texto("Solo los ven vos y ${v.otro}", 17f, 600, arriba = 0))
             addView(k.texto("La app guarda tus días y horas en este teléfono. No usa tu ubicación, tus contactos ni tus fotos. Cada casa ve únicamente sus horas.", 16f, color = Paleta.suave, arriba = 6))
@@ -326,17 +335,17 @@ class Trabaja(private val a: MainActivity) {
         col.addView(k.texto("Lo que anotás no se borra: si corregís un día, queda guardado también cómo estaba antes.", 16f, color = Paleta.suave, arriba = 10)); a.pie(col)
     }
     private fun buzon() {
-        val col = a.hoja("El buzón") { ayuda() }; val si = v.nodo.estado.buzonMio; col.addView(k.tarjeta().apply { layoutParams = k.ancho(14); addView(k.texto(QUE_ES_EL_BUZON, 16f, arriba = 0)) })
+        val col = a.hoja("El buzón") { ajustes() }; val si = v.nodo.estado.buzonMio; col.addView(k.tarjeta().apply { layoutParams = k.ancho(14); addView(k.texto(QUE_ES_EL_BUZON, 16f, arriba = 0)) })
         if (v.casa?.buzon == false) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que por ahora no se usa.", 16f, 500))
-        a.pie(col, k.boton(if (si) "Dejar de usar el buzón" else "Usar el buzón", if (si) Estilo.TONAL else Estilo.PRINCIPAL) { v.nodo.buzonMio(!si); Sincro.cambio(a, v); ayuda() })
+        a.pie(col, k.boton(if (si) "Dejar de usar el buzón" else "Usar el buzón", if (si) Estilo.TONAL else Estilo.PRINCIPAL) { v.nodo.buzonMio(!si); Sincro.cambio(a, v); ajustes() })
     }
     private fun cambie() {
-        val col = a.hoja("Teléfono nuevo") { ayuda() }
+        val col = a.hoja("Teléfono nuevo") { mas() }
         col.addView(k.texto("Si vos cambiás de teléfono: instalá la app en el nuevo y vinculalo otra vez con ${v.otro}. Te devuelve tus horas desde su copia. Solo se pierde lo que todavía no le había llegado."))
         col.addView(k.texto("Si cambió ${v.otro}: vinculalos de nuevo desde acá. Le vuelven tus horas y los valores.", arriba = 12))
         a.pie(col, k.boton("Vincular de nuevo") { a.alta.vincular() })
     }
-    private fun dejarCasa() = a.confirmar("¿Dejar de usar ${v.titulo}?", "Se borran de este teléfono tus horas de esa casa y el vínculo. ${if (v.nodo.pendiente) "Todavía hay cosas que a ${v.otro} no le llegaron. " else ""}Si querés guardarlas, copialas antes.", "Borrar de este teléfono", { ayuda() }) {
+    private fun dejarCasa() = a.confirmar("¿Dejar de usar ${v.titulo}?", "Se borran de este teléfono tus horas de esa casa y el vínculo. ${if (v.nodo.pendiente) "Todavía hay cosas que a ${v.otro} no le llegaron. " else ""}Si querés guardarlas, copialas antes.", "Borrar de este teléfono", { mas() }) {
         Datos.quitar(a, v); a.aviso = ""; a.inicio()
     }
     private fun copiar() {

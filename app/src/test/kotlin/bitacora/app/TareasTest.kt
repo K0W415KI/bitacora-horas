@@ -113,11 +113,11 @@ class TareasTest : Base() {
         hay("Lunes 7"); hay("Domingo 13"); hay("08:05 a 12:35 y 14:00 a 15:00 y 16:00 a 17:10"); hay("6 h 30 min")
         tocar("Sábado 12"); hay("Llegada\n16:00"); hay("Salida\n17:10"); hay("Borrar este día")
         tocar("No trabajé ese día"); hay("Sábado 12: ¿qué anotamos?")
-        tocar("Volver"); tocar("Ayuda", "Mis datos"); hay("No usa tu ubicación"); tocar("Volver", "Los nombres"); hay("Nombre de quien te paga")
+        tocar("Volver"); tocar("Ajustes", "Mis datos"); hay("No usa tu ubicación"); tocar("Volver", "Nombres"); hay("Nombre de quien te paga")
     }
 
     @Test fun `copiar mis horas y cambio de dia`() {
-        abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy"); tocar("Ayuda"); tocar("Copiar")
+        abrir(); tocar("Llegué"); son("12:00"); tocar("Me voy"); tocar("Ajustes", "Más"); tocar("Copiar")
         val copiado = ctx.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
         assertEquals("Diciembre 2026\nLunes 14: 08:00 a 12:00, 4 h\nTotal: 4 h", copiado)
         son("08:05", dia = 15); abrir()
@@ -139,7 +139,7 @@ class TareasTest : Base() {
 
     @Test @Config(qualifiers = "w360dp-h640dp-night-xhdpi") fun `de noche la pantalla usa los colores oscuros y todo sigue entrando`() {
         abrir(); assertTrue(bitacora.ui.Paleta.oscuro)
-        tocar("Llegué"); tocar("Llegué antes"); tocar("Guardar"); son("12:00"); tocar("Me voy"); tocar("Mi diciembre"); tocar("Lunes 14"); tocar("Volver"); tocar("Ayuda")
+        tocar("Llegué"); tocar("Llegué antes"); tocar("Guardar"); son("12:00"); tocar("Me voy"); tocar("Mi diciembre"); tocar("Lunes 14"); tocar("Volver"); tocar("Ajustes")
         hay("Mis datos")
     }
 }

@@ -48,7 +48,7 @@ Las dos pantallas y la vinculación primero; después cada camino **solo**, apag
 | 5 | Bluetooth, app cerrada y pantalla apagada | Igual, con `input keyevent KEYCODE_SLEEP` en los dos. Salir con el botón de inicio, nunca con `force-stop`: Android deja de despertarla | Llega solo. Anotar cuánto tarda |
 | 6 | Buzón | Solo buzón. Anotar algo con el otro en modo avión y después darle internet | «por el buzón cifrado» |
 | 7 | Internet directo | Solo directo; uno en datos móviles y el otro en WiFi, y los dos en datos. Se intenta cada 3 minutos y hace falta un encuentro previo para tener la dirección | «por internet, directo». Para las 20 rondas del plan, la app `prueba` |
-| 8 | Código en pantalla | Los dos en modo avión, Ayuda, «Pasar mis horas» | Llega sin red |
+| 8 | Código en pantalla | Los dos en modo avión, Ajustes, «Más», «Pasar mis horas» | Llega sin red |
 | 9 | Preguntas, correcciones, cierre, PDF | Con datos inventados | Lo que dice cada lado coincide |
 | 10 | Reposo | `dumpsys battery unplug`, `dumpsys deviceidle force-idle`, y repetir 5 y 6 | Llega, aunque tarde. Al terminar, **siempre**: `dumpsys deviceidle unforce` y `dumpsys battery reset` |
 

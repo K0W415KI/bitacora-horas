@@ -73,8 +73,8 @@ class PagaTest : Base() {
         tocar("Feriados", "enero →"); hay("Año Nuevo"); tocar("← diciembre", "Navidad", "Es un puente"); assertTrue(p.casa!!.feriados["2026-12-25"]!!.puente); tocar("Navidad", "Quitar"); assertFalse("2026-12-25" in p.casa!!.feriados); tocar("Volver")
         tocar("Cómo pasan los datos", "2. Bluetooth", "Servidores"); hay("nos.lol", "De repuesto: relay.damus.io"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver"); assertFalse(p.casa!!.bluetooth); assertTrue("los caminos no son parte de la cuenta", p.casa!!.historial.none { "Bluetooth" in it })
         tocar("Cómo se calcula", "Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Antigüedad", "Volver", "Volver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
-        tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Actualización", "Volver", "Nombres"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
-        pasar(p, t); abrir(t); noHay("$"); hay("Mi diciembre"); tocar("Ayuda", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Cambié", "Volver", "Recordar la salida"); hay("sí")
+        tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Escala y feriados", "Volver", "Nombres"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
+        pasar(p, t); abrir(t); noHay("$"); hay("Mi diciembre"); tocar("Ajustes", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Más", "Cambié", "Volver", "Volver", "Recordar la salida"); hay("sí")
     }
 
     private fun escala(f: Double): Escala = bitacora.calculo.Escalas.INICIAL.mapValues { (_, p) -> Par(p.conRetiro?.let { bitacora.calculo.Calculo.r2(it * f) }, p.sinRetiro?.let { bitacora.calculo.Calculo.r2(it * f) }) }
@@ -106,7 +106,7 @@ class PagaTest : Base() {
     @Test fun `pasar con la camara y cambiar de telefono`() {
         val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:00"); val j = Cuadros.Junta(); var b: ByteArray? = null
         for (x in Cuadros.partir(t.nodo.llaves!!.cifrar("paquete", Sincro.mensaje(ctx, t)))) { assertEquals(x, leerQr(x)); b = j.sumar(x) ?: b }; Sincro.llego(ctx, p, p.nodo.llaves!!.abrir("paquete", b!!)!!, "un código en pantalla"); assertEquals(1, p.nodo.libro.dias().size)
-        assertEquals(t.nodo.invitacion("Ana").texto(), leerQr(t.nodo.invitacion("Ana").texto())); abrir(t); tocar("Ayuda", "Pasar mis horas", "Mostrar el mío"); hay("Que Pablo lo escanee")
+        assertEquals(t.nodo.invitacion("Ana").texto(), leerQr(t.nodo.invitacion("Ana").texto())); abrir(t); tocar("Ajustes", "Más", "Pasar mis horas", "Mostrar el mío"); hay("Que Pablo lo escanee")
         // Pablo reinstala: arranca sin valores y le vuelven.
         val p2 = pagador(null); assertNull(p2.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo")); pasar(p, t); assertNull(p2.nodo.vincular(t.nodo.invitacion("Ana").texto(), "Pablo")); abrir(p2); hay("Esperando los datos de Ana")
         assertNull(t.nodo.vincular(p2.nodo.invitacion("Pablo").texto(), "Ana")); pasar(p2, t); pasar(t, p2); abrir(p2); hay("A pagar con lo recibido"); assertEquals(1, p2.nodo.libro.dias().size)
@@ -167,10 +167,14 @@ class PagaTest : Base() {
         ctx.getSharedPreferences("version", 0).edit().putString("nueva", "0.1").commit(); assertNull("una más vieja no se ofrece", Version.disponible(ctx))
     }
 
-    @Test fun `no se actualiza sola con la pantalla prendida ni en plena jornada`() {
-        val luz = org.robolectric.Shadows.shadowOf(ctx.getSystemService(android.os.PowerManager::class.java)); val (t, _) = par()
-        luz.turnScreenOn(true); assertTrue(Version.molesta(ctx)); luz.turnScreenOn(false); assertFalse(Version.molesta(ctx))
-        t.cuaderno.llegar(hoy, "08:00", ms(hoy, 8)); assertTrue("en plena jornada", Version.molesta(ctx))
+    @Test fun `la app dice su version, busca una nueva y confirma cuando se actualizo`() {
+        val (t, p) = par(); val esta = Version.actual(ctx)
+        for ((v, quien) in listOf(t to "Pablo", p to "Ana")) {
+            abrir(v); tocar("Ajustes", "La app"); hay("Bitácora de horas $esta", "Permisos", "Avisos", "Privacidad", "Buscar una versión nueva"); tocar("Privacidad"); hay("Solo los ven vos y $quien"); tocar("Volver", "Volver"); hay("versión $esta"); tocar("Volver")
+        }
+        ctx.getSharedPreferences("version", 0).edit().putString("nueva", "99.0").commit(); abrir(t); tocar("Ajustes"); hay("hay una versión nueva"); tocar("La app"); hay("Ya salió la versión 99.0."); tocar("Actualizar"); hay("Hay una versión nueva"); tocar("Volver"); hay("La app")
+        assertNull(Version.recienActualizada(ctx)); ctx.getSharedPreferences("version", 0).edit().putString("vista", "0.1").putString("nueva", esta).commit()
+        abrir(t); hay("Listo: ya tenés la versión $esta."); abrir(t); noHay("Listo: ya tenés")
     }
 
     @Test fun `guardar encima de lo que ya habia`() {

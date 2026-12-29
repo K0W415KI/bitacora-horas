@@ -106,6 +106,7 @@ class Receptor : BroadcastReceiver() {
                     Escaneo.REARMAR -> Escaneo.armar(ap)
                     Version.RESULTADO -> Version.resultado(ap, i)
                     Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                        if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Avisos.version(ap, "La app se actualizó", "Ya tenés la versión ${Version.actual(ap)}. Tocá para abrirla.", false)
                         Escaneo.armar(ap); Tarea.programar(ap); Datos.vinculos(ap).find { it.trabajando }?.let { Jornada.actualizar(ap, it) }
                     }
                 }
@@ -196,7 +197,6 @@ class Tarea : JobService() {
             // Lo directo va al final porque puede esperar su turno hasta tres minutos.
             l.firstOrNull { it.rol == Rol.RECIBE && seEspera(it) && ahora - it.nodo.estado.recibido > 60 * 60_000L && ahora - it.p.getLong("directoT", 0) > 55 * 60_000L }
                 ?.let { it.p.edit().putLong("directoT", ahora).apply(); Internet.probar(c, it) }
-            Version.sola(c) // lo último: si se instala, la app se cierra
         }
     }
 }

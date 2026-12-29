@@ -43,7 +43,8 @@ class Ajustes(private val a: MainActivity) {
             k.ajuste("Cómo se calcula", "recargos, viáticos…") { calculo() },
             k.ajuste("Cómo pasan los datos", "${caminosEnUso()} de 4") { caminos() },
             k.ajuste("Qué ve ${v.otro}", if (casa.veMonto) "horas y monto" else "solo horas") { v.configurar { c -> c.con(if (c.veMonto) "${c.trabaja} ve solo las horas." else "${c.trabaja} ve las horas y el monto.") { copy(veMonto = !veMonto) } }; menu() },
-            k.ajuste("Más", "nombres, historial…") { mas() },
+            // Juntos en un renglón: ocho no entran en un teléfono chico.
+            k.fila(k.opcion("Más", "nombres y otros") { mas() }, a.app.boton(), arriba = 8),
         ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(14); col.addView(x) }
         a.pie(col)
     }
@@ -69,7 +70,7 @@ class Ajustes(private val a: MainActivity) {
         a.grilla(col, listOf(k.opcion("Historial", "de cambios") { historial(0) }, k.opcion("Agregar", "otra persona") { a.alta.agregar() },
             if (v.nodo.vinculado) k.opcion("Pasar los datos", "con un código") { a.alta.conCodigo { mas() } } else k.opcion("Vincular con", v.otro) { a.alta.buzon { a.alta.vincular() } },
             k.opcion("${v.otro} cambió", "de teléfono") { val c = a.hoja("${v.otro} cambió de teléfono", "Con la app instalada en el teléfono nuevo, vinculalos otra vez. Le vuelven sus horas desde tu copia. El teléfono viejo deja de poder entrar.") { mas() }; a.pie(c, k.boton("Vincular el nuevo") { a.alta.vincular() }) },
-            k.opcion("Nombres", casa.nombre) { nombres() }, k.opcion("Actualización", if (casa.autoValor) "automática" else "a mano") { actualizacion() }, k.opcion("Dejar de usar", "con ${v.otro}") { quitar() }), 16)
+            k.opcion("Nombres", casa.nombre) { nombres() }, k.opcion("Escala y feriados", if (casa.autoValor) "automática" else "a mano") { actualizacion() }, k.opcion("Dejar de usar", "con ${v.otro}") { quitar() }), 16)
         col.addView(k.texto("${v.otro} ve los valores y el historial. Los valores salen de las escalas que publica ARCA. Esta app no pertenece a ARCA ni al Estado, y el cálculo es orientativo.", 15f, color = Paleta.suave, arriba = 16)); a.pie(col)
     }
     private fun quitar() = a.confirmar("¿Dejar de usar la app con ${v.otro}?", "Se borran de este teléfono sus horas, los cierres y los ajustes. Guardá antes los PDF que necesites. ${v.otro} conserva su copia.", "Borrar de este teléfono", { mas() }) { Datos.quitar(a, v); a.paga.mesVisto = ""; a.inicio() }
@@ -227,7 +228,7 @@ class Ajustes(private val a: MainActivity) {
     private fun quitarServidor() { val l = Servidores.lista(a); val col = a.hoja("¿Cuál quitar?", volver = ::servidores); a.grilla(col, l.take(12).map { s -> k.opcion(s.removePrefix("wss://"), "") { Servidores.cambiar(a, l - s); servidores() } }); a.pie(col) }
 
     private fun actualizacion() {
-        val c = casa; val col = a.hoja("Actualización automática", "Una vez por día se busca la escala nueva y los feriados. Todo cambio avisa y se puede volver atrás.", ::mas); val nota = k.texto(Actualizador.ultima(a), 15f, color = Paleta.suave, arriba = 14)
+        val c = casa; val col = a.hoja("Escala y feriados", "Una vez por día se busca la escala nueva y los feriados. Todo cambio avisa y se puede volver atrás.", ::mas); val nota = k.texto(Actualizador.ultima(a), 15f, color = Paleta.suave, arriba = 14)
         col.addView(k.opcion("Aplicar sola la escala nueva", if (c.autoValor) "sí" else "no") { v.configurar { it.con("Aplicar sola la escala: ${if (c.autoValor) "no" else "sí"}.") { copy(autoValor = !autoValor) } }; actualizacion() }.apply { layoutParams = k.ancho(16) })
         col.addView(k.opcion("Agregar solos los feriados nacionales", if (c.autoFeriados) "sí" else "no") { v.configurar { it.con("Agregar solos los feriados: ${if (c.autoFeriados) "no" else "sí"}.") { copy(autoFeriados = !autoFeriados) } }; actualizacion() })
         col.addView(k.opcion("Preguntarme si el aumento supera", n(c.salto) + "%") { numero("Preguntarme si el aumento supera", "", c.salto, "%", 50.0, 1.0, ::actualizacion) { x -> v.configurar { it.con("Tope de aumento sin preguntar: ${n(x)}%.") { copy(salto = x) } }; actualizacion() } })

@@ -20,6 +20,13 @@ object Avisos {
     fun abrir(c: Context, v: Vinculo?): PendingIntent = PendingIntent.getActivity(c, (v?.id ?: "").hashCode(), Intent(c, MainActivity::class.java).putExtra("v", v?.id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+    /** Sobre la app misma. Con [ir], al tocarlo se abre la pantalla para actualizar. */
+    fun version(c: Context, titulo: String, texto: String, ir: Boolean) {
+        canales(c); val abrir = PendingIntent.getActivity(c, 4, Intent(c, MainActivity::class.java).putExtra("version", ir).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        c.getSystemService(NotificationManager::class.java).notify("version", 5, Notification.Builder(c, NOVEDADES).setSmallIcon(R.drawable.ic_aviso).setContentTitle(titulo).setContentText(texto).setContentIntent(abrir).setAutoCancel(true).build())
+    }
+    fun quitarVersion(c: Context) = c.getSystemService(NotificationManager::class.java).cancel("version", 5)
+
     /** [clave] identifica el aviso: uno nuevo con la misma clave reemplaza al anterior. Con la app a la vista no hace falta. */
     fun mostrar(c: Context, v: Vinculo, clave: String, titulo: String, texto: String) {
         if (Sincro.aLaVista) return
