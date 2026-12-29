@@ -14,5 +14,6 @@ dependencyResolutionManagement { repositories {
 rootProject.name = "bitacora-horas"
 include(":nucleo")
 include(":calculo") // cálculo del mes, escala y libro de registros; sin pantallas
+include(":ui") // piezas de pantalla compartidas
 include(":app") // la app: por ahora, la pantalla de quien trabaja
 include(":prueba") // la app mínima de la prueba de conexión

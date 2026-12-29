@@ -11,11 +11,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import bitacora.calculo.Calculo
@@ -25,13 +27,17 @@ import bitacora.calculo.Hecho
 import bitacora.calculo.NoSePuede
 import bitacora.calculo.Textos
 import bitacora.calculo.Tipo
+import bitacora.ui.Estilo
+import bitacora.ui.Kit
+import bitacora.ui.Paleta
+import bitacora.ui.PuertaView
 import java.time.LocalDate
 
 /**
  * La pantalla de quien trabaja. Una sola cosa grande para tocar, la puerta, y abajo dos accesos.
  * Regla de diseño: ninguna pantalla tiene scroll. Lo que no entra va a una hoja aparte, que
- * ocupa toda la pantalla y siempre tiene «Volver». Las preguntas salen de a una, la hora se
- * elige sin teclado y cada paso se puede deshacer.
+ * ocupa toda la pantalla y siempre tiene «Volver» abajo, al alcance del pulgar. Las preguntas
+ * salen de a una, la hora se elige sin teclado y cada paso se puede deshacer.
  */
 class MainActivity : Activity() {
     private lateinit var datos: Datos
@@ -42,19 +48,12 @@ class MainActivity : Activity() {
     private var enHoja = false
     private var minutoPintado = -1
     private val tic = object : Runnable {
-        override fun run() { if (!enHoja && datos.miNombre.isNotEmpty() && Reloj.minutos() != minutoPintado) principal(); h.postDelayed(this, 15_000) }
+        override fun run() { if (!enHoja && datos.miNombre.isNotEmpty() && Reloj.minutos() != minutoPintado) principal(animar = false); h.postDelayed(this, 15_000) }
     }
 
-    private val petroleo = Color.parseColor("#0B4F56")
-    private val profundo = Color.parseColor("#0B3F45")
-    private val salmon = Color.parseColor("#F7BDA9")
-    private val sobreSalmon = Color.parseColor("#3A150B")
-    private val tinta = Color.parseColor("#10302F")
-    private val suave = Color.parseColor("#3F5856")
-    private val panel = Color.parseColor("#EEF5F4")
-    private val amarillo = Color.parseColor("#FFD76A")
-    private val sobreAmarillo = Color.parseColor("#3B2A00")
-    private val rojo = Color.parseColor("#A3210B")
+    private val k by lazy { Kit(this) }
+    /** Cómo quedó dibujada la puerta la última vez, para animar desde ahí. */
+    private var puerta = -1f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,62 +69,21 @@ class MainActivity : Activity() {
 
     // Piezas
 
-    private fun dp(n: Int): Int = (n * resources.displayMetrics.density).toInt()
-    private fun ancho(arriba: Int = 10) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(arriba) }
-    private fun parte(izquierda: Int = 0) = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(izquierda) }
-
-    private fun texto(s: String, sp: Float = 18f, negrita: Boolean = false, color: Int = tinta, arriba: Int = 8): TextView = TextView(this).apply {
-        text = s; textSize = sp; setTextColor(color); setLineSpacing(0f, 1.1f)
-        if (negrita) setTypeface(typeface, Typeface.BOLD)
-        layoutParams = ancho(arriba)
-    }
-
-    private fun boton(s: String, fondo: Int = petroleo, letra: Int = Color.WHITE, borde: Int? = null, alTocar: () -> Unit): Button = Button(this).apply {
-        text = s; textSize = 18f; isAllCaps = false; minHeight = dp(56); minimumHeight = dp(56); setPadding(dp(8), dp(6), dp(8), dp(6)); stateListAnimator = null
-        setTextColor(letra)
-        background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(fondo); if (borde != null) setStroke(dp(2), borde) }
-        layoutParams = ancho()
-        setOnClickListener { alTocar() }
-    }
-
-    private fun botonClaro(s: String, alTocar: () -> Unit): Button = boton(s, Color.WHITE, petroleo, petroleo, alTocar)
-
-    /** Un texto subrayado que se toca: para lo secundario. */
-    private fun enlace(s: String, color: Int = petroleo, alTocar: () -> Unit): Button = Button(this).apply {
-        text = s; textSize = 18f; isAllCaps = false; minHeight = dp(48); minimumHeight = dp(48); stateListAnimator = null; setBackgroundColor(Color.TRANSPARENT)
-        setTextColor(color); setTypeface(typeface, Typeface.BOLD); paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-        layoutParams = ancho(0)
-        setOnClickListener { alTocar() }
-    }
-
-    /** Varios botones repartidos en un renglón. */
-    private fun fila(vararg botones: View, arriba: Int = 10): LinearLayout = LinearLayout(this).apply {
-        layoutParams = ancho(arriba); gravity = Gravity.CENTER_VERTICAL
-        botones.forEachIndexed { i, b -> addView(b, parte(if (i == 0) 0 else 8)) }
-    }
-
-    private fun seccion(fondo: Int = Color.WHITE): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(12)); setBackgroundColor(fondo)
-    }
-
-    /** Todo el contenido va en una columna del alto de la pantalla. No hay scroll. */
-    private fun raiz(): LinearLayout {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
-        setContentView(FrameLayout(this).apply { fitsSystemWindows = true; setBackgroundColor(Color.WHITE); addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) })
-        return col
-    }
-
     /** Una hoja con un título, que ocupa toda la pantalla. Siempre se puede volver. */
     private fun hoja(titulo: String, detalle: String = ""): LinearLayout {
         enHoja = true
-        val col = seccion().apply { setPadding(dp(16), dp(18), dp(16), dp(16)) }
-        raiz().addView(col, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT))
-        col.addView(texto(titulo, 23f, true, arriba = 0))
-        if (detalle.isNotEmpty()) col.addView(texto(detalle, 17f, arriba = 4))
+        val col = k.pantalla()
+        col.addView(k.titulo(titulo))
+        if (detalle.isNotEmpty()) col.addView(k.texto(detalle, 16f, color = Paleta.suave, arriba = 6))
         return col
     }
 
-    private fun volver(col: LinearLayout) { if (datos.miNombre.isNotEmpty()) col.addView(botonClaro("Volver") { principal() }) }
+    /** Las acciones de una hoja van abajo, al alcance del pulgar. */
+    private fun pie(col: LinearLayout, vararg antes: View) {
+        col.addView(k.resorte())
+        antes.forEach { col.addView(it) }
+        if (datos.miNombre.isNotEmpty()) col.addView(k.boton("Volver", Estilo.TONAL) { principal() })
+    }
 
     private fun listo(r: Hecho) { aviso = r.aviso; deshacer = r.deshacer; principal() }
 
@@ -138,82 +96,121 @@ class MainActivity : Activity() {
     private fun fechaLarga(f: String) = "${Textos.largo(f)} de ${Textos.mes(f)}"
     private fun horasDelMes(hoy: String) = Textos.horas(c.delMes(hoy).sumOf { Calculo.horasDia(it, datos.redondeo) })
 
+    /** Dos renglones en un botón: arriba chico, abajo grande. */
+    private fun dosRenglones(arriba: String, abajo: String): CharSequence = SpannableString("$arriba\n$abajo").apply {
+        setSpan(RelativeSizeSpan(0.8f), 0, arriba.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(StyleSpan(Typeface.BOLD), arriba.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
     // Primer uso
 
     /** Corta y arriba, para que entre completa por encima del teclado. */
     private fun alta() {
-        val col = hoja(if (datos.miNombre.isEmpty()) "¿Cómo te llamás?" else "Los nombres")
+        val primera = datos.miNombre.isEmpty()
+        val col = hoja(if (primera) "¿Cómo te llamás?" else "Los nombres")
         fun campo(rotulo: String, valor: String): EditText {
-            col.addView(texto(rotulo, 16f, true, arriba = 8))
-            return EditText(this).apply { setText(valor); textSize = 20f; setSingleLine(); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS; layoutParams = ancho(0); col.addView(this) }
+            col.addView(k.texto(rotulo, 15f, 500, Paleta.suave, 12))
+            return EditText(this).apply {
+                setText(valor); textSize = 20f; typeface = k.letra(500); setTextColor(Paleta.tinta); setSingleLine()
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                background = GradientDrawable().apply { cornerRadius = k.dpf(14f); setColor(Paleta.panel) }; setPadding(k.dp(14), k.dp(12), k.dp(14), k.dp(12))
+                layoutParams = k.ancho(4); col.addView(this)
+            }
         }
         val yo = campo("Tu nombre", datos.miNombre)
         val otro = campo("Nombre de quien te paga", datos.suNombre)
-        val error = texto("", 17f, true, rojo, 2); col.addView(error)
-        val seguir = boton("Seguir") {
+        val error = k.texto("", 16f, 500, Paleta.rojo, 6); col.addView(error)
+        val seguir = k.boton("Seguir") {
             val a = yo.text.toString().trim().take(24); val b = otro.text.toString().trim().take(24)
             if (a.isEmpty() || b.isEmpty()) error.text = "Completá los dos nombres."
-            else { val primera = datos.miNombre.isEmpty(); datos.miNombre = a; datos.suNombre = b; if (primera) bienvenida() else principal() }
+            else { datos.miNombre = a; datos.suNombre = b; if (primera) bienvenida() else principal() }
         }
-        if (datos.miNombre.isEmpty()) col.addView(seguir.apply { layoutParams = ancho(4) }) else col.addView(fila(seguir, botonClaro("Volver") { principal() }, arriba = 4))
+        if (primera) col.addView(seguir.apply { layoutParams = k.ancho(6) }) else col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { principal() }, seguir, arriba = 6))
     }
 
     private fun bienvenida() {
         val col = hoja("Listo, ${datos.miNombre}")
-        col.addView(texto("La app guarda tus días y horas en este teléfono. No usa tu ubicación, tus contactos ni tus fotos."))
-        col.addView(texto("Cuando llegues, tocá la puerta. Cuando te vayas, también. Si te equivocás, todo se puede corregir."))
-        col.addView(boton("Empezar") { principal() })
+        col.addView(k.tarjeta().apply {
+            addView(k.texto("Cuando llegues, tocá la puerta. Cuando te vayas, también.", 18f, 500, arriba = 0))
+            addView(k.texto("Si te equivocás, todo se puede corregir."))
+        })
+        col.addView(k.texto("La app guarda tus días y horas en este teléfono. No usa tu ubicación, tus contactos ni tus fotos.", 16f, color = Paleta.suave, arriba = 14))
+        col.addView(k.resorte())
+        col.addView(k.boton("Empezar") { principal() })
     }
 
     // Pantalla principal: la puerta, el botón, una franja de estado y dos accesos. Nada más.
 
-    private fun principal() {
+    private fun principal(animar: Boolean = true) {
         enHoja = false; minutoPintado = Reloj.minutos()
         val hoy = Reloj.hoy(); val dia = c.dia(hoy); val adentro = c.enCurso(hoy); val hecho = dia != null && !adentro
-        val col = raiz()
+        val pared = if (adentro) Paleta.profundo else Paleta.salmon; val sobre = if (adentro) Color.WHITE else Paleta.sobreSalmon
+        val col = k.pantalla(arriba = pared, abajo = Paleta.blanco, relleno = false, animar = animar).apply { setBackgroundColor(pared) }
 
-        val sobre = if (adentro) Color.WHITE else sobreSalmon
-        val pared = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(if (adentro) profundo else salmon); setPadding(0, dp(12), 0, 0) }
-        pared.addView(texto(fechaLarga(hoy), 25f, true, sobre, 0).apply { gravity = Gravity.CENTER })
-        val estado = when { adentro -> "Llegaste a las ${dia!!.tramos.last().entra}"; hecho -> ""; else -> "Son las ${ahora()}" }
-        if (estado.isNotEmpty()) pared.addView(texto(estado, 19f, false, sobre, 2).apply { gravity = Gravity.CENTER })
-        val elastico = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        // La pared no tiene relleno a los costados: el piso del dibujo llega de borde a borde.
+        val arriba = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.dp(14), 0, k.dp(6)) }
+        fun conMargen(v: View): View = v.apply { (layoutParams as LinearLayout.LayoutParams).apply { leftMargin = k.dp(20); rightMargin = k.dp(20) } }
+        arriba.addView(k.texto(fechaLarga(hoy), 25f, 600, sobre, 0).apply { gravity = Gravity.CENTER })
+        val estado = when { adentro -> "Llegaste a las ${dia!!.tramos.last().entra}"; hecho -> "Listo por hoy"; else -> "Son las ${ahora()}" }
+        arriba.addView(k.texto(estado, 17f, 400, sobre, 4).apply { gravity = Gravity.CENTER; alpha = 0.9f })
         if (hecho) {
-            val resumen = seccion(panel).apply { gravity = Gravity.CENTER_VERTICAL }
-            resumen.addView(texto("✓ Hoy: ${Textos.detalle(dia!!)}", 22f, true, arriba = 0))
-            Textos.cuenta(dia, datos.redondeo).let { if (it.isNotEmpty()) resumen.addView(texto(it, 18f, arriba = 2)) }
-            pared.addView(resumen, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(12) })
+            arriba.addView(k.resorte())
+            arriba.addView(conMargen(k.tarjeta(Paleta.blanco, 22, 18).apply {
+                addView(k.etiqueta("✓ Hoy", Paleta.verde, Paleta.verdeSuave))
+                addView(k.texto(Textos.detalle(dia!!), 23f, 600, arriba = 10))
+                Textos.cuenta(dia, datos.redondeo).let { if (it.isNotEmpty()) addView(k.texto(it, 17f, color = Paleta.suave, arriba = 4)) }
+            }))
+            arriba.addView(k.resorte())
+            puerta = 0f
         } else {
             val rotulo = if (adentro) "Me voy" else "Llegué"
-            pared.addView(PuertaView(this).apply { abierta = adentro; contentDescription = rotulo; setOnClickListener { tocarPuerta() } }, elastico)
-            pared.addView(Button(this).apply {
-                text = rotulo; textSize = 32f; isAllCaps = false; minHeight = dp(80); minimumHeight = dp(80); stateListAnimator = null; setTypeface(typeface, Typeface.BOLD)
-                setTextColor(if (adentro) profundo else Color.WHITE); setBackgroundColor(if (adentro) Color.WHITE else petroleo)
-                setOnClickListener { tocarPuerta() }
-            })
+            arriba.addView(PuertaView(this).apply {
+                apertura = if (puerta < 0f) (if (adentro) 1f else 0f) else puerta
+                abrir(adentro, Kit.animaciones); puerta = if (adentro) 1f else 0f
+                contentDescription = rotulo; setOnClickListener { k.vibrar(it); tocarPuerta() }
+            }, k.elastico())
+            arriba.addView(conMargen(k.boton(rotulo) { tocarPuerta() }.apply {
+                textSize = 30f; typeface = k.letra(700); minHeight = k.dp(76); minimumHeight = k.dp(76); layoutParams = k.ancho(0)
+                setTextColor(if (adentro) Paleta.profundo else Color.WHITE)
+                background = k.fondo(if (adentro) Color.WHITE else Paleta.petroleo, 24, onda = if (adentro) 0x33000000 else 0x55FFFFFF)
+                setOnClickListener { k.vibrar(it); tocarPuerta() }
+            }))
         }
-        if (adentro) pared.addView(enlace("Llegué antes", sobre) { llegueAntes(hoy, dia!!) })
-        if (hecho && dia!!.tipo == Tipo.TRABAJO) pared.addView(enlace("Volví a entrar", sobre) { hacer { c.llegar(hoy, ahora(), Reloj.ms()) } })
-        col.addView(pared, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        when {
+            adentro -> arriba.addView(k.enlace("Llegué antes", sobre) { llegueAntes(hoy, dia!!) })
+            hecho && dia!!.tipo == Tipo.TRABAJO -> arriba.addView(k.enlace("Volví a entrar", sobre) { hacer { c.llegar(hoy, ahora(), Reloj.ms()) } })
+            else -> arriba.addView(View(this), LinearLayout.LayoutParams(1, k.dp(12)))
+        }
+        col.addView(arriba, k.elastico())
 
-        val est = seccion(panel)
+        // La base blanca, con las puntas redondeadas sobre la pared.
+        val base = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(16), k.dp(20), k.dp(14))
+            background = GradientDrawable().apply { setColor(Paleta.blanco); val r = k.dpf(26f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+        }
         if (aviso.isNotEmpty()) {
-            est.addView(texto(aviso, 18f, true, arriba = 0).apply { maxLines = 2 })
-            if (deshacer.isNotEmpty() && c.sePuedeDeshacer) est.addView(enlace(deshacer) { hacer { c.deshacer(Reloj.ms()) } }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
-        } else est.addView(texto(if (c.libro.asientos.isEmpty()) "Tocá la puerta cuando llegues." else "Guardado en tu teléfono.", 17f, arriba = 0))
-        col.addView(est)
+            base.addView(k.texto(aviso, 17f, 500, arriba = 0).apply { maxLines = 2 })
+            if (deshacer.isNotEmpty() && c.sePuedeDeshacer) base.addView(k.enlace(deshacer) { hacer { c.deshacer(Reloj.ms()) } }.apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL; setPadding(0, 0, k.dp(8), 0)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            })
+        } else base.addView(k.texto(if (c.libro.asientos.isEmpty()) "Tocá la puerta cuando llegues." else "Guardado en tu teléfono.", 16f, color = Paleta.suave, arriba = 0))
 
         // El amarillo aparece solo cuando falta algo, y ocupa un renglón.
         c.abiertos(hoy).firstOrNull()?.let { d ->
-            col.addView(LinearLayout(this).apply {
-                setBackgroundColor(amarillo); setPadding(dp(16), dp(6), dp(16), dp(6)); gravity = Gravity.CENTER_VERTICAL
-                addView(texto("! Falta la salida del ${Textos.bajo(d.fecha)}", 18f, true, sobreAmarillo, 0).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
-                addView(boton("Contestar", sobreAmarillo, amarillo) { preguntar() }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); setPadding(dp(16), 0, dp(16), 0) })
+            base.addView(k.tarjeta(Paleta.amarillo, 16, 8).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(k.texto("Falta la salida del ${Textos.bajo(d.fecha)}", 16f, 600, Paleta.sobreAmarillo, 0).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+                addView(k.boton("Contestar", Estilo.SOBRE_AMARILLO) { preguntar() }.apply {
+                    minHeight = k.dp(48); minimumHeight = k.dp(48); setPadding(k.dp(16), 0, k.dp(16), 0)
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = k.dp(8) }
+                })
             })
         }
-
-        col.addView(fila(botonClaro("Mi ${Textos.mes(hoy)}: ${horasDelMes(hoy)}") { miMes(hoy) }.apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f) },
-            botonClaro("Ayuda") { ayuda() }, arriba = 0).apply { setPadding(dp(16), dp(8), dp(16), dp(10)) })
+        base.addView(k.fila(
+            k.boton(dosRenglones("Mi ${Textos.mes(hoy)}", horasDelMes(hoy)), Estilo.TONAL) { miMes(hoy) }.apply { layoutParams = k.parte(peso = 1.7f); contentDescription = "Mi ${Textos.mes(hoy)}: ${horasDelMes(hoy)}" },
+            k.boton("Ayuda", Estilo.TONAL) { ayuda() }, arriba = 12))
+        col.addView(base)
     }
 
     /** Las preguntas salen de a una. */
@@ -221,10 +218,9 @@ class MainActivity : Activity() {
         val l = c.abiertos(Reloj.hoy()); val d = l.firstOrNull() ?: return principal()
         val e = d.tramos.last().entra
         val col = hoja("El ${Textos.bajo(d.fecha)} llegaste a las $e. ¿A qué hora te fuiste?", when (l.size) { 1 -> ""; 2 -> "Después queda 1 más."; else -> "Después quedan ${l.size - 1} más." })
-        col.addView(fila(*sugeridas(e).map { t -> boton(t) { hacer { c.cambiarHora(d.fecha, d.tramos.lastIndex, true, t, Reloj.hoy(), ahora(), Reloj.ms()) } } }.toTypedArray(), arriba = 14))
-        col.addView(botonClaro("Otra hora") { pedirSalida(d) })
-        col.addView(botonClaro("No me acuerdo") { hacer { c.noRecuerdo(d.fecha, Reloj.ms()) } })
-        volver(col)
+        col.addView(k.fila(*sugeridas(e).map { t -> k.boton(t) { hacer { c.cambiarHora(d.fecha, d.tramos.lastIndex, true, t, Reloj.hoy(), ahora(), Reloj.ms()) } }.apply { textSize = 19f } }.toTypedArray(), arriba = 18))
+        col.addView(k.boton("Otra hora", Estilo.TONAL) { pedirSalida(d) })
+        pie(col, k.boton("No me acuerdo", Estilo.TONAL) { hacer { c.noRecuerdo(d.fecha, Reloj.ms()) } })
     }
 
     /** Tres horas cercanas a la salida habitual, siempre posteriores a la llegada. */
@@ -242,9 +238,9 @@ class MainActivity : Activity() {
         if (Reloj.minutos() - Calculo.minutos(entra) > datos.duracionHabitual() + 120) {
             // Pasó mucho más que una jornada: puede que se haya olvidado de marcar la salida.
             val col = hoja("Son las ${ahora()}. ¿A qué hora te fuiste?", "Llegaste a las $entra.")
-            col.addView(boton("Recién ahora") { hacer { c.salir(hoy, ahora(), Reloj.ms()) } })
-            col.addView(botonClaro("Me fui antes") { pedirSalida(dia) })
-            volver(col)
+            col.addView(k.boton("Recién ahora") { hacer { c.salir(hoy, ahora(), Reloj.ms()) } }.apply { layoutParams = k.ancho(18) })
+            col.addView(k.boton("Me fui antes", Estilo.TONAL) { pedirSalida(dia) })
+            pie(col)
         } else hacer { c.salir(hoy, ahora(), Reloj.ms()) }
     }
 
@@ -268,15 +264,18 @@ class MainActivity : Activity() {
     private fun pedirHora(titulo: String, sugeridas: List<String>, valor: String, guardar: (String) -> Unit) {
         val col = hoja(titulo)
         var minutos = Calculo.minutos(valor)
-        val hora = texto(valor, 46f, true, arriba = 10).apply { gravity = Gravity.CENTER; contentDescription = "Hora elegida: $valor" }
-        val error = texto("", 17f, true, rojo, 4)
+        val hora = k.texto(valor, 54f, 700, arriba = 0).apply { gravity = Gravity.CENTER; setSingleLine(); contentDescription = "Hora elegida: $valor" }
+        val error = k.texto("", 16f, 500, Paleta.rojo, 10)
         fun poner(m: Int) { minutos = m.coerceIn(0, 1435); hora.text = Textos.hora(minutos); hora.contentDescription = "Hora elegida: ${hora.text}"; error.text = "" }
-        if (sugeridas.isNotEmpty()) col.addView(fila(*sugeridas.map { s -> botonClaro(s) { poner(Calculo.minutos(s)) } }.toTypedArray(), arriba = 12))
-        col.addView(hora)
-        col.addView(fila(botonClaro("− 1 h") { poner(minutos - 60) }, botonClaro("− 5 min") { poner(minutos - 5) }, botonClaro("+ 5 min") { poner(minutos + 5) }, botonClaro("+ 1 h") { poner(minutos + 60) }, arriba = 6))
+        fun paso(s: String, cuanto: Int) = k.boton(s, Estilo.TONAL) { poner(minutos + cuanto) }.apply { background = k.fondo(Paleta.blanco, 14); setPadding(0, 0, 0, 0) }
+        if (sugeridas.isNotEmpty()) col.addView(k.fila(*sugeridas.map { s -> k.boton(s, Estilo.TONAL) { poner(Calculo.minutos(s)) } }.toTypedArray(), arriba = 16))
+        col.addView(k.tarjeta(Paleta.panel, 22, 12).apply {
+            layoutParams = k.ancho(14)
+            addView(hora)
+            addView(k.fila(paso("− 1 h", -60), paso("− 5 min", -5), paso("+ 5 min", 5), paso("+ 1 h", 60), arriba = 10).apply { (0 until childCount).forEach { i -> if (i > 0) (getChildAt(i).layoutParams as LinearLayout.LayoutParams).leftMargin = k.dp(6) } })
+        })
         col.addView(error)
-        col.addView(boton("Guardar") { try { guardar(Textos.hora(minutos)) } catch (e: NoSePuede) { error.text = e.message } })
-        volver(col)
+        pie(col, k.boton("Guardar") { try { guardar(Textos.hora(minutos)) } catch (e: NoSePuede) { error.text = e.message } })
     }
 
     /** A qué hora suele llegar, según lo anotado. Sirve de punto de partida al anotar un día olvidado. */
@@ -287,53 +286,61 @@ class MainActivity : Activity() {
     private fun miMes(enSemana: String) {
         val hoy = Reloj.hoy(); val f = LocalDate.parse(enSemana)
         val lunes = f.minusDays((f.dayOfWeek.value - 1).toLong()); val domingo = lunes.plusDays(6)
-        val col = hoja("Mi ${Textos.mes(hoy)}: ${horasDelMes(hoy)}")
+        enHoja = true
+        val col = k.pantalla()
+        col.addView(LinearLayout(this).apply {
+            gravity = Gravity.BOTTOM
+            addView(k.titulo("Mi ${Textos.mes(hoy)}").apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            addView(k.texto(horasDelMes(hoy), 24f, 700, Paleta.petroleo, 0).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) })
+        })
         // La semana y sus flechas van en un solo renglón, arriba de los días.
-        val antes = botonClaro("← Antes") { miMes(lunes.minusDays(7).toString()) }.apply { contentDescription = "Semana anterior" }
-        val despues = botonClaro("Después →") { miMes(lunes.plusDays(7).toString()) }.apply { contentDescription = "Semana siguiente" }
+        fun flecha(s: String, que: String, a: LocalDate) = k.boton(s, Estilo.TONAL) { miMes(a.toString()) }.apply {
+            contentDescription = que; textSize = 20f; minHeight = k.dp(48); minimumHeight = k.dp(48)
+            layoutParams = LinearLayout.LayoutParams(k.dp(56), LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        val antes = flecha("←", "Semana anterior", lunes.minusDays(7)); val despues = flecha("→", "Semana siguiente", lunes.plusDays(7))
         if (lunes.minusDays(1).toString() < (c.libro.dias().firstOrNull()?.fecha ?: hoy)) antes.visibility = View.INVISIBLE
         if (domingo.toString() >= hoy) despues.visibility = View.INVISIBLE
         col.addView(LinearLayout(this).apply {
-            layoutParams = ancho(6); gravity = Gravity.CENTER_VERTICAL
-            addView(antes, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(texto("Semana del ${lunes.dayOfMonth} al ${domingo.dayOfMonth}", 16f, true, arriba = 0).apply { setSingleLine() }.apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(despues, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            layoutParams = k.ancho(10); gravity = Gravity.CENTER_VERTICAL
+            addView(antes)
+            addView(k.texto("Semana del ${lunes.dayOfMonth} al ${domingo.dayOfMonth}", 16f, 500, arriba = 0).apply { gravity = Gravity.CENTER; setSingleLine(); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            addView(despues)
         })
         val dias = c.libro.dias().filter { it.fecha >= lunes.toString() && it.fecha <= domingo.toString() }
-        // Con pocos días se explica que se tocan; con la semana llena el renglón no entra y los botones hablan solos.
-        if (dias.size <= 4) col.addView(texto(if (dias.isEmpty()) "Esta semana no hay nada anotado." else "Tocá un día para corregirlo.", 16f, false, suave, 6))
+        // Con pocos días se explica que se tocan; con la semana llena el renglón no entra y sobra.
+        if (dias.size <= 4) col.addView(k.texto(if (dias.isEmpty()) "Esta semana no hay nada anotado." else "Tocá un día para corregirlo.", 15f, color = Paleta.suave, arriba = 8))
         for (d in dias) {
             val cuenta = Textos.cuenta(d, datos.redondeo).removePrefix("cuenta como ")
-            // Primero cuánto suma, que es lo que más se mira; el detalle se corta si no entra y está completo al tocar.
-            col.addView(botonClaro(Textos.largo(d.fecha) + (if (cuenta.isNotEmpty()) " · $cuenta" else "") + " · " + Textos.detalle(d)) { corregir(d.fecha) }.apply {
-                textSize = 16f; minHeight = dp(48); minimumHeight = dp(48); setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.START or Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0); layoutParams = ancho(4)
-            })
+            col.addView(k.renglon(k.texto(Textos.largo(d.fecha), 16f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) },
+                Textos.detalle(d), cuenta) { corregir(d.fecha) }.apply { contentDescription = "${Textos.largo(d.fecha)}: ${Textos.detalle(d)}. $cuenta. Tocá para corregir" })
         }
-        col.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f)) // empuja los botones al pie
-        col.addView(fila(botonClaro("Me olvidé de anotar un día") { meOlvide() }.apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f) }, botonClaro("Volver") { principal() }))
+        col.addView(k.resorte())
+        col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { principal() }, k.boton("Me olvidé de un día", Estilo.TONAL) { meOlvide() }.apply { layoutParams = k.parte(peso = 1.6f) }))
     }
 
     private fun meOlvide() {
         val hoy = LocalDate.parse(Reloj.hoy())
         val col = hoja("¿Qué día fue?")
-        val otro = botonClaro("Otro día") {
+        val otro = k.boton("Otro día", Estilo.TONAL) {
             DatePickerDialog(this, { _, a, m, d ->
                 val f = LocalDate.of(a, m + 1, d).toString()
                 if (c.dia(f) != null) { aviso = "El ${Textos.bajo(f)} ya está anotado. Se corrige desde «Mi ${Textos.mes(f)}»."; deshacer = ""; principal() } else queAnotamos(f)
             }, hoy.year, hoy.monthValue - 1, hoy.dayOfMonth).apply { datePicker.maxDate = Reloj.ms() }.show()
         }
         // Los últimos siete días sin anotar, de a dos por renglón.
-        val libres: List<View> = (1..7).map { hoy.minusDays(it.toLong()).toString() }.filter { c.dia(it) == null }.map { f -> boton(Textos.largo(f)) { queAnotamos(f) } }
-        (libres + otro + botonClaro("Volver") { principal() }).chunked(2).forEach { par -> col.addView(fila(*par.toTypedArray())) }
+        val libres: List<View> = (1..7).map { hoy.minusDays(it.toLong()).toString() }.filter { c.dia(it) == null }.map { f -> k.boton(Textos.largo(f)) { queAnotamos(f) } }
+        (libres + otro).chunked(2).forEachIndexed { i, par -> col.addView(k.fila(*par.toTypedArray(), arriba = if (i == 0) 18 else 10)) }
+        pie(col)
     }
 
     private fun queAnotamos(f: String) {
         val col = hoja("${Textos.largo(f)}: ¿qué anotamos?")
-        col.addView(boton("Trabajé") { anotarTrabajo(f) })
+        col.addView(k.boton("Trabajé") { anotarTrabajo(f) }.apply { layoutParams = k.ancho(18) })
         val horas = Math.round(datos.duracionHabitual() / 30.0) / 2.0
         for (t in listOf(Tipo.ENFERMA, Tipo.VACACIONES, Tipo.FERIADO, Tipo.NOVINO))
-            col.addView(botonClaro(Textos.quePaso(t)) { hacer { c.marcar(f, t, horas, Reloj.hoy(), Reloj.ms()) } })
-        volver(col)
+            col.addView(k.boton(Textos.quePaso(t), Estilo.TONAL) { hacer { c.marcar(f, t, horas, Reloj.hoy(), Reloj.ms()) } })
+        pie(col)
     }
 
     private fun anotarTrabajo(f: String) {
@@ -349,37 +356,39 @@ class MainActivity : Activity() {
         val d = c.dia(f) ?: return principal()
         val col = hoja(Textos.largo(f), Textos.detalle(d))
         if (d.tipo == Tipo.TRABAJO) d.tramos.forEachIndexed { i, t ->
-            col.addView(fila(
-                boton("Llegada ${t.entra}") {
+            col.addView(k.fila(
+                k.boton(dosRenglones("Llegada", t.entra)) {
                     pedirHora("El ${Textos.bajo(f)}, ¿a qué hora llegaste?", emptyList(), t.entra) { v -> listo(c.cambiarHora(f, i, false, v, Reloj.hoy(), ahora(), Reloj.ms())) }
                 },
-                boton(if (t.sale != null) "Salida ${t.sale}" else "Anotar la salida") {
+                k.boton(t.sale?.let { dosRenglones("Salida", it) } ?: "Anotar la salida") {
                     val s = sugeridas(t.entra)
                     pedirHora("El ${Textos.bajo(f)}, ¿a qué hora te fuiste?", if (t.sale == null) s else emptyList(), t.sale ?: s[s.size / 2]) { v ->
                         listo(c.cambiarHora(f, i, true, v, Reloj.hoy(), ahora(), Reloj.ms()))
                     }
-                }))
+                }, arriba = if (i == 0) 18 else 10))
         }
-        col.addView(botonClaro(if (d.tipo == Tipo.TRABAJO) "No trabajé ese día" else "Cambiar lo que pasó") { queAnotamos(f) })
-        col.addView(fila(botonClaro("Volver") { principal() }, boton("Borrar este día", Color.WHITE, rojo, rojo) { hacer { c.borrar(f, Reloj.ms()) } }))
+        col.addView(k.boton(if (d.tipo == Tipo.TRABAJO) "No trabajé ese día" else "Cambiar lo que pasó", Estilo.TONAL) { queAnotamos(f) })
+        col.addView(k.resorte())
+        col.addView(k.fila(k.boton("Volver", Estilo.TONAL) { principal() }, k.boton("Borrar este día", Estilo.PELIGRO) { hacer { c.borrar(f, Reloj.ms()) } }))
     }
 
     private fun ayuda() {
         val col = hoja("Ayuda")
-        col.addView(texto("La app guarda tus días y horas en este teléfono. No usa tu ubicación, tus contactos ni tus fotos.", 17f))
-        col.addView(texto("Todavía no le pasa nada a nadie. Cuando los dos teléfonos estén vinculados, a ${datos.suNombre} le va a llegar solo.", 17f))
-        col.addView(texto("Lo que anotás no se borra: si corregís un día, queda guardado también cómo estaba antes.", 17f))
-        val nota = texto("", 17f, true, arriba = 4)
-        col.addView(botonClaro("Copiar mis horas") {
+        col.addView(k.tarjeta().apply {
+            layoutParams = k.ancho(16)
+            addView(k.texto("Tus datos quedan en este teléfono", 17f, 600, arriba = 0))
+            addView(k.texto("La app no usa tu ubicación, tus contactos ni tus fotos. Todavía no le pasa nada a nadie: cuando los dos teléfonos estén vinculados, a ${datos.suNombre} le va a llegar solo.", 16f, color = Paleta.suave, arriba = 6))
+        })
+        col.addView(k.texto("Lo que anotás no se borra: si corregís un día, queda guardado también cómo estaba antes.", 16f, color = Paleta.suave, arriba = 12))
+        val nota = k.texto("", 16f, 500, Paleta.verde, 8)
+        col.addView(nota)
+        pie(col, k.boton("Copiar mis horas", Estilo.TONAL) {
             val hoy = Reloj.hoy(); val dias = c.delMes(hoy)
             val t = "${Textos.mes(hoy).replaceFirstChar { it.uppercase() }} ${hoy.take(4)}\n" +
                 dias.joinToString("\n") { d -> "${Textos.largo(d.fecha)}: ${Textos.detalle(d)}" + Textos.cuenta(d, datos.redondeo).let { if (it.isEmpty()) "" else ". $it" } } +
                 "\nTotal: ${Textos.horas(dias.sumOf { Calculo.horasDia(it, datos.redondeo) })}"
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Mis horas", t))
             nota.text = "Copiado. Lo podés pegar donde quieras."
-        })
-        col.addView(nota)
-        col.addView(botonClaro("Cambiar los nombres") { alta() })
-        volver(col)
+        }, k.boton("Cambiar los nombres", Estilo.TONAL) { alta() })
     }
 }

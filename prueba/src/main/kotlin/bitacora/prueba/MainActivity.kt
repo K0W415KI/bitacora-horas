@@ -25,6 +25,10 @@ import android.widget.TextView
 import bitacora.nucleo.Resumen
 import bitacora.nucleo.Rol
 import bitacora.nucleo.Vinculo
+import bitacora.ui.Estilo
+import bitacora.ui.Kit
+import bitacora.ui.Paleta
+import bitacora.ui.PuertaView
 import kotlin.concurrent.thread
 
 /**
@@ -39,12 +43,10 @@ class MainActivity : Activity() {
     private var hoja = ""
     private val tic = object : Runnable { override fun run() { refrescar?.invoke(); h.postDelayed(this, 4_000) } }
 
-    private val petroleo = Color.parseColor("#0B4F56")
-    private val profundo = Color.parseColor("#0B3F45")
-    private val salmon = Color.parseColor("#F7BDA9")
-    private val tinta = Color.parseColor("#10302F")
-    private val suave = Color.parseColor("#3F5856")
-    private val panel = Color.parseColor("#EEF5F4")
+    private val suave = Paleta.suave
+    /** Cómo quedó dibujada la puerta la última vez, para animar desde ahí. */
+    private var puerta = -1f
+    private var pintadoTrabajando: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); mostrar() }
 
@@ -82,47 +84,19 @@ class MainActivity : Activity() {
         }
     }
 
-    // Piezas de pantalla
+    // Piezas de pantalla: las mismas de la app, del módulo :ui.
 
-    private fun dp(n: Int): Int = (n * resources.displayMetrics.density).toInt()
-    private fun ancho(arriba: Int = 8) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(arriba) }
-    private fun elastico(arriba: Int = 8) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(arriba) }
-
-    /** Todo va en una columna del alto de la pantalla. No hay scroll. */
-    private fun columna(): LinearLayout {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)) }
-        setContentView(FrameLayout(this).apply { fitsSystemWindows = true; setBackgroundColor(Color.WHITE); addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) })
-        return col
-    }
-
-    private fun texto(s: String, sp: Float = 17f, negrita: Boolean = false, color: Int = tinta, arriba: Int = 8): TextView = TextView(this).apply {
-        text = s; textSize = sp; setTextColor(color); setLineSpacing(0f, 1.1f)
-        if (negrita) setTypeface(typeface, Typeface.BOLD)
-        layoutParams = ancho(arriba)
-    }
-
-    /** Un texto que ocupa el lugar que quede. Si no entra, se corta con puntos suspensivos en vez de empujar los botones. */
-    private fun textoElastico(sp: Float = 16f): TextView = texto("", sp).apply { layoutParams = elastico(); ellipsize = TextUtils.TruncateAt.END }
-    private fun TextView.ajustar(s: String) { text = s; post { if (lineHeight > 0 && height > 0) maxLines = maxOf(1, height / lineHeight) } }
-
-    private fun titulo(s: String): TextView = texto(s, 23f, true, arriba = 0)
-
-    private fun pintar(b: Button, fondo: Int, letra: Int, borde: Boolean = false) {
-        b.setTextColor(letra)
-        b.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(fondo); if (borde) setStroke(dp(2), petroleo) }
-    }
-
-    private fun boton(s: String, principal: Boolean = true, alTocar: () -> Unit): Button = Button(this).apply {
-        text = s; textSize = 17f; isAllCaps = false; minHeight = dp(54); minimumHeight = dp(54); setPadding(dp(8), dp(4), dp(8), dp(4)); stateListAnimator = null
-        pintar(this, if (principal) petroleo else Color.WHITE, if (principal) Color.WHITE else petroleo, !principal)
-        layoutParams = ancho()
-        setOnClickListener { alTocar() }
-    }
-
-    private fun fila(vararg botones: View): LinearLayout = LinearLayout(this).apply {
-        layoutParams = ancho(); gravity = Gravity.CENTER_VERTICAL
-        botones.forEachIndexed { i, b -> addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = if (i == 0) 0 else dp(8) }) }
-    }
+    private val k by lazy { Kit(this) }
+    private fun columna(): LinearLayout = k.pantalla()
+    private fun texto(s: String, sp: Float = 16f, negrita: Boolean = false, color: Int = Paleta.tinta, arriba: Int = 8): TextView = k.texto(s, sp, if (negrita) 600 else 400, color, arriba)
+    private fun textoElastico(sp: Float = 16f): TextView = k.textoElastico(sp)
+    private fun TextView.ajustar(s: String) = k.ajustar(this, s)
+    private fun titulo(s: String): TextView = k.titulo(s)
+    private fun boton(s: String, principal: Boolean = true, alTocar: () -> Unit): Button = k.boton(s, if (principal) Estilo.PRINCIPAL else Estilo.TONAL, alTocar)
+    private fun fila(vararg piezas: View): LinearLayout = k.fila(*piezas)
+    private fun elastico(arriba: Int = 0) = k.elastico(arriba)
+    private fun ancho(arriba: Int = 10) = k.ancho(arriba)
+    private fun dp(n: Int) = k.dp(n)
 
     private fun ir(a: String) { hoja = a; mensaje = ""; mostrar() }
 
@@ -132,7 +106,8 @@ class MainActivity : Activity() {
         val col = columna()
         col.addView(titulo("Prueba de conexión"))
         col.addView(texto("Esta app sirve solo para probar si dos teléfonos se pueden pasar datos solos. Usa datos inventados: no guarda horas, nombres ni montos de nadie."))
-        col.addView(texto("¿Qué hace este teléfono?", 20f, true, arriba = 20))
+        col.addView(View(this), elastico())
+        col.addView(texto("¿Qué hace este teléfono?", 19f, true, arriba = 0))
         col.addView(boton("Este teléfono envía\n(el de quien trabaja)") {
             Estado.vincular(this, Rol.ENVIA, Vinculo.nuevoCodigo()); mostrar()
         })
@@ -157,9 +132,9 @@ class MainActivity : Activity() {
         val col = columna()
         col.addView(titulo("Cuando los teléfonos no están juntos"))
         col.addView(texto("Los datos viajan por internet, cerrados con una clave que solo tienen estos dos teléfonos. Si no se pueden conectar directo, la app los deja en un buzón.", 16f))
-        col.addView(texto(QUE_ES_EL_BUZON, 16f))
+        col.addView(k.tarjeta().apply { addView(texto(QUE_ES_EL_BUZON, 15f, arriba = 0)) })
         col.addView(texto("En esta prueba viajan datos inventados. Lo podés cambiar después; cada uno elige en su teléfono.", 16f, false, suave))
-        col.addView(View(this), elastico(0))
+        col.addView(View(this), elastico())
         col.addView(boton("Usar el buzón") { Estado.buzon(this, true); mostrar(); prepararRecepcion() })
         col.addView(boton("Seguir sin buzón", false) { Estado.buzon(this, false); mostrar(); prepararRecepcion() })
     }
@@ -167,31 +142,54 @@ class MainActivity : Activity() {
     // Teléfono que envía
 
     private fun principalEnvia() {
-        val col = columna()
-        col.addView(titulo("Teléfono que envía"))
-        col.addView(texto("Código para el otro teléfono: " + Vinculo.legible(Estado.codigo(this) ?: ""), 16f, true, arriba = 4))
-        val puerta = boton("") { tocarPuerta() }.apply { textSize = 32f; setTypeface(typeface, Typeface.BOLD); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.4f).apply { topMargin = dp(10) } }
-        val estado = textoElastico()
+        val trabajando = Estado.trabajando(this); pintadoTrabajando = trabajando
+        val pared = if (trabajando) Paleta.profundo else Paleta.salmon; val sobre = if (trabajando) Color.WHITE else Paleta.sobreSalmon
+        val col = k.pantalla(arriba = pared, abajo = Paleta.blanco, relleno = false).apply { setBackgroundColor(pared) }
+        fun conMargen(v: View): View = v.apply { (layoutParams as LinearLayout.LayoutParams).apply { leftMargin = k.dp(20); rightMargin = k.dp(20) } }
+        val arriba = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, k.dp(14), 0, k.dp(16)) }
+        arriba.addView(k.texto("Teléfono que envía", 22f, 600, sobre, 0).apply { gravity = Gravity.CENTER })
+        arriba.addView(k.texto("Código para el otro teléfono", 14f, 400, sobre, 6).apply { gravity = Gravity.CENTER; alpha = 0.85f })
+        arriba.addView(k.texto(Vinculo.legible(Estado.codigo(this) ?: ""), 20f, 600, sobre, 2).apply { gravity = Gravity.CENTER; letterSpacing = 0.04f })
+        val rotulo = if (trabajando) "Me voy" else "Llegué"
+        arriba.addView(PuertaView(this).apply {
+            apertura = if (puerta < 0f) (if (trabajando) 1f else 0f) else puerta
+            abrir(trabajando, Kit.animaciones); puerta = if (trabajando) 1f else 0f
+            contentDescription = rotulo; setOnClickListener { k.vibrar(it); tocarPuerta() }
+        }, k.elastico())
+        arriba.addView(conMargen(k.boton(rotulo) { tocarPuerta() }.apply {
+            textSize = 30f; typeface = k.letra(700); minHeight = k.dp(72); minimumHeight = k.dp(72); layoutParams = k.ancho(0)
+            setTextColor(if (trabajando) Paleta.profundo else Color.WHITE)
+            background = k.fondo(if (trabajando) Color.WHITE else Paleta.petroleo, 24, onda = if (trabajando) 0x33000000 else 0x55FFFFFF)
+            setOnClickListener { k.vibrar(it); tocarPuerta() }
+        }))
+        col.addView(arriba, k.elastico())
+
+        val base = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(k.dp(20), k.dp(16), k.dp(20), k.dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Paleta.blanco); val r = k.dpf(26f); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+        }
+        val estado = texto("", 15f, arriba = 0).apply { maxLines = 4; ellipsize = TextUtils.TruncateAt.END }
         val permisos = boton("Dar los permisos que faltan") { pedirPermisos(Rol.ENVIA) }
-        col.addView(puerta); col.addView(estado); col.addView(permisos)
-        col.addView(fila(boton("Otras pruebas", false) { ir("pruebas") }, boton("Resumen", false) { ir("resumen") }))
+        base.addView(estado); base.addView(permisos)
+        base.addView(fila(boton("Otras pruebas", false) { ir("pruebas") }, boton("Resumen", false) { ir("resumen") }))
+        col.addView(base)
 
         refrescar = {
-            val trabajando = Estado.trabajando(this)
-            puerta.text = if (trabajando) "Me voy" else "Llegué"
-            pintar(puerta, if (trabajando) profundo else salmon, if (trabajando) Color.WHITE else Color.parseColor("#3A150B"))
-            val faltan = Permisos.faltan(this, Rol.ENVIA)
-            permisos.visibility = if (faltan.isEmpty()) View.GONE else View.VISIBLE
-            // Lo más urgente primero: si no entra todo, lo que se corta es lo último.
-            estado.ajustar(listOfNotNull(
-                mensaje.ifEmpty { null },
-                if (faltan.isNotEmpty()) "Faltan permisos: sin ellos el otro teléfono no puede encontrar a este." else null,
-                if (!bluetoothPrendido()) "El Bluetooth está apagado. Prendelo para la prueba." else null,
-                if (trabajando) "Llegaste a las ${Estado.hora(Estado.llegada(this))}. Es la jornada ${Estado.jornada(this)}. Podés cerrar la app y apagar la pantalla: el aviso «Estás trabajando» sigue."
-                else if (Estado.jornada(this) == 0) "Tocá «Llegué» cuando empiece la jornada de prueba." else "Jornadas hechas: ${Estado.jornada(this)}.",
-                Estado.ultimoAcuse(this).takeIf { it > 0 }?.let { "El otro teléfono confirmó por última vez el ${Estado.diaHora(it)}." },
-            ).joinToString("\n"))
-            mantenerPantalla()
+            if (Estado.trabajando(this) != pintadoTrabajando) mostrar() // cambió de afuera a adentro: se vuelve a dibujar con la otra pared
+            else {
+                val faltan = Permisos.faltan(this, Rol.ENVIA)
+                permisos.visibility = if (faltan.isEmpty()) View.GONE else View.VISIBLE
+                // Lo más urgente primero: si no entra todo, lo que se corta es lo último.
+                estado.text = listOfNotNull(
+                    mensaje.ifEmpty { null },
+                    if (faltan.isNotEmpty()) "Faltan permisos: sin ellos el otro teléfono no puede encontrar a este." else null,
+                    if (!bluetoothPrendido()) "El Bluetooth está apagado. Prendelo para la prueba." else null,
+                    if (trabajando) "Llegaste a las ${Estado.hora(Estado.llegada(this))}. Jornada ${Estado.jornada(this)}. Podés cerrar la app y apagar la pantalla: el aviso «Estás trabajando» sigue."
+                    else if (Estado.jornada(this) == 0) "Tocá «Llegué» cuando empiece la jornada de prueba." else "Jornadas hechas: ${Estado.jornada(this)}.",
+                    Estado.ultimoAcuse(this).takeIf { it > 0 }?.let { "El otro teléfono confirmó por última vez el ${Estado.diaHora(it)}." },
+                ).joinToString("\n")
+                mantenerPantalla()
+            }
         }
         refrescar?.invoke()
     }
@@ -226,8 +224,14 @@ class MainActivity : Activity() {
     private fun principalRecibe() {
         val col = columna()
         col.addView(titulo("Teléfono que recibe"))
-        col.addView(texto("No hace falta dejar la app abierta. Cerrala y apagá la pantalla: de eso se trata la prueba.", 16f, false, suave))
-        val estado = textoElastico(17f)
+        col.addView(texto("No hace falta dejar la app abierta. Cerrala y apagá la pantalla: de eso se trata la prueba.", 15f, false, suave, 6))
+        fun caja(rotulo: String): TextView {
+            val t = texto("", 16f, arriba = 6).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END }
+            col.addView(k.tarjeta().apply { layoutParams = k.ancho(12); addView(k.texto(rotulo, 13f, 600, Paleta.petroleo, 0).apply { letterSpacing = 0.03f }); addView(t) })
+            return t
+        }
+        val busqueda = caja("BÚSQUEDA POR BLUETOOTH"); val ultimo = caja("ÚLTIMO DATO RECIBIDO")
+        val estado = textoElastico(15f)
         val permisos = boton("Dar los permisos que faltan") { pedirPermisos(Rol.RECIBE) }
         col.addView(estado); col.addView(permisos)
         col.addView(fila(boton("Otras pruebas", false) { ir("pruebas") }, boton("Resumen", false) { ir("resumen") }))
@@ -235,11 +239,11 @@ class MainActivity : Activity() {
         refrescar = {
             val faltan = Permisos.faltan(this, Rol.RECIBE); val fondo = Permisos.faltaFondo(this, Rol.RECIBE)
             permisos.visibility = if (faltan.isEmpty() && !fondo) View.GONE else View.VISIBLE
+            busqueda.text = Escaneo.estado.ifEmpty { "Preparando la búsqueda…" }
+            ultimo.text = if (Estado.ultimo(this) > 0) "${Estado.diaHora(Estado.ultimo(this))}, ${Estado.ultimoTexto(this)}." else "Todavía no llegó ningún dato del otro teléfono."
             estado.ajustar(listOfNotNull(
                 mensaje.ifEmpty { null },
                 if (faltan.isEmpty() && fondo) "Falta un paso: en el permiso de ubicación elegí «Permitir todo el tiempo». En este Android, sin eso no se puede buscar con la app cerrada. La app no usa la ubicación." else null,
-                Escaneo.estado.ifEmpty { null },
-                if (Estado.ultimo(this) > 0) "Último dato recibido: ${Estado.diaHora(Estado.ultimo(this))}, ${Estado.ultimoTexto(this)}." else "Todavía no llegó ningún dato del otro teléfono.",
                 if (Build.VERSION.SDK_INT <= 30) "En este Android también tiene que estar prendida la ubicación del teléfono." else null,
             ).joinToString("\n\n"))
             mantenerPantalla()
@@ -297,7 +301,9 @@ class MainActivity : Activity() {
         refrescar?.invoke()
     }
 
-    private fun marca(bien: Boolean?): Pair<String, Int> = when (bien) { true -> "Bien" to Color.parseColor("#1B6B35"); false -> "No alcanza" to Color.parseColor("#A3210B"); null -> "Falta" to suave }
+    private fun marca(bien: Boolean?): TextView = when (bien) {
+        true -> k.etiqueta("Bien", Paleta.verde, Paleta.verdeSuave); false -> k.etiqueta("No alcanza", Paleta.rojo, Paleta.rojoSuave); null -> k.etiqueta("Falta", Paleta.suave, Paleta.tonal)
+    }
 
     /** Un renglón por camino, con su resultado. Tocarlo muestra el detalle. */
     private fun resumen(rol: Rol) {
@@ -305,18 +311,19 @@ class MainActivity : Activity() {
         val col = columna()
         col.addView(titulo("Resumen"))
         val l = Estado.registro(this).leer()
-        for (r in Resumen.hacer(l, rol, jornadas(rol)).take(7)) col.addView(boton("${marca(r.bien).first} · ${r.titulo}", false) { detalle(r.titulo, marca(r.bien), r.texto) }.apply {
-            minHeight = dp(48); minimumHeight = dp(48); setSingleLine(); ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.START or Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0); layoutParams = ancho(4)
-        })
-        col.addView(View(this), elastico(0))
-        col.addView(fila(boton("Lo último que pasó", false) { ultimo() }, boton("Compartir", false) { compartir() }))
+        col.addView(texto("Tocá un renglón para ver el detalle.", 15f, false, suave, 6))
+        Resumen.hacer(l, rol, jornadas(rol)).take(7).forEachIndexed { i, r ->
+            col.addView(k.renglon(marca(r.bien), r.titulo, "›") { detalle(r.titulo, r.bien, r.texto) }.apply { if (i == 0) layoutParams = k.ancho(10); contentDescription = r.titulo })
+        }
+        col.addView(View(this), elastico())
+        col.addView(fila(boton("Lo último", false) { ultimo() }, boton("Compartir", false) { compartir() }))
         col.addView(boton("Volver") { ir("") })
     }
 
-    private fun detalle(nombre: String, marca: Pair<String, Int>, cuerpo: String) {
+    private fun detalle(nombre: String, bien: Boolean?, cuerpo: String) {
         refrescar = null
         val col = columna()
-        col.addView(titulo(nombre)); col.addView(texto(marca.first, 17f, true, marca.second, 4))
+        col.addView(titulo(nombre)); col.addView(marca(bien).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = k.dp(10) })
         col.addView(textoElastico(17f).apply { ajustar(cuerpo) })
         col.addView(boton("Volver") { mostrar() })
     }
@@ -329,7 +336,7 @@ class MainActivity : Activity() {
         if (l.isEmpty()) col.addView(texto("Todavía no pasó nada."))
         l.forEach { col.addView(texto(Resumen.renglon(it), 15f, false, suave).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }) }
         col.addView(texto("El detalle completo va en «Compartir».", 15f))
-        col.addView(View(this), elastico(0))
+        col.addView(View(this), elastico())
         col.addView(boton("Volver") { mostrar() })
     }
 

@@ -1,0 +1,193 @@
+package bitacora.ui
+
+import android.app.Activity
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** Los colores del prototipo. */
+object Paleta {
+    val petroleo = Color.parseColor("#0B4F56")
+    val profundo = Color.parseColor("#0B3F45")
+    val salmon = Color.parseColor("#F7BDA9")
+    val sobreSalmon = Color.parseColor("#3A150B")
+    val tinta = Color.parseColor("#10302F")
+    val suave = Color.parseColor("#4A6462")
+    val linea = Color.parseColor("#CFDEDC")
+    val panel = Color.parseColor("#EEF5F4")
+    val tonal = Color.parseColor("#DCEBE9")
+    val amarillo = Color.parseColor("#FFD76A")
+    val sobreAmarillo = Color.parseColor("#3B2A00")
+    val rojo = Color.parseColor("#A3210B")
+    val rojoSuave = Color.parseColor("#FBE9E5")
+    val verde = Color.parseColor("#1B6B35")
+    val verdeSuave = Color.parseColor("#E1F2E6")
+    const val blanco = Color.WHITE
+}
+
+enum class Estilo { PRINCIPAL, TONAL, PELIGRO, SOBRE_AMARILLO, BORDE_AMARILLO }
+
+/**
+ * Las piezas con las que se arman todas las pantallas: misma letra, mismos bordes y misma
+ * respuesta al toque en las dos apps. Regla de diseño: ninguna pantalla tiene scroll.
+ */
+class Kit(private val a: Activity) {
+    companion object {
+        /** Las pruebas las apagan para que nada quede a medio mover. */
+        @JvmStatic var animaciones = true
+        private val letras = HashMap<Int, Typeface>()
+    }
+
+    fun dp(n: Int): Int = (n * a.resources.displayMetrics.density).toInt()
+    fun dpf(n: Float): Float = n * a.resources.displayMetrics.density
+
+    /** Rubik, la letra del prototipo. Si el teléfono no la puede cargar, queda la del sistema. */
+    fun letra(peso: Int): Typeface = letras.getOrPut(peso) {
+        try { Typeface.Builder(a.assets, "rubik.ttf").setFontVariationSettings("'wght' $peso").build() ?: Typeface.DEFAULT }
+        catch (e: RuntimeException) { if (peso >= 600) Typeface.DEFAULT_BOLD else Typeface.DEFAULT }
+    }
+
+    fun ancho(arriba: Int = 10): LinearLayout.LayoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(arriba) }
+    fun elastico(arriba: Int = 0): LinearLayout.LayoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(arriba) }
+    fun parte(izquierda: Int = 0, peso: Float = 1f): LinearLayout.LayoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, peso).apply { leftMargin = dp(izquierda) }
+
+    fun texto(s: CharSequence, sp: Float = 17f, peso: Int = 400, color: Int = Paleta.tinta, arriba: Int = 8): TextView = TextView(a).apply {
+        text = s; textSize = sp; setTextColor(color); typeface = letra(peso); setLineSpacing(0f, 1.12f); includeFontPadding = false
+        layoutParams = ancho(arriba)
+    }
+
+    fun titulo(s: CharSequence, color: Int = Paleta.tinta): TextView = texto(s, 24f, 600, color, 0).apply { letterSpacing = -0.01f }
+
+    /** Un texto que ocupa el lugar que quede y se corta con puntos suspensivos si no entra. */
+    fun textoElastico(sp: Float = 16f): TextView = texto("", sp).apply { layoutParams = elastico(8); ellipsize = TextUtils.TruncateAt.END }
+    fun ajustar(t: TextView, s: CharSequence) { t.text = s; t.post { if (t.lineHeight > 0 && t.height > 0) t.maxLines = maxOf(1, t.height / t.lineHeight) } }
+
+    private fun forma(color: Int, radio: Int, borde: Int? = null): GradientDrawable = GradientDrawable().apply { cornerRadius = dpf(radio.toFloat()); setColor(color); if (borde != null) setStroke(dp(2), borde) }
+
+    /** Fondo redondeado que responde al toque con una onda. */
+    fun fondo(color: Int, radio: Int = 16, borde: Int? = null, onda: Int = 0x33000000): Drawable =
+        RippleDrawable(ColorStateList.valueOf(onda), forma(color, radio, borde), forma(Color.WHITE, radio))
+
+    fun boton(s: CharSequence, estilo: Estilo = Estilo.PRINCIPAL, alTocar: () -> Unit): Button = Button(a).apply {
+        text = s; textSize = 17f; isAllCaps = false; typeface = letra(500); minHeight = dp(56); minimumHeight = dp(56); setPadding(dp(10), dp(4), dp(10), dp(4)); stateListAnimator = null; includeFontPadding = false
+        when (estilo) {
+            Estilo.PRINCIPAL -> { setTextColor(Color.WHITE); background = fondo(Paleta.petroleo, onda = 0x55FFFFFF) }
+            Estilo.TONAL -> { setTextColor(Paleta.petroleo); background = fondo(Paleta.tonal) }
+            Estilo.PELIGRO -> { setTextColor(Paleta.rojo); background = fondo(Paleta.rojoSuave) }
+            Estilo.SOBRE_AMARILLO -> { setTextColor(Paleta.amarillo); background = fondo(Paleta.sobreAmarillo, onda = 0x55FFFFFF) }
+            Estilo.BORDE_AMARILLO -> { setTextColor(Paleta.sobreAmarillo); background = fondo(Paleta.amarillo, borde = Paleta.sobreAmarillo) }
+        }
+        layoutParams = ancho()
+        setOnClickListener { alTocar() }
+    }
+
+    /** Un texto subrayado que se toca: para lo secundario. */
+    fun enlace(s: CharSequence, color: Int = Paleta.petroleo, alTocar: () -> Unit): Button = Button(a).apply {
+        text = s; textSize = 17f; isAllCaps = false; typeface = letra(500); minHeight = dp(48); minimumHeight = dp(48); stateListAnimator = null
+        setTextColor(color); paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        background = fondo(Color.TRANSPARENT, 12, onda = 0x22000000 or (color and 0xFFFFFF))
+        layoutParams = ancho(0)
+        setOnClickListener { alTocar() }
+    }
+
+    /** Varias piezas repartidas en un renglón. */
+    fun fila(vararg piezas: View, arriba: Int = 10): LinearLayout = LinearLayout(a).apply {
+        layoutParams = ancho(arriba); gravity = Gravity.CENTER_VERTICAL
+        piezas.forEachIndexed { i, b -> addView(b, parte(if (i == 0) 0 else 10, (b.layoutParams as? LinearLayout.LayoutParams)?.weight?.takeIf { it > 0 } ?: 1f)) }
+    }
+
+    /** Una caja redondeada para agrupar. */
+    fun tarjeta(color: Int = Paleta.panel, radio: Int = 18, relleno: Int = 14): LinearLayout = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(dp(relleno + 2), dp(relleno), dp(relleno + 2), dp(relleno)); background = forma(color, radio)
+        layoutParams = ancho()
+    }
+
+    /** Una etiqueta corta con fondo de color: «Bien», «Falta». */
+    fun etiqueta(s: CharSequence, letra: Int, fondo: Int): TextView = texto(s, 13f, 600, letra, 0).apply {
+        background = forma(fondo, 99); setPadding(dp(10), dp(5), dp(10), dp(5)); setSingleLine()
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    /** Un renglón que se toca entero: algo a la izquierda, un texto que se corta en el medio y algo a la derecha. */
+    fun renglon(izquierda: View?, medio: CharSequence, derecha: CharSequence, alTocar: () -> Unit): LinearLayout = LinearLayout(a).apply {
+        gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); setPadding(dp(14), 0, dp(14), 0); background = fondo(Paleta.panel, 14)
+        layoutParams = ancho(4); isClickable = true; isFocusable = true
+        if (izquierda != null) addView(izquierda)
+        addView(texto(medio, 15f, 400, Paleta.suave, 0).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(10); rightMargin = dp(8) } })
+        if (derecha.isNotEmpty()) addView(texto(derecha, 16f, 600, Paleta.tinta, 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) })
+        setOnClickListener { alTocar() }
+    }
+
+    /** Un hueco que empuja lo que sigue hacia abajo. */
+    fun resorte(): View = View(a).apply { layoutParams = elastico() }
+
+    /**
+     * Arma la pantalla: una columna del alto disponible, sin scroll. [arriba] y [abajo] pintan lo
+     * que queda detrás de la barra de estado y de la de navegación, para que no se vean cortes.
+     */
+    fun pantalla(arriba: Int = Paleta.blanco, abajo: Int = Paleta.blanco, relleno: Boolean = true, animar: Boolean = true): LinearLayout {
+        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; if (relleno) setPadding(dp(20), dp(18), dp(20), dp(16)) }
+        val marco = FrameLayout(a).apply { fitsSystemWindows = true; background = DosMitades(arriba, abajo); addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        a.setContentView(marco)
+        barras(claroArriba = esClaro(arriba), claroAbajo = esClaro(abajo))
+        if (animaciones && animar) { col.alpha = 0f; col.translationY = dpf(6f); col.animate().alpha(1f).translationY(0f).setDuration(160).start() }
+        return col
+    }
+
+    private fun esClaro(c: Int) = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 > 150
+
+    /** Íconos oscuros sobre fondo claro y claros sobre fondo oscuro. */
+    @Suppress("DEPRECATION")
+    private fun barras(claroArriba: Boolean, claroAbajo: Boolean) {
+        val v = a.window.decorView
+        if (Build.VERSION.SDK_INT >= 30) {
+            val c = a.window.insetsController ?: return
+            val s = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS; val n = android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            c.setSystemBarsAppearance((if (claroArriba) s else 0) or (if (claroAbajo) n else 0), s or n)
+        } else {
+            var f = v.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+            if (claroArriba) f = f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (claroAbajo) f = f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            v.systemUiVisibility = f
+        }
+        if (Build.VERSION.SDK_INT < 35) { a.window.statusBarColor = Color.TRANSPARENT; a.window.navigationBarColor = Color.TRANSPARENT; a.window.setDecorFitsSystemWindowsCompat() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun android.view.Window.setDecorFitsSystemWindowsCompat() {
+        if (Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false)
+        else decorView.systemUiVisibility = decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    }
+
+    /** Un toque corto de vibración para confirmar lo importante. */
+    fun vibrar(v: View) { v.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY) }
+
+    private class DosMitades(private val arriba: Int, private val abajo: Int) : Drawable() {
+        private val p = Paint()
+        override fun draw(c: Canvas) {
+            val b = bounds
+            p.color = arriba; c.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.exactCenterY(), p)
+            p.color = abajo; c.drawRect(b.left.toFloat(), b.exactCenterY(), b.right.toFloat(), b.bottom.toFloat(), p)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+        @Deprecated("Lo pide la clase base") override fun getOpacity(): Int = PixelFormat.OPAQUE
+    }
+}

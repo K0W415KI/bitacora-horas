@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.widget.TextView
 import bitacora.nucleo.Camino
 import bitacora.nucleo.Intento
 import bitacora.nucleo.Rol
@@ -47,10 +47,14 @@ class ImagenesTest {
         Estado.borrarTodo(c); Estado.vincular(c, rol, Vinculo.nuevoCodigo()); Escaneo.estado = ""
         return Robolectric.buildActivity(MainActivity::class.java).setup().get()
     }
-    private fun tocar(a: MainActivity, t: String) { vistas(a.window.decorView).filterIsInstance<Button>().first { t in it.text }.performClick(); shadowOf(a.mainLooper).idle() }
+    private fun tocar(a: MainActivity, t: String) {
+        var v: View = vistas(a.window.decorView).filterIsInstance<TextView>().first { t in it.text }
+        while (!v.hasOnClickListeners()) v = v.parent as View
+        v.performClick(); shadowOf(a.mainLooper).idle()
+    }
 
     @Test fun `guarda las pantallas`() {
-        File("build/pantallas").deleteRecursively()
+        File("build/pantallas").deleteRecursively(); bitacora.ui.Kit.animaciones = false
         val c = RuntimeEnvironment.getApplication()
         var a = abrir(Rol.ENVIA); foto(a, "1-buzon")
         tocar(a, "Usar el buzón"); foto(a, "2-envia")

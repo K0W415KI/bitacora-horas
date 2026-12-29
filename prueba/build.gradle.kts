@@ -16,6 +16,7 @@ kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_1_8 } }
 
 dependencies {
     implementation(project(":nucleo"))
+    implementation(project(":ui"))
     // Solo para las pruebas en computadora: un Android simulado. No entra en el APK.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

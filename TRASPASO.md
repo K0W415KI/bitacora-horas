@@ -87,13 +87,21 @@ Pendiente de esta etapa, para cuando se junten las piezas:
 - Una escala repetida (la del mes anterior presentada como la nueva) pasa los controles si el mes declarado coincide. El control del mes depende de leer bien el mes del PDF.
 - Cada envío tiene que llevar completos el mes en curso y el anterior: falta definir cómo la copia verifica un tramo del libro sin tener el principio.
 
+## Qué hay en `ui/`
+
+Biblioteca Android con las piezas de pantalla que comparten las dos apps, para que se vean iguales.
+
+- `Kit.kt`: paleta del prototipo, letra Rubik (la del prototipo; va en `assets/`, con su licencia abierta en `ui/LICENCIA-Rubik-OFL.txt`), botones redondeados con onda al tocar (principal, tonal, peligro), tarjetas, etiquetas de estado, renglones que se tocan enteros y `pantalla()`, que arma cada pantalla sin scroll y pinta lo que queda detrás de las barras del sistema.
+- `PuertaView.kt`: la puerta, que se abre y se cierra animada. Vibra al tocarla.
+- Las acciones de cada hoja van abajo, al alcance del pulgar; «Volver» siempre es el último botón.
+- `Kit.animaciones = false` en las pruebas, para que nada quede a medio mover.
+
 ## Qué hay en `app/`
 
 Paquete `bitacora.app`, sin permisos y sin bibliotecas de interfaz. El identificador `bitacora.horas` es provisorio: no se puede cambiar después de publicar, así que el dueño lo tiene que confirmar antes.
 
 - `MainActivity.kt`: la pantalla principal tiene solo la puerta («Llegué» / «Me voy»), una franja de estado con deshacer, una franja amarilla de un renglón cuando falta una salida, y dos accesos: «Mi mes» y «Ayuda». Lo demás va en hojas que ocupan toda la pantalla y siempre tienen «Volver».
 - **Regla de diseño del dueño: si una pantalla tiene scroll, está mal.** No hay ninguna vista con scroll. «Mi mes» se ve de a una semana; la hora se elige sin teclado (sugeridas y botones ± 5 min y ± 1 h); los días para anotar van de a dos por renglón. `TareasTest` mide cada pantalla después de cada toque en un teléfono chico (360 x 640 dp) y falla si no entra. Toda pantalla nueva tiene que pasar por esa comprobación.
-- `PuertaView.kt`: el dibujo de la puerta, con las formas del prototipo.
 - `Datos.kt`: nombres (ninguno viene puesto) y el libro, en un archivo del teléfono. `Reloj` se puede reemplazar en las pruebas.
 
 Lo que esta pantalla todavía no tiene, porque depende de etapas siguientes:

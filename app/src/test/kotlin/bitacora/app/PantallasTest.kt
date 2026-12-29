@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.TextView
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,14 +46,19 @@ class PantallasTest {
         Reloj.ahora = { LocalDateTime.parse("2026-12-14T08:00:00") }
         Datos(ctx).apply { miNombre = "Ana"; suNombre = "Pablo"; cuaderno.llegar("2026-12-09", "08:00", 1); cuaderno.anotarDia("2026-12-11", "08:10", "12:40", "2026-12-14", "08:00", 2) }
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        fun tocar(t: String) { vistas(a.window.decorView).filterIsInstance<Button>().let { l -> l.firstOrNull { it.text.toString() == t } ?: l.first { t in it.text } }.performClick() }
+        fun tocar(t: String) {
+            var v: View = vistas(a.window.decorView).filterIsInstance<TextView>().let { l -> l.firstOrNull { it.text.toString() == t } ?: l.first { t in it.text } }
+            while (!v.hasOnClickListeners()) v = v.parent as View
+            v.performClick(); shadowOf(a.mainLooper).idle()
+        }
+        bitacora.ui.Kit.animaciones = false
         File("build/pantallas").deleteRecursively()
         foto(a, "1-afuera")
         tocar("Contestar"); foto(a, "2-pregunta")
         tocar("Otra hora"); foto(a, "3-hora")
         tocar("Volver"); tocar("Llegué"); foto(a, "4-adentro")
         Reloj.ahora = { LocalDateTime.parse("2026-12-14T12:30:00") }; tocar("Me voy"); foto(a, "5-listo")
-        tocar("Mi diciembre"); tocar("← Antes"); foto(a, "6-mi-mes")
+        tocar("Mi diciembre"); tocar("←"); foto(a, "6-mi-mes")
         tocar("Viernes 11"); foto(a, "7-corregir")
     }
 }

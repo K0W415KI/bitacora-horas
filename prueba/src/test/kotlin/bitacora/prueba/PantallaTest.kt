@@ -32,13 +32,15 @@ import org.robolectric.annotation.Config
 class PantallaTest {
     private val c: Context get() = RuntimeEnvironment.getApplication()
 
-    @Before fun limpiar() { Estado.borrarTodo(c); Lote.estado = ""; Directa.estado = ""; Escaneo.estado = "" }
+    @Before fun limpiar() { bitacora.ui.Kit.animaciones = false; Estado.borrarTodo(c); Lote.estado = ""; Directa.estado = ""; Escaneo.estado = "" }
 
     private fun vistas(v: View): List<View> = if (v is ViewGroup) (0 until v.childCount).flatMap { vistas(v.getChildAt(it)) } + v else listOf(v)
     private fun textos(a: Activity): List<String> = vistas(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
     private fun tocar(a: Activity, parte: String) {
-        val b = vistas(a.window.decorView).filterIsInstance<Button>().firstOrNull { parte in it.text } ?: error("No hay un botón con «$parte». Hay: ${textos(a)}")
-        b.performClick(); shadowOf(a.mainLooper).idle(); sinScroll(a)
+        var v: View = vistas(a.window.decorView).filterIsInstance<TextView>().filter { it !is EditText }.let { l -> l.firstOrNull { it.text.toString() == parte } ?: l.firstOrNull { parte in it.text } }
+            ?: error("No hay nada que diga «$parte». Hay: ${textos(a)}")
+        while (!v.hasOnClickListeners()) v = v.parent as? View ?: error("«$parte» no se puede tocar")
+        v.performClick(); shadowOf(a.mainLooper).idle(); sinScroll(a)
     }
     private fun abrir(): MainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get().also { sinScroll(it) }
 
@@ -48,7 +50,7 @@ class PantallaTest {
         val col = ((a.findViewById<View>(android.R.id.content) as ViewGroup).getChildAt(0) as ViewGroup).getChildAt(0)
         col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         // Los textos elásticos se cortan solos; se les reservan 3 renglones, y 110 dp al botón grande.
-        val reserva = vistas(col).sumOf { v -> val p = v.layoutParams; if (p is android.widget.LinearLayout.LayoutParams && p.weight > 0 && p.height == 0) (if (v is Button) 110 else if (v is TextView) 66 else 0) - v.measuredHeight / 2 else 0 }
+        val reserva = vistas(col).sumOf { v -> val p = v.layoutParams; if (p is android.widget.LinearLayout.LayoutParams && p.weight > 0 && p.height == 0) (if (v is bitacora.ui.PuertaView) 110 else if (v is TextView) 66 else 0) - v.measuredHeight / 2 else 0 }
         assertTrue("No entra sin scroll: necesita ${col.measuredHeight / 2 + reserva} dp y hay 568. Se ve: ${textos(a)}", col.measuredHeight / 2 + reserva <= 568)
     }
 
@@ -61,8 +63,8 @@ class PantallaTest {
         assertEquals(true, Estado.buzon(c))
         val t = textos(a)
         assertTrue(t.contains("Llegué")); assertTrue(t.any { Vinculo.legible(Estado.codigo(c)!!) in it })
-        tocar(a, "Resumen"); assertTrue("el resumen dice qué falta", textos(a).any { it == "Falta · Buzón cifrado" })
-        tocar(a, "Lo último que pasó"); tocar(a, "Volver"); tocar(a, "Volver"); tocar(a, "Otras pruebas")
+        tocar(a, "Resumen"); assertTrue("el resumen dice qué falta", textos(a).containsAll(listOf("Buzón cifrado", "Falta")))
+        tocar(a, "Lo último"); tocar(a, "Volver"); tocar(a, "Volver"); tocar(a, "Otras pruebas")
         assertTrue(textos(a).containsAll(listOf("Probar el buzón: dejar 20 envíos", "Probar internet directo", "Medir la batería sin el aviso", "Empezar de nuevo")))
         tocar(a, "Medir la batería"); assertTrue(textos(a).any { "Medición empezada" in it }); tocar(a, "Terminar la medición")
         tocar(a, "Volver"); assertTrue(textos(a).contains("Llegué"))
@@ -90,8 +92,8 @@ class PantallaTest {
         Estado.recibido(c, 1, "por Bluetooth. Jornada 1, sigue trabajando")
         Estado.anotar(c, Intento(System.currentTimeMillis(), Camino.BLUETOOTH, true, 2300, sola = true, apagada = true, jornada = 1, red = "búsqueda normal"))
         val a = abrir()
-        assertTrue(textos(a).any { "Último dato recibido" in it })
-        tocar(a, "Resumen"); tocar(a, "Falta · Bluetooth")
+        assertTrue(textos(a).any { "por Bluetooth. Jornada 1" in it })
+        tocar(a, "Resumen"); tocar(a, "Bluetooth")
         val t = textos(a)
         assertTrue(t.toString(), t.any { "Llegó solo en 1 de 1 jornada, 1 con la pantalla apagada" in it })
         tocar(a, "Volver"); tocar(a, "Compartir")
