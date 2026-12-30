@@ -273,9 +273,10 @@ class MainActivity : Activity() {
     @Deprecated("Alcanza para un solo uso, sin bibliotecas")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PIN_NUEVO) { if (resultCode == RESULT_OK) app.seguridad("Listo: cambiaste el PIN."); return }
         val u = data?.data; val de = pdfDe?.split(' '); pdfDe = null; val x = de?.let { Datos.conId(this, it[0]) }
         if (requestCode == 3 && resultCode == RESULT_OK && u != null) listo(if (x?.casa == null) "No se pudo guardar el archivo." else try { contentResolver.openOutputStream(u)!!.use { if (de[2] == "horas") informe(it, x, de[1]) else recibo(it, x, de[1], de[2] == "aguinaldo") }; "Guardado." } catch (e: java.io.IOException) { "No se pudo guardar el archivo." })
     }
 
-    private companion object { const val DURA = 2 * 60_000L }
+    internal companion object { private const val DURA = 2 * 60_000L; const val PIN_NUEVO = 4 }
 }

@@ -76,7 +76,8 @@ class LaApp(private val a: MainActivity) {
     private fun conPin(volver: () -> Unit = { seguridad() }, si: () -> Unit) {
         val col = a.hoja("Escribí tu PIN actual") { volver() }
         fun espera() = Candado.espera(a).let { if (it > 0) "Muchos intentos. Esperá ${if (it > 90) "${(it + 59) / 60} minutos" else "$it segundos"}." else "" }
-        Candado.teclado(k, col, null) { x -> espera().ifEmpty { if (Candado.probar(a, x)) { si(); "" } else espera().ifEmpty { "No es ese. Probá otra vez." } } }.text = espera(); a.pie(col)
+        Candado.teclado(k, col, null) { x -> espera().ifEmpty { if (Candado.probar(a, x)) { si(); "" } else espera().ifEmpty { "No es ese. Probá otra vez." } } }.text = espera()
+        @Suppress("DEPRECATION") col.addView(k.enlace("Olvidé mi PIN") { a.startActivityForResult(Intent(a, Bloqueo::class.java).putExtra(Bloqueo.OLVIDE, true), MainActivity.PIN_NUEVO) }); a.pie(col)
     }
     /** Dos veces el PIN y, si el teléfono tiene una huella cargada, ofrece usarla. */
     fun crearPin(volver: () -> Unit, ofrecer: Boolean = true, luego: () -> Unit) = Candado.nuevo(k, { t, d -> a.hoja(t, d, volver) }, { a.pie(it) }) {
@@ -121,11 +122,12 @@ class LaApp(private val a: MainActivity) {
     }
     private fun ultima() = a.confirmar("Última pregunta", "Al borrar, la app se cierra. Cuando la abras de nuevo, empieza de cero.", "Sí, borrar todo", { restablecer() }) {
         // Lo hace Android: borra todo lo de la app, también claves, permisos y tareas, y la cierra.
-        if (!borrar(a)) a.listo("Android no dejó borrar. Se puede hacer desde los ajustes del teléfono, en Aplicaciones.")
+        if (!borrar(a)) a.listo(NO_BORRO)
     }
 
     companion object {
         const val RESTABLECIDA = "Listo: los ajustes quedaron como vinieron."
+        const val NO_BORRO = "Android no dejó borrar. Se puede hacer desde los ajustes del teléfono, en Aplicaciones."
         internal val DE_ANDROID: (android.content.Context) -> Boolean = { it.getSystemService(android.app.ActivityManager::class.java).clearApplicationUserData() }
         /** Se cambia en las pruebas. */
         internal var borrar = DE_ANDROID

@@ -133,15 +133,18 @@ object Candado {
 class Bloqueo : Activity() {
     private val k by lazy { Kit(this) }
     private var pedida = false
+    /** Se abrió desde Ajustes, con la app ya abierta, solo para elegir otro PIN. */
+    private val soloCambio get() = intent.getBooleanExtra(OLVIDE, false)
     private val h = Handler(Looper.getMainLooper())
 
     override fun attachBaseContext(c: Context) { super.attachBaseContext(c); applyOverrideConfiguration(Configuration().apply { fontScale = Letra.escala(c) }) }
-    override fun onCreate(s: Bundle?) { super.onCreate(s); k; Candado.tapar(this); pin() }
-    override fun onResume() { super.onResume(); if (!Candado.pide(this)) { finish(); return }; if (!pedida && Candado.conHuella(this)) { pedida = true; huella() } }
+    override fun onCreate(s: Bundle?) { super.onCreate(s); k; Candado.tapar(this); if (soloCambio) olvide() else pin() }
+    override fun onResume() { super.onResume(); if (soloCambio) return; if (!Candado.pide(this)) { finish(); return }; if (!pedida && Candado.conHuella(this)) { pedida = true; huella() } }
     override fun onStop() { super.onStop(); pedida = false }
     override fun onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy() }
     @Deprecated("Sigue siendo la forma simple de atender «atrás» sin bibliotecas")
-    override fun onBackPressed() { moveTaskToBack(true) }
+    override fun onBackPressed() { if (soloCambio) finish() else moveTaskToBack(true) }
+    private fun volver() { if (soloCambio) finish() else pin() }
 
     private fun entrar() { Candado.abrir(this); finish() }
     private fun huella() = Candado.pedirHuella(this, "Usar el PIN") { entrar() }
@@ -158,13 +161,21 @@ class Bloqueo : Activity() {
     @Suppress("DEPRECATION")
     private fun olvide() {
         val i = getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent("Bitácora de horas", "Confirmá que es tu teléfono para elegir otro PIN.")
-        val col = hoja("¿Olvidaste tu PIN?", if (i != null) "Desbloqueá el teléfono como siempre y elegí uno nuevo. Tus horas no se tocan." else "Este teléfono no tiene bloqueo de pantalla para comprobar que sos vos. Podés reinstalar la app y vincularla otra vez. Vuelve lo que ya le había llegado al otro teléfono; lo demás se pierde.")
+        val col = hoja("¿Olvidaste tu PIN?", if (i != null) "Desbloqueá el teléfono como siempre y elegí uno nuevo. Tus horas no se tocan." else "Este teléfono no tiene bloqueo de pantalla para comprobar que sos vos. La única salida es borrar todo y vincularla otra vez. Vuelve lo que ya le había llegado al otro teléfono; lo demás se pierde.")
         if (i != null) col.addView(k.boton("Seguir") { startActivityForResult(i, 1) }.apply { layoutParams = k.ancho(24) })
-        col.addView(k.boton("Volver", Estilo.TONAL) { pin() }.apply { if (i == null) layoutParams = k.ancho(24) })
+        else col.addView(k.boton("Borrar todo", Estilo.PELIGRO) { borrar() }.apply { layoutParams = k.ancho(24) })
+        col.addView(k.boton("Volver", Estilo.TONAL) { volver() })
+    }
+    private fun borrar(nota: String = "Se borra todo de este teléfono y la app se cierra. No se puede deshacer.") {
+        val col = hoja("¿Borrar todo de este teléfono?", nota)
+        col.addView(k.boton("Sí, borrar todo", Estilo.PELIGRO) { if (!LaApp.borrar(this)) borrar(LaApp.NO_BORRO) }.apply { layoutParams = k.ancho(24) })
+        col.addView(k.boton("Volver", Estilo.TONAL) { olvide() })
     }
     @Deprecated("Alcanza para un solo uso, sin bibliotecas")
     override fun onActivityResult(q: Int, r: Int, d: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(q, r, d)
-        if (q == 1 && r == RESULT_OK) { pedida = true; Candado.nuevo(k, ::hoja, { it.addView(k.boton("Volver", Estilo.TONAL) { pin() }) }) { finish() } }
+        if (q == 1 && r == RESULT_OK) { pedida = true; Candado.nuevo(k, ::hoja, { it.addView(k.boton("Volver", Estilo.TONAL) { volver() }) }) { setResult(RESULT_OK); finish() } }
     }
+
+    companion object { const val OLVIDE = "olvide" }
 }

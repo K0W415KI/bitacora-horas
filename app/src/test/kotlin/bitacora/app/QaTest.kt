@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Lo que encontró el repaso de QA del 29/12, una prueba por defecto. */
@@ -191,6 +192,30 @@ class QaTest : Base() {
                 Datos.vinculos(ctx).filter { it !== t && it !== p }.forEach { Datos.quitar(ctx, it) }; pasar(t, p); pasar(p, t); pasar(t, p); pasar(p, t); assertFalse(t.nodo.pendiente || p.nodo.pendiente)
                 Candado.poner(ctx, "2580"); Candado.abrir(ctx); abrir(p); tocar("Ajustes", "La app", "o borrar", "Borrar todo"); noHay("sin copia"); tocar("Seguir"); hay("Escribí tu PIN actual")
                 for (x in "1379") tocar(x.toString()); hay("No es ese"); assertEquals(0, borro); for (x in "2580") tocar(x.toString()); hay("Última pregunta"); assertEquals(0, borro); tocar("Sí, borrar todo"); assertEquals(1, borro)
+            }
+        } finally { LaApp.borrar = LaApp.DE_ANDROID; org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h568dp-xhdpi") fun `si se olvida el PIN, lo cambia desde cualquier lugar que lo pida`() {
+        val llave = shadowOf(ctx.getSystemService(android.app.KeyguardManager::class.java)); var borro = 0; LaApp.borrar = { borro++; true }
+        fun botones(b: Bloqueo) = vistas(b.window.decorView).filterIsInstance<android.widget.Button>()
+        fun Bloqueo.toca(x: String) { botones(this).first { it.text == x }.performClick() }
+        try {
+            for (grande in listOf(false, true)) {
+                if (grande) { org.robolectric.RuntimeEnvironment.setFontScale(1.5f); Letra.elegir(ctx, Letra.GRANDE) }
+                val (t, _) = par(); Candado.poner(ctx, "2580"); Candado.abrir(ctx)
+                for (camino in listOf(arrayOf("Huella y PIN", "Cambiar el PIN"), arrayOf("Huella y PIN", "Dejar de pedirlo"), arrayOf("o borrar", "Borrar todo", "Seguir"))) {
+                    llave.setIsDeviceSecure(true); abrir(t); tocar("Ajustes", "La app", *camino); hay("Escribí tu PIN actual"); tocar("Olvidé mi PIN")
+                    val pedido = shadowOf(a).nextStartedActivityForResult; assertEquals(Bloqueo::class.java.name, pedido.intent.component!!.className)
+                    val b = Robolectric.buildActivity(Bloqueo::class.java, pedido.intent).setup().get(); assertFalse("no se cierra sola", b.isFinishing); b.toca("Seguir")
+                    // Sin desbloquear el teléfono no se puede cambiar.
+                    val llaves = shadowOf(b).nextStartedActivityForResult.intent; assertTrue(botones(b).none { it.text == "5" }); shadowOf(b).receiveResult(llaves, android.app.Activity.RESULT_CANCELED, null); assertTrue(botones(b).none { it.text == "5" }); assertTrue(Candado.probar(ctx, "2580"))
+                    b.toca("Seguir"); shadowOf(b).receiveResult(shadowOf(b).nextStartedActivityForResult.intent, android.app.Activity.RESULT_OK, null); repeat(2) { "1470".forEach { n -> b.toca(n.toString()) } }
+                    assertTrue(b.isFinishing); assertFalse(Candado.probar(ctx, "2580")); assertTrue(Candado.probar(ctx, "1470"))
+                    shadowOf(a).receiveResult(pedido.intent, android.app.Activity.RESULT_OK, null); hay("Listo: cambiaste el PIN."); assertTrue(t.nodo.vinculado); Candado.poner(ctx, "2580")
+                }
+                // Sin bloqueo de pantalla no hay cómo comprobar quién es: queda empezar de cero.
+                borro = 0; llave.setIsDeviceSecure(false); Candado.cerrar(); val b = Robolectric.buildActivity(Bloqueo::class.java).setup().get(); b.toca("Olvidé mi PIN"); assertTrue(botones(b).none { it.text == "Seguir" }); b.toca("Borrar todo"); assertEquals(0, borro); b.toca("Volver"); b.toca("Volver"); assertTrue(botones(b).any { it.text == "5" }); b.toca("Olvidé mi PIN"); b.toca("Borrar todo"); b.toca("Sí, borrar todo"); assertEquals(1, borro)
             }
         } finally { LaApp.borrar = LaApp.DE_ANDROID; org.robolectric.RuntimeEnvironment.setFontScale(1f) }
     }
