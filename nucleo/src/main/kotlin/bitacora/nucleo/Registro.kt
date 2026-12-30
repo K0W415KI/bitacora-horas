@@ -9,8 +9,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class Camino(val nombre: String) {
-    BLUETOOTH("Bluetooth"), WIFI("WiFi de la casa"), DIRECTO_GUARDADA("Internet directo, dirección guardada"),
-    DIRECTO_FRESCA("Internet directo, dirección recién pasada"), BUZON("Buzón cifrado"),
+    BLUETOOTH("Bluetooth"), WIFI("WiFi de la casa"), BUZON("Buzón cifrado"),
     BATERIA("Batería"), AVISO("Aviso")
 }
 
@@ -59,7 +58,6 @@ object Resumen {
         if (rol == Rol.RECIBE) {
             for (c in listOf(Camino.BLUETOOTH, Camino.WIFI)) add(cerca(l.filter { it.camino == c }, c, jornadas))
         }
-        for (c in listOf(Camino.DIRECTO_GUARDADA, Camino.DIRECTO_FRESCA)) directo(l.filter { it.camino == c }, c).forEach { add(it) }
         add(if (rol == Rol.RECIBE) buzonRecibe(l) else buzonEnvia(l))
         if (rol == Rol.ENVIA) add(bateria(l))
     }
@@ -76,18 +74,6 @@ object Resumen {
         t.append(".")
         l.lastOrNull { !it.ok }?.let { t.append(" Última falla: ${it.detalle}.") }
         return Renglon(c.nombre, if (ap == jornadas && jornadas >= 3) true else if (jornadas < 3) null else false, t.toString())
-    }
-
-    private fun directo(l: List<Intento>, c: Camino): List<Renglon> {
-        if (l.isEmpty()) return listOf(Renglon(c.nombre, null, "Falta probar."))
-        return l.groupBy { it.red }.map { (red, x) ->
-            val ok = x.filter { it.ok }
-            var t = "Conectó ${ok.size} de ${x.size} veces"
-            if (ok.isNotEmpty()) t += ", en ${duracion(mediana(ok.map { it.ms }))}, por ${ok.groupingBy { it.detalle }.eachCount().maxByOrNull { it.value }!!.key}"
-            t += "."
-            x.lastOrNull { !it.ok }?.let { t += " Última falla: ${it.detalle}." }
-            Renglon("${c.nombre} ($red)", if (x.size < 10) null else ok.size * 2 >= x.size, t)
-        }
     }
 
     private fun buzonRecibe(l: List<Intento>): Renglon {

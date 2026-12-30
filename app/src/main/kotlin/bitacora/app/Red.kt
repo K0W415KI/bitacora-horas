@@ -7,14 +7,7 @@ import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
-import bitacora.nucleo.Directo
-import bitacora.nucleo.Dirs
-import java.io.IOException
-import java.net.DatagramSocket
-import java.net.Inet4Address
-import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.NetworkInterface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,27 +20,6 @@ object Red {
     /** La red WiFi, aunque el teléfono esté saliendo a internet por los datos o por una VPN: una VPN dice que también es WiFi, pero por ella no se llega al otro teléfono. */
     @Suppress("DEPRECATION")
     fun wifi(c: Context): Network? = cm(c)?.let { m -> m.allNetworks.firstOrNull { m.getNetworkCapabilities(it)?.let { x -> x.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && x.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) } == true } }
-
-    private fun locales(): List<InetAddress> = try {
-        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.inetAddresses.toList() }.filter { Directo.publica(it) }
-    } catch (e: IOException) { emptyList() }
-
-    @Volatile private var ip4: String? = null
-    @Volatile private var ip4t = 0L
-    /** Le pregunta a un servidor público con qué dirección IPv4 sale este teléfono. El servidor ve esa dirección. */
-    fun refrescar() {
-        ip4 = try { DatagramSocket().use { s -> stun(s)?.let { Dirs.ip(it.address) } } } catch (e: IOException) { null }; ip4t = System.currentTimeMillis()
-    }
-    private fun stun(s: DatagramSocket): InetSocketAddress? {
-        for ((nombre, puerto) in Directo.STUN) {
-            val a = (try { InetAddress.getAllByName(nombre).firstOrNull { it is Inet4Address } } catch (e: IOException) { null }) ?: continue
-            Directo.externa(s, InetSocketAddress(a, puerto))?.let { r -> return r.takeIf { Directo.publica(it.address) } }
-        }
-        return null
-    }
-
-    /** Las direcciones que se le pasan al otro teléfono en cada encuentro. */
-    fun dirs(): List<String> = (listOfNotNull(ip4.takeIf { System.currentTimeMillis() - ip4t < 60 * 60_000 }) + locales().map { Dirs.ip(it) }).distinct().take(4)
 }
 
 /** Anuncio y búsqueda en la red de la casa (DNS-SD). */

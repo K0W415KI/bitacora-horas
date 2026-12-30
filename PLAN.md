@@ -2,7 +2,7 @@
 
 28 dic 2026. Copia del plan, sin datos personales.
 
-La app puede pasar los datos sola, sin WhatsApp, sin un equipo en la casa y sin servidor propio. Mientras la persona trabaja, los dos teléfonos se sincronizan por la WiFi de la casa o por Bluetooth apenas coinciden. Cuando se va, el teléfono intenta mandarlos cifrados por internet, directo al otro. Si no conecta, los deja en un buzón cifrado hasta que el otro teléfono los recoge. Nada del cálculo ni de los nombres queda fijo. Todo se puede probar en el [prototipo](docs/prototipo.html), con nombres y horas inventados.
+La app puede pasar los datos sola, sin WhatsApp, sin un equipo en la casa y sin servidor propio. Mientras la persona trabaja, los dos teléfonos se sincronizan por la WiFi de la casa o por Bluetooth apenas coinciden. Cuando se va, el teléfono deja lo que falte en un buzón cifrado hasta que el otro teléfono los recoge. Nada del cálculo ni de los nombres queda fijo. Todo se puede probar en el [prototipo](docs/prototipo.html), con nombres y horas inventados.
 
 ## Lo que tenés que decidir
 
@@ -17,8 +17,7 @@ La app prueba estos caminos en orden y sin preguntar. Los teléfonos se vinculan
 | --- | --- | --- | --- | --- |
 | 1 | Misma WiFi | Los dos teléfonos en la red de la casa durante la jornada | Nadie | Nada |
 | 2 | Bluetooth | Los dos en la casa, a pocos metros | Nadie | Nada |
-| 3 | Internet, directo | Los dos conectados a la vez y con redes que lo permitan | Solo las operadoras | Nada |
-| 4 | Internet, buzón cifrado | Siempre que cada uno tenga internet en algún momento | Servidores públicos que no pueden leerlo | Nada |
+| 3 | Internet, buzón cifrado | Siempre que cada uno tenga internet en algún momento | Servidores públicos que no pueden leerlo | Nada |
 | Respaldo | Código en pantalla | Cuando se ven | Nadie | Mostrar y escanear |
 
 - **Qué ve quien trabaja:** «Pablo ya tiene todo lo que anotaste» o «Guardado en tu teléfono. A Pablo le llega solo apenas los dos teléfonos se conecten». No tiene que elegir el camino.
@@ -40,11 +39,11 @@ El momento de entrar y el de salir son demasiado cortos para depender de ellos. 
 
 ### Lejos: tu idea de guardar las IP
 
-Es posible y la incluyo como tercer camino: en cada encuentro los teléfonos se pasan sus direcciones y sus claves, y después intentan hablarse directo y cifrado. Sola no alcanza, por cinco motivos:
+**Se probó y se sacó.** Fue el tercer camino hasta la versión 0.13: en cada encuentro los teléfonos se pasaban sus direcciones y después intentaban hablarse directo y cifrado. Entre datos móviles y WiFi conectó 0 de 6 veces, y el buzón ya entregaba esos datos. Estos eran los motivos para dudar:
 
 - **La IP suele ser compartida.** Muchas operadoras ponen a varios clientes detrás de una misma dirección pública. Desde afuera no hay forma de llegar a un teléfono en particular.
 - **Cambia.** Al salir de tu WiFi a los datos móviles, la dirección que guardaste ya no sirve.
-- **Los dos tienen que estar conectados a la vez.** Android corta la red de las apps en reposo. El aviso fijo mantiene despierto el teléfono de quien trabaja, así que el otro intenta conectarse durante la jornada y unos minutos después de «Me voy».
+- **Los dos tienen que estar conectados a la vez.** Android corta la red de las apps en reposo. El aviso fijo mantiene despierto el teléfono de quien trabaja, pero no el del otro.
 - **Para conocer la IPv4 externa hay que preguntarla.** El teléfono solo ve su dirección interna. Un servidor público (STUN) le dice con cuál sale a internet, y por eso ve esa dirección. Con IPv6 no hace falta.
 - **IPv6 ayuda, pero no está en todos lados.** Le da a cada teléfono su propia dirección. En Argentina rondaba el 34% del tráfico en abril de 2026 según APNIC, y menos del 30% en marzo según Google. No encontré datos por operadora ni si dejan entrar conexiones.
 
@@ -55,7 +54,7 @@ Es posible y la incluyo como tercer camino: en cada encuentro los teléfonos se 
 | Buzón en varios servidores públicos (Nostr) | No | Quien opera cada servidor: ve hora, tamaño, conexión y una clave de destino | Se usan los otros de la lista | Gratis hoy, sin garantía; si crece, hay que pagar algunos |
 | Tor | Sí | Voluntarios de la red, sin ver quién habla con quién | Poco probable | Ninguno, a cambio de más batería |
 
-**Definido: la IP guardada más el buzón.** La primera no involucra a nadie y se prueba siempre. El buzón es lo único que entrega cuando los teléfonos no coinciden. Los caminos intermedios suman un tercero y aun así fallan si uno de los dos está dormido.
+**Definido: el buzón, sin la IP guardada.** El buzón es lo único que entrega cuando los teléfonos no coinciden. Los caminos intermedios suman un tercero y aun así fallan si uno de los dos está dormido.
 
 El buzón se usa con cinco servidores a la vez, porque son poco estables: en un estudio de 2023, el 20% estuvo caído más del 40% del tiempo. Como ninguno promete cuánto guarda los datos, cada envío va completo.
 
@@ -70,7 +69,7 @@ La app lo explica así antes de usarlo:
 - **Para que vean menos:** cada vínculo usa claves propias, sin nombres, y todos los paquetes se rellenan hasta un mismo tamaño.
 - **Borrado:** la app pide que cada paquete venza a los 60 días. Los servidores no están obligados a cumplirlo.
 - **Lista de servidores:** se puede cambiar, y la app reemplaza al que deja de responder.
-- **Si se apaga:** los datos esperan hasta que los teléfonos se conecten directo o se encuentren.
+- **Si se apaga:** los datos esperan hasta que los dos teléfonos estén cerca.
 
 ## Qué se actualiza solo y qué no
 
@@ -186,10 +185,10 @@ Los datos van firmados y cifrados por cualquier camino. Cambiar de WiFi a buzón
 | Bluetooth | Las dos pantallas apagadas y tu app cerrada, tres jornadas | Llega solo en las tres |
 | WiFi | Los dos en la red de tu casa, tres jornadas | Llega solo en las tres |
 | Batería | Una jornada con el aviso fijo y otra sin él | La diferencia no se nota en el uso diario |
-| Internet directo | 20 intentos: datos con datos, y datos con tu WiFi | Conecta al menos la mitad |
+| Internet directo (ya se decidió) | 20 intentos: datos con datos, y datos con tu WiFi | Conecta al menos la mitad. Dio 0 de 6 entre datos y WiFi |
 | Buzón | 20 envíos con el otro teléfono apagado una noche | Llegan los 20 |
 
-Si el envío directo no llega a la mitad, conviene sacarlo y dejar los demás caminos.
+El envío directo no llegó a la mitad, así que se sacó y quedaron los demás caminos.
 
 ## Límites de esta investigación
 

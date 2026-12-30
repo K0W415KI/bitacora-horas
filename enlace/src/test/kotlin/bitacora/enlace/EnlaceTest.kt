@@ -57,7 +57,7 @@ class EnlaceTest {
         assertNull(p.llaves!!.abrir("paquete", s.also { it[60] = (it[60] + 1).toByte() })); assertNull(p.llaves!!.abrir("paquete", ByteArray(5)))
         // Alguien que vio el código de Pablo puede cerrarle un sobre, pero no firmarlo como Ana.
         val intruso = Llavero(Rol.ENVIA, FirmanteDePrueba(), Secretos.nuevos(), p.invitacion("Pablo")); assertNull(p.llaves!!.abrir("paquete", intruso.cifrar("paquete", m)))
-        assertContentEquals(m, p.llaves!!.abrir("sonda", t.llaves!!.cifrar("sonda", m)))
+        assertContentEquals(m, p.llaves!!.abrir("pedido", t.llaves!!.cifrar("pedido", m)))
         assertEquals(1, listOf(1, 3000, 8000).map { t.llaves!!.cifrar("buzon", ByteArray(it)).size }.toSet().size, "en el buzón todos miden lo mismo")
         assertTrue(t.llaves!!.cifrar("buzon", ByteArray(9000)).size > 16000)
     }

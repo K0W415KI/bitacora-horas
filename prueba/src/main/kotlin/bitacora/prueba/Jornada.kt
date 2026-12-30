@@ -20,7 +20,6 @@ import android.os.Looper
 import bitacora.nucleo.Camino
 import bitacora.nucleo.Intento
 import bitacora.nucleo.Paquete
-import bitacora.nucleo.Rol
 import bitacora.nucleo.ServidorLan
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -39,9 +38,6 @@ class Jornada : Service() {
 
     private val terminar = Runnable { cerrar() }
     private val tope = Runnable { if (Estado.trabajando(this)) { Estado.avisar(this, "La jornada se cerró sola después de $TOPE_HORAS horas"); meVoy() } }
-    private val refrescarIp = object : Runnable {
-        override fun run() { thread(name = "ip") { try { Red.refrescarIp4(applicationContext) } catch (e: RuntimeException) { } }; h.postDelayed(this, 10 * 60_000L) }
-    }
     private val alCambiarBluetooth = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
@@ -85,7 +81,6 @@ class Jornada : Service() {
         h.removeCallbacks(tope); h.postDelayed(tope, TOPE_HORAS * 3_600_000L)
         if (activa) return
         activa = true
-        h.post(refrescarIp)
         val filtro = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(alCambiarBluetooth, filtro, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(alCambiarBluetooth, filtro)
         oyeBluetooth = true
@@ -108,11 +103,10 @@ class Jornada : Service() {
     }
 
     private fun paquete(): ByteArray =
-        Paquete(Estado.jornada(this), System.currentTimeMillis(), Estado.trabajando(this), Red.paraGuardar(this), Red.tipo(this)).bytes()
+        Paquete(Estado.jornada(this), System.currentTimeMillis(), Estado.trabajando(this), Red.tipo(this)).bytes()
 
-    /** El otro teléfono confirmó que recibió. De paso deja sus direcciones para la prueba de internet directo. */
+    /** El otro teléfono confirmó que recibió. */
     private fun acuse(camino: Camino, b: ByteArray) {
-        Paquete.de(b)?.let { Estado.guardadas(this, it.dirs) }
         Estado.acuse(this)
         Estado.anotar(this, Intento(System.currentTimeMillis(), camino, true, jornada = Estado.jornada(this), detalle = "el otro teléfono confirmó que lo recibió"))
     }
@@ -136,7 +130,7 @@ class Jornada : Service() {
 
     private fun parar() {
         activa = false
-        h.removeCallbacks(terminar); h.removeCallbacks(tope); h.removeCallbacks(refrescarIp)
+        h.removeCallbacks(terminar); h.removeCallbacks(tope)
         if (oyeBluetooth) { try { unregisterReceiver(alCambiarBluetooth) } catch (e: RuntimeException) { }; oyeBluetooth = false }
         periferico?.parar(); periferico = null
         Nsd.quitar(this, nsd); nsd = null

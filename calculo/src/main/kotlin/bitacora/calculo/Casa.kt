@@ -47,7 +47,7 @@ data class Casa(
     val veMonto: Boolean = true,
     /** Con quiénes de su familia comparte quien paga. Va dicho para que quien trabaja lo sepa. */
     val familia: List<String> = emptyList(),
-    val wifi: Boolean = true, val bluetooth: Boolean = true, val directo: Boolean = true, val buzon: Boolean = true,
+    val wifi: Boolean = true, val bluetooth: Boolean = true, val buzon: Boolean = true,
     val autoValor: Boolean = true, val autoFeriados: Boolean = true, val salto: Double = 8.0,
     /** Mejor mes del semestre cargado a mano, para cuando la app empezó a usarse después. */
     val mejorMes: Double = 0.0,
@@ -84,6 +84,7 @@ data class Casa(
     /** El mínimo de la escala vigente para lo acordado. null si no hay ninguna escala. */
     fun minimo(): Double? = escalas[ultimaEscala]?.let { Escalas.minimo(acuerdo, it) }
 
+    /** «c3» era internet directo, que se sacó: va siempre en false porque hasta la 0.12.1 la app no entiende una configuración sin ese dato. */
     fun json(): JSONObject = JSONObject().put("v", v).put("t", trabaja).put("p", paga).put("n", nombre).put("de", desde)
         .put("va", JSONArray(valores.map { JSONArray().put(it.desde).put(it.valor) }))
         .put("ac", JSONObject().put("m", acuerdo.modo.name).put("c", acuerdo.categoria.name).put("r", acuerdo.conRetiro).put("p", acuerdo.plus).put("z", acuerdo.zona))
@@ -92,7 +93,7 @@ data class Casa(
                 .put("rf", r.recFer).put("rd", r.recDom).put("x", r.ext).put("t", r.tope).put("b", r.baseRec).put("pf", r.pagaFer).put("pe", r.pagaEnf).put("s", r.sacPct)
         }).put("un", mapa(unicas) { it }).put("fe", mapa(feriados) { JSONArray().put(it.nombre).put(it.alcance).put(it.puente) })
         .put("ha", mapa(habituales.mapKeys { it.key.toString() }) { it }).put("ll", llegada).put("vmo", veMonto)
-        .put("c1", wifi).put("c2", bluetooth).put("c3", directo).put("c4", buzon).put("av", autoValor).put("af", autoFeriados).put("sa", salto)
+        .put("c1", wifi).put("c2", bluetooth).put("c3", false).put("c4", buzon).put("av", autoValor).put("af", autoFeriados).put("sa", salto)
         .put("mm", mejorMes).put("co", confirmado).put("pr", mapa(preguntas) { it }).put("vi", mapa(vistos) { it })
         .put("ci", mapa(cierres) { c -> JSONObject().put("f", c.fecha).put("l", mapa(c.llevado) { it }).put("x", JSONArray(c.l.run { listOf(horas, basico, recargo, extra, pctAntiguedad, antiguedad, viaticos, unica, total) })) })
         .put("hi", JSONArray(historial)).put("fa", JSONArray(familia))
@@ -113,7 +114,7 @@ data class Casa(
                 } }.also { require(it.isNotEmpty()) },
                 j.leer("un") { getDouble(it) }, j.leer("fe") { k -> getJSONArray(k).let { Feriado(it.getString(0), it.getString(1), it.getBoolean(2)) } },
                 j.leer("ha") { getDouble(it) }.mapKeys { it.key.toInt() }, j.getString("ll"), j.getBoolean("vmo"), j.optJSONArray("fa")?.let { f -> (0 until f.length()).map { f.getString(it) } } ?: emptyList(),
-                j.getBoolean("c1"), j.getBoolean("c2"), j.getBoolean("c3"), j.getBoolean("c4"), j.getBoolean("av"), j.getBoolean("af"), j.getDouble("sa"),
+                j.getBoolean("c1"), j.getBoolean("c2"), j.getBoolean("c4"), j.getBoolean("av"), j.getBoolean("af"), j.getDouble("sa"),
                 j.getDouble("mm"), j.getString("co"), j.leer("pr") { getInt(it) }, j.leer("vi") { getInt(it) },
                 j.leer("ci") { k -> getJSONObject(k).let { c -> val x = c.getJSONArray("x"); fun d(i: Int) = x.getDouble(i)
                     Cierre(Liquidacion(d(0), d(1), d(2), d(3), d(4), d(5), d(6), d(7), d(8)), c.getString("f"), c.leer("l") { getDouble(it) }) } },

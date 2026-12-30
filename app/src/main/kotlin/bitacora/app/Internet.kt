@@ -2,13 +2,6 @@ package bitacora.app
 
 import android.content.Context
 import bitacora.nucleo.Buzon
-import bitacora.nucleo.Directo
-import bitacora.nucleo.Dirs
-import bitacora.nucleo.Rol
-import java.io.IOException
-import java.net.DatagramSocket
-import java.net.InetSocketAddress
-import java.net.SocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -66,34 +59,5 @@ object Buzones {
         if (bien > 0) v.nodo.cambiar { it.copy(buzonLeido = inicio) }
         if (contestar) dejar(c, v, aunqueRepita = true) // confirma lo recibido
         return bien > 0
-    }
-}
-
-/**
- * Internet directo. Los dos teléfonos usan el reloj para intentar a la vez: cada tres minutos, durante
- * 20 segundos, a la última dirección que se pasaron. Quien trabaja lo intenta mientras dura la jornada
- * si tiene algo sin entregar; quien paga, cuando tiene motivo para esperar algo.
- */
-object Internet {
-    private const val TURNO = 180_000L
-    fun proximo(ahora: Long = System.currentTimeMillis()): Long = (ahora / TURNO + 1) * TURNO
-
-    /** Espera el turno (hasta tres minutos) e intenta una vez. Devuelve si los dos mensajes llegaron enteros. */
-    fun probar(c: Context, v: Vinculo, seguir: () -> Boolean = { true }): Boolean {
-        val llaves = v.nodo.llaves ?: return false; val dirs = v.nodo.estado.dirs
-        if (dirs.isEmpty() || v.casa?.directo == false || !Red.hay(c)) return false
-        val t = proximo(); while (System.currentTimeMillis() < t) { if (!seguir()) return false; if (v.borrado) return false; try { Thread.sleep(500) } catch (e: InterruptedException) { return false } }
-        if (v.casa?.directo == false) return false // lo pudieron apagar mientras se esperaba
-        val turno = t / TURNO; val puerto = Directo.puerto(turno)
-        return try {
-            DatagramSocket(null as SocketAddress?).use { s ->
-                s.reuseAddress = true; s.bind(InetSocketAddress(puerto)); val uso = "sobre"
-                val tenia = v.nodo.libro.asientos.size; val respuestas = v.nodo.estado.respuestasV; val version = v.casa?.v ?: 0 // lo que va en este mensaje
-                val r = Directo.intercambiar(llaves, v.rol, turno, s, dirs.mapNotNull { Dirs.socket("$it/$puerto") }, t + 20_000, llaves.cifrar(uso, Sincro.mensaje(c, v))) { b -> llaves.abrir(uso, b)?.let { Sincro.llego(c, v, it, "internet, directo") } }
-                // El otro confirmó cada parte: lo recibió entero.
-                if (r.ok) v.nodo.cambiar { e -> if (e.pide) e else if (v.rol == Rol.ENVIA) e.copy(otroTiene = tenia, otroRespuestas = respuestas) else e.copy(otroVersion = version) }
-                r.ok
-            }
-        } catch (e: IOException) { false } catch (e: IllegalArgumentException) { false }
     }
 }

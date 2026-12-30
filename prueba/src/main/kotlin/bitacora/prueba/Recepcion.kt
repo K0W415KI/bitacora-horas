@@ -123,10 +123,9 @@ object Encuentro {
     private const val PAUSA_BIEN = 10 * 60_000L
     private const val PAUSA_MAL = 2 * 60_000L
 
-    private fun acuse(c: Context): ByteArray = Paquete(0, System.currentTimeMillis(), false, Red.paraGuardar(c), Red.tipo(c)).bytes()
+    private fun acuse(c: Context): ByteArray = Paquete(0, System.currentTimeMillis(), false, Red.tipo(c)).bytes()
 
     private fun recibido(c: Context, p: Paquete, por: String) {
-        Estado.guardadas(c, p.dirs)
         Estado.recibido(c, p.jornada, "por $por. Jornada ${p.jornada}, ${if (p.trabajando) "sigue trabajando" else "ya se fue"}")
     }
 
@@ -190,7 +189,6 @@ class Tarea : JobService() {
         fun correr(c: Context) {
             if (Estado.rol(c) != Rol.RECIBE) return
             Escaneo.armar(c)
-            Red.refrescarIp4(c)
             Encuentro.porWifi(c, presente = false)
             if (Estado.buzon(c) == true) Buzones.leer(c)
         }

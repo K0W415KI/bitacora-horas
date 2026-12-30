@@ -26,7 +26,6 @@ Los criterios son los de la tabla «La prueba de conexión» de [PLAN.md](../PLA
 |---|---|---|
 | Bluetooth y WiFi | Tres jornadas. Quien trabaja toca «Llegué» al llegar y «Me voy» al irse. El teléfono que recibe queda con la app **cerrada** y la pantalla apagada, en la WiFi de la casa. | En «Resumen» del que recibe, al tocar Bluetooth y WiFi de la casa, dicen «Llegó solo en 3 de 3 jornadas, 3 con la pantalla apagada» |
 | Batería | Una de esas jornadas cuenta como «con el aviso». Otro día, sin tocar «Llegué»: en «Otras pruebas», «Medir la batería sin el aviso» al llegar y «Terminar la medición» al irse. Sin cargar el teléfono en el medio. | La diferencia de «% por hora» no se nota en el uso diario |
-| Internet directo | Con los teléfonos lejos y las dos apps abiertas: «Otras pruebas» y «Probar internet directo» en uno y, antes de un minuto, en el otro. Tarda unos 10 minutos. Una vez con los dos en datos móviles y otra con uno en datos y el otro en WiFi. | Conecta al menos la mitad |
 | Buzón | A la noche, apagar el teléfono que recibe. En el que envía: «Otras pruebas» y «Probar el buzón: dejar 20 envíos». A la mañana, prender el otro, abrir la app y tocar «Otras pruebas» y «Leer el buzón ahora». | Llegan los 20 |
 
 Si en el teléfono que recibe el Bluetooth no llega con la pantalla apagada, entrá en «Otras pruebas» y tocá «Búsqueda Bluetooth: normal. Cambiar» para pasar a «por tandas» y repetí una jornada. El resumen anota con cuál de las dos llegó cada dato.
@@ -39,4 +38,3 @@ En cada teléfono, «Resumen» y después «Compartir» arma un texto con el res
 
 - Si alguien fuerza el cierre de la app desde los ajustes, Android deja de despertarla hasta que se vuelva a abrir.
 - Algunas marcas (Xiaomi, Huawei, Oppo, Samsung con «apps en suspensión») cierran las apps para ahorrar batería. Probá primero sin tocar nada: justamente se quiere saber qué pasa en un teléfono común.
-- La prueba de internet directo usa el reloj de los teléfonos. Tienen que estar en hora automática.

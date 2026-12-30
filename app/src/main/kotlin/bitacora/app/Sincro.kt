@@ -22,7 +22,7 @@ object Sincro {
     private fun pintar() { Handler(Looper.getMainLooper()).post { alCambiar?.invoke() } }
 
     /** El mensaje para el otro teléfono, sin cerrar. */
-    fun mensaje(c: Context, v: Vinculo): ByteArray = v.nodo.armar(Reloj.hoy(), if (v.familia) emptyList() else Red.dirs(), Servidores.enUso(c))
+    fun mensaje(c: Context, v: Vinculo): ByteArray = v.nodo.armar(Reloj.hoy(), Servidores.enUso(c))
 
     /** Llegó algo por un camino, ya abierto. Devuelve las novedades, o null si no servía. */
     fun llego(c: Context, v: Vinculo, claro: ByteArray, por: String): Novedades? {
@@ -65,8 +65,8 @@ object Sincro {
     }
 
     /**
-     * Algo cambió en este teléfono. Durante la jornada se le da tiempo a la WiFi, al Bluetooth y a la
-     * conexión directa; si el otro no confirma, sale por el buzón.
+     * Algo cambió en este teléfono. Durante la jornada se le da tiempo a la WiFi y al Bluetooth;
+     * si el otro no confirma, sale por el buzón.
      */
     fun cambio(c: Context, v: Vinculo) {
         pintar(); compartir(c, v)
@@ -81,14 +81,11 @@ object Sincro {
         thread(name = "sincro") {
             try {
                 Escaneo.sinPausa(ap); Escaneo.armar(ap)
-                // La dirección de hace un rato puede ser la de otra red: se averigua de nuevo antes de pasarla.
-                if (Datos.vinculos(ap).any { it.nodo.vinculado && !it.mira && it.casa?.directo != false }) Red.refrescar()
                 cada(Datos.todos(ap).filter { it.nodo.vinculado }) { v ->
                     // Lo de la familia va solo por el buzón: no hace falta que los teléfonos se encuentren.
                     if (v.familia) { if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.debe) Buzones.dejar(ap, v) }; return@cada }
-                    val antes = v.nodo.estado.recibido; if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
+                    if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
                     if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(ap, v) }
-                    if (v.rol == Rol.RECIBE && (v.nodo.pendiente || v.nodo.estado.recibido == antes && Tarea.seEspera(v))) Internet.probar(ap, v)
                 }
                 Pases.revisar(ap); Tarea.programar(ap); Actualizador.revisar(ap)
             } catch (e: Exception) { }

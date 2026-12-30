@@ -258,8 +258,9 @@ class Ajustes(private val a: MainActivity) {
     private fun caminos() {
         val c = casa; val col = a.hoja("Cómo pasan los datos", "La app prueba en este orden, sola.", { mas() }); val sn = { x: Boolean -> if (x) "sí" else "no" }; val buzon = buzonPrendido()
         fun op(t: String, x: Boolean, f: Casa.() -> Casa) = k.ajuste(t, sn(x)) { v.configurar { it.con(f = f) }; Escaneo.armar(a); caminos() }
-        listOf(op("1. WiFi de la casa", c.wifi) { copy(wifi = !wifi) }, op("2. Bluetooth", c.bluetooth) { copy(bluetooth = !bluetooth) }, op("3. Internet, directo", c.directo) { copy(directo = !directo) }, k.ajuste("4. Buzón cifrado", sn(buzon)) { v.nodo.buzonMio(!buzon); v.configurar { it.con { copy(buzon = !buzon) } }; caminos() }, if (buzon) k.ajuste("Servidores del buzón", "") { servidores() } else null).filterNotNull().forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(24); col.addView(x) }
-        col.addView(k.texto(QUE_ES_EL_BUZON, 15f, color = Paleta.suave, arriba = 12)); if (!v.nodo.estado.buzonOtro) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que no se usa.", 15f, 500)); a.pie(col)
+        listOf(op("1. WiFi de la casa", c.wifi) { copy(wifi = !wifi) }, op("2. Bluetooth", c.bluetooth) { copy(bluetooth = !bluetooth) }, k.ajuste("3. Buzón cifrado", sn(buzon)) { v.nodo.buzonMio(!buzon); v.configurar { it.con { copy(buzon = !buzon) } }; caminos() }, if (buzon) k.ajuste("Servidores del buzón", "") { servidores() } else null).filterNotNull().forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(24); col.addView(x) }
+        col.addView(k.texto(QUE_ES_EL_BUZON, 15f, color = Paleta.suave, arriba = 12)); if (!v.nodo.estado.buzonOtro) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que no se usa.", 15f, 500))
+        if (!v.nodo.usaBuzon) col.addView(k.texto(SIN_BUZON, 15f, 500)); a.pie(col)
     }
     private fun servidores() {
         val l = Servidores.lista(a); val uso = Servidores.enUso(a); val col = a.hoja("Servidores del buzón", "Son públicos y de terceros. Se usan cinco a la vez, y si uno deja de responder lo reemplaza otro.", ::caminos)

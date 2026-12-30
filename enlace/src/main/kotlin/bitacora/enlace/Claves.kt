@@ -119,7 +119,7 @@ class Invitacion(val rol: Rol, val firma: ByteArray, val cifrado: ByteArray, val
 /**
  * Las claves de un vínculo ya hecho. Lo que viaja por cualquier camino va firmado por quien lo manda
  * (ECDSA P-256) y cerrado para quien lo recibe (HPKE con Tink). Lo mínimo para encontrarse (nombre en
- * la WiFi, servicio Bluetooth y sondas de internet) usa una clave común que sale de los dos códigos.
+ * la WiFi, servicio Bluetooth y pedido por la WiFi) usa una clave común que sale de los dos códigos.
  */
 class Llavero(private val yo: Rol, private val firmante: Firmante, private val secretos: Secretos, private val otro: Invitacion) : Llaves {
     private val comun: ByteArray = run {
@@ -127,6 +127,7 @@ class Llavero(private val yo: Rol, private val firmante: Firmante, private val s
         Bip340.sha256("bitacora-comun-v1".toByteArray(), e, r)
     }
     private fun derivar(uso: String): ByteArray = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(comun, "HmacSHA256")); doFinal(uso.toByteArray()) }
+    // Se llama «sondas» por un camino que ya no está. Cambiarlo cortaría la WiFi con las versiones anteriores.
     private val claveComun = SecretKeySpec(derivar("sondas"), "AES")
 
     override val servicioBt: UUID = derivar("bluetooth").let { b ->
@@ -182,7 +183,7 @@ class Llavero(private val yo: Rol, private val firmante: Firmante, private val s
     private fun sello(n: Int, huella: String, de: ByteArray) = "bitacora-libro-v1|$n|$huella|".toByteArray() + de
 
     companion object {
-        private val COMUNES = setOf("pedido", "sonda")
+        private val COMUNES = setOf("pedido")
         const val TAMANIO_BUZON = 8192
     }
 }

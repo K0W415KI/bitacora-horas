@@ -51,7 +51,10 @@ object Escaneo {
     const val REARMAR = "bitacora.app.REARMAR"
     private const val PAUSA_BIEN = 10 * 60_000L
     private const val PAUSA_MAL = 2 * 60_000L
-    /** Aunque ninguno tenga nada nuevo, cada tanto se encuentran igual: así se pasan las direcciones para internet directo. */
+    /**
+     * Aunque ninguno tenga nada que entregar, cada tanto se encuentran igual: así quien paga ve que el dato es reciente
+     * y se entera de si el otro apagó el buzón o cambió los servidores, que no cuentan como algo pendiente.
+     */
     private const val SIN_NOVEDAD = 60 * 60_000L
 
     private fun alDetectar(c: Context) = PendingIntent.getBroadcast(c, 1, Intent(c, Receptor::class.java).setAction(DETECTADO), PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
@@ -192,11 +195,7 @@ class Tarea : JobService() {
                 if (ahora - v.p.getLong("buzonT", 0) > (if (espera) 14 else if (recibe) 55 else 175) * 60_000L) { v.p.edit().putLong("buzonT", ahora).apply(); Buzones.leer(c, v) }
                 if (v.debe && Jornada.activa != v.id) Buzones.dejar(c, v)
             }
-            if (l.any { it.rol == Rol.RECIBE } ) Red.refrescar()
             Actualizador.revisar(c); Version.revisar(c)
-            // Lo directo va al final porque puede esperar su turno hasta tres minutos.
-            l.firstOrNull { it.rol == Rol.RECIBE && !it.familia && seEspera(it) && ahora - it.nodo.estado.recibido > 60 * 60_000L && ahora - it.p.getLong("directoT", 0) > 55 * 60_000L }
-                ?.let { it.p.edit().putLong("directoT", ahora).apply(); Internet.probar(c, it) }
         }
     }
 }

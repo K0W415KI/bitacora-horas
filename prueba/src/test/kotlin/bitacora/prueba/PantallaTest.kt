@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 class PantallaTest {
     private val c: Context get() = RuntimeEnvironment.getApplication()
 
-    @Before fun limpiar() { bitacora.ui.Kit.animaciones = false; Estado.borrarTodo(c); Lote.estado = ""; Directa.estado = ""; Escaneo.estado = "" }
+    @Before fun limpiar() { bitacora.ui.Kit.animaciones = false; Estado.borrarTodo(c); Lote.estado = ""; Escaneo.estado = "" }
 
     private fun vistas(v: View): List<View> = if (v is ViewGroup) (0 until v.childCount).flatMap { vistas(v.getChildAt(it)) } + v else listOf(v)
     private fun textos(a: Activity): List<String> = vistas(a.window.decorView).filterIsInstance<TextView>().map { it.text.toString() }
@@ -65,7 +65,7 @@ class PantallaTest {
         assertTrue(t.contains("Llegué")); assertTrue(t.any { Vinculo.legible(Estado.codigo(c)!!) in it })
         tocar(a, "Resumen"); assertTrue("el resumen dice qué falta", textos(a).containsAll(listOf("Buzón cifrado", "Falta")))
         tocar(a, "Lo último"); tocar(a, "Volver"); tocar(a, "Volver"); tocar(a, "Otras pruebas")
-        assertTrue(textos(a).containsAll(listOf("Probar el buzón: dejar 20 envíos", "Probar internet directo", "Medir la batería sin el aviso", "Empezar de nuevo")))
+        assertTrue(textos(a).containsAll(listOf("Probar el buzón: dejar 20 envíos", "Medir la batería sin el aviso", "Empezar de nuevo")))
         tocar(a, "Medir la batería"); assertTrue(textos(a).any { "Medición empezada" in it }); tocar(a, "Terminar la medición")
         tocar(a, "Volver"); assertTrue(textos(a).contains("Llegué"))
     }
@@ -83,8 +83,6 @@ class PantallaTest {
         assertEquals(false, Estado.buzon(c))
         assertTrue(textos(a).contains("Teléfono que recibe"))
         tocar(a, "Otras pruebas"); assertTrue(textos(a).any { "Búsqueda Bluetooth: normal" in it })
-        tocar(a, "Probar internet directo")
-        assertTrue("sin buzón no se puede coordinar", textos(a).any { "necesita el buzón" in it })
     }
 
     @Test fun `el resumen muestra lo anotado y se puede compartir`() {

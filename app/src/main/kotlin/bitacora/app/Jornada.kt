@@ -25,8 +25,8 @@ import kotlin.concurrent.thread
 
 /**
  * Mientras se trabaja hay un aviso fijo, «Estás trabajando», con el botón «Me voy». Con ese aviso el
- * teléfono se anuncia por Bluetooth y por la WiFi para que el otro lo encuentre, e intenta la conexión
- * directa si hay algo sin entregar. Después de «Me voy» sigue unos minutos para terminar de pasar los datos.
+ * teléfono se anuncia por Bluetooth y por la WiFi para que el otro lo encuentre. Después de «Me voy»
+ * sigue unos minutos para terminar de pasar los datos, y lo que nadie vino a buscar queda en el buzón.
  */
 class Jornada : Service() {
     private val h = Handler(Looper.getMainLooper())
@@ -97,15 +97,11 @@ class Jornada : Service() {
         thread(name = "caminos") {
             caminos()
         }
-        thread(name = "directo") {
-            var vuelta = 0
+        // Ya se fue y nadie lo vino a buscar por la WiFi ni por Bluetooth: al buzón. Si no hay internet, insiste.
+        thread(name = "buzon") {
             while (viva && turno == mio) {
-                try {
-                    if (x.nodo.vinculado && x.casa?.directo != false && vuelta++ % 10 == 0) Red.refrescar()
-                    if (!(x.nodo.pendiente && Internet.probar(this, x) { viva && turno == mio })) Thread.sleep(30_000)
-                    // Ya se fue y el camino directo no alcanzó: al buzón, sin esperar más.
-                    if (viva && turno == mio && !x.adentro && x.nodo.pendiente) Buzones.dejar(this, x)
-                } catch (e: InterruptedException) { return@thread } catch (e: Exception) { try { Thread.sleep(30_000) } catch (i: InterruptedException) { return@thread } }
+                try { Thread.sleep(vuelta) } catch (e: InterruptedException) { return@thread }
+                try { if (viva && turno == mio && !x.adentro && x.nodo.pendiente) Buzones.dejar(this, x) } catch (e: Exception) { }
             }
         }
     }
@@ -143,7 +139,7 @@ class Jornada : Service() {
         val trabajando = x.adentro; val tarde = trabajando && preguntar; val desde = if (trabajando) (if (x.trabajando) "" else "ayer ") + "a las ${entrada(x)}" else ""
         val n = Notification.Builder(this, Avisos.JORNADA).setSmallIcon(R.drawable.ic_aviso).setOngoing(true).setContentIntent(Avisos.abrir(this, x)).setOnlyAlertOnce(!pregunta && !tarde)
             .setContentTitle(if (!trabajando) "Te fuiste" else if (tarde) "¿A qué hora te fuiste?" else if (pregunta) "¿Ya te fuiste?" else "Estás trabajando")
-            .setContentText(if (motivo.isNotEmpty()) motivo else if (tarde) "Llegaste $desde. Tocá acá para contestar." else if (trabajando) "Llegaste $desde. Cuando te vayas, tocá «Me voy»." else "Se están terminando de pasar los datos. Este aviso se va solo.")
+            .setContentText(if (motivo.isNotEmpty()) motivo else if (tarde) "Llegaste $desde. Tocá acá para contestar." else if (trabajando) "Llegaste $desde. Cuando te vayas, tocá «Me voy»." else if (x.nodo.pendiente && x.nodo.vinculado && !x.nodo.usaBuzon) "Tus horas quedaron guardadas. Pasan solas cuando los dos teléfonos estén cerca." else "Se están terminando de pasar los datos. Este aviso se va solo.")
         if (trabajando && !tarde) n.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_aviso), "Me voy",
             PendingIntent.getForegroundService(this, 1, intento(this, x, ME_VOY), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
         return n.build()
@@ -151,6 +147,8 @@ class Jornada : Service() {
 
     companion object {
         private const val ME_VOY = "bitacora.app.ME_VOY"
+        /** Cada cuánto se mira si quedó algo para el buzón. Es también lo que se les da a la WiFi y al Bluetooth. Se cambia solo en las pruebas. */
+        @Volatile internal var vuelta = 30_000L
         private const val DESPUES = 7 * 60_000L
         private const val CADA = 15 * 60_000L
         /** El vínculo cuya jornada está en marcha en este momento, o vacío. */
