@@ -18,6 +18,9 @@ import java.time.LocalDate
 const val QUE_ES_EL_BUZON = "El buzón son servidores públicos, de terceros. Guardan el paquete cerrado hasta que el otro teléfono se conecta. " +
     "No ven nombres, horas ni montos. Sí ven que hubo un envío, cuándo, de qué tamaño y desde qué conexión."
 
+/** Qué pasa si alguno de los dos lo apaga: sin él, solo pasan de cerca. */
+const val SIN_BUZON = "Con el buzón apagado, los datos esperan hasta que los dos teléfonos estén cerca."
+
 /** Primer uso: para qué es, los nombres, la vinculación con los dos códigos y el buzón. */
 class Alta(private val a: MainActivity) {
     private val k get() = a.k
@@ -150,7 +153,7 @@ class Alta(private val a: MainActivity) {
 
     fun buzon(luego: () -> Unit) {
         val v = a.v; val col = a.hoja("Cuando los teléfonos no están juntos")
-        col.addView(k.texto("Los datos viajan por internet, cerrados con una clave que solo tienen tu teléfono y el de ${v.otro}. Si no se pueden conectar directo, la app los deja en un buzón.", 16f))
+        col.addView(k.texto("Los datos viajan cerrados con una clave que solo tienen tu teléfono y el de ${v.otro}. Si los teléfonos no están cerca, la app los deja en un buzón.", 16f))
         col.addView(k.tarjeta().apply { addView(k.texto(QUE_ES_EL_BUZON, 15f, arriba = 0)) })
         col.addView(k.texto("Lo podés cambiar después. Cada uno elige en su teléfono.", 15f, color = Paleta.suave))
         a.pie(col, k.boton("Usar el buzón") { v.nodo.buzonMio(true); luego() }, k.boton("Seguir sin buzón", Estilo.TONAL) { v.nodo.buzonMio(false); luego() }, volver = false)

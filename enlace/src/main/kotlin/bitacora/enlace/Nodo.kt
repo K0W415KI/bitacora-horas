@@ -4,7 +4,6 @@ import bitacora.calculo.Asiento
 import bitacora.calculo.Casa
 import bitacora.calculo.Cuentas
 import bitacora.calculo.Libro
-import bitacora.nucleo.Dirs
 import bitacora.nucleo.Rol
 import org.json.JSONArray
 import org.json.JSONException
@@ -24,7 +23,6 @@ data class Estado(
     val pide: Boolean = false, val otroPide: Boolean = false,
     /** El buzón, según cada uno: con que uno lo apague no se usa. */
     val buzonMio: Boolean = true, val buzonOtro: Boolean = true,
-    val dirs: List<String> = emptyList(),
     val recibido: Long = 0, val recibidoPor: String = "",
     /** Constancia firmada del libro recibido: asiento, huella y firma. */
     val sello: String = "", val conflicto: Boolean = false,
@@ -35,12 +33,12 @@ data class Estado(
 ) {
     fun json(): JSONObject = JSONObject().put("o", otro).put("sa", salida).put("en", entrada).put("ot", otroTiene).put("ov", otroVersion).put("or", otroRespuestas)
         .put("re", JSONObject().also { j -> respuestas.forEach { (k, v) -> j.put(k, v) } }).put("rv", respuestasV).put("pi", pide).put("op", otroPide)
-        .put("bm", buzonMio).put("bo", buzonOtro).put("di", JSONArray(dirs)).put("rt", recibido).put("rp", recibidoPor).put("se", sello).put("co", conflicto).put("sv", JSONArray(servidores)).put("bl", buzonLeido)
+        .put("bm", buzonMio).put("bo", buzonOtro).put("rt", recibido).put("rp", recibidoPor).put("se", sello).put("co", conflicto).put("sv", JSONArray(servidores)).put("bl", buzonLeido)
 
     companion object {
         fun de(j: JSONObject) = Estado(j.optString("o"), j.optLong("sa"), j.optLong("en"), j.optInt("ot"), j.optInt("ov"), j.optInt("or"),
             j.optJSONObject("re").enteros(), j.optInt("rv"), j.optBoolean("pi"), j.optBoolean("op"), j.optBoolean("bm", true), j.optBoolean("bo", true),
-            j.optJSONArray("di").textos(), j.optLong("rt"), j.optString("rp"), j.optString("se"), j.optBoolean("co"), j.optJSONArray("sv").textos(), j.optLong("bl"))
+            j.optLong("rt"), j.optString("rp"), j.optString("se"), j.optBoolean("co"), j.optJSONArray("sv").textos(), j.optLong("bl"))
     }
 }
 
@@ -104,10 +102,11 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
     @Synchronized fun cambiar(f: (Estado) -> Estado) { estado = f(estado); guardar(this) }
 
     /** Arma el mensaje para el otro teléfono, sin cerrar: lo cierra el camino con [llaves]. */
-    @Synchronized fun armar(hoy: String, dirs: List<String> = emptyList(), servidores: List<String> = emptyList(), segundos: Long = System.currentTimeMillis() / 1000): ByteArray {
+    @Synchronized fun armar(hoy: String, servidores: List<String> = emptyList(), segundos: Long = System.currentTimeMillis() / 1000): ByteArray {
         // El número sigue al reloj: así, después de volver a vincularse, lo nuevo siempre supera a lo que quedó en el buzón.
         val k = checkNotNull(llaves) { "Todavía no está vinculado" }; estado = estado.copy(salida = maxOf(estado.salida + 1, segundos)); guardar(this)
-        val j = JSONObject().put("s", estado.salida).put("sv", JSONArray(servidores.take(6))).put("b", estado.buzonMio).put("d", JSONArray(dirs.take(4))).put("n", libro.asientos.size).put("cv", casa?.v ?: 0).put("pi", estado.pide)
+        // «d» eran las direcciones para internet directo, que se sacó: va vacío, y lo que llegue ahí no se mira.
+        val j = JSONObject().put("s", estado.salida).put("sv", JSONArray(servidores.take(6))).put("b", estado.buzonMio).put("d", JSONArray()).put("n", libro.asientos.size).put("cv", casa?.v ?: 0).put("pi", estado.pide)
         if (rol == Rol.ENVIA) {
             val desde = Cuentas.anterior(hoy.take(7)) + "-01"
             val primero = libro.asientos.firstOrNull { it.fecha >= desde }?.n ?: (libro.asientos.size + 1)
@@ -138,7 +137,7 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
 
     private fun leer(j: JSONObject, k: Llavero): Novedades? {
         val s = j.getLong("s"); if (s <= estado.entrada) return null
-        var e = estado.copy(entrada = s, buzonOtro = j.getBoolean("b"), otroPide = j.getBoolean("pi"), dirs = j.optJSONArray("d").textos().filter { Dirs.socket("$it/1") != null }.take(4).ifEmpty { estado.dirs },
+        var e = estado.copy(entrada = s, buzonOtro = j.getBoolean("b"), otroPide = j.getBoolean("pi"),
             servidores = j.optJSONArray("sv").textos().filter { it.startsWith("wss://") && it.length < 100 }.take(6).ifEmpty { estado.servidores })
         val n = j.getInt("n"); val cv = j.getInt("cv"); val r = if (rol == Rol.ENVIA) leerDeQuienPaga(j, e, n, cv) else leerDeQuienTrabaja(j, e, k, n, cv)
         e = r.first; estado = e

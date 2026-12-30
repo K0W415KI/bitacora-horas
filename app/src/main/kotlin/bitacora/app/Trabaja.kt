@@ -97,6 +97,7 @@ class Trabaja(private val a: MainActivity) {
             !n.vinculado -> poner(k.enlace("Vincular con el teléfono de ${v.otro}", sobre) { a.pasos.abrir() }.apply { maxLines = 1; tag = Kit.OPCIONAL })
             n.libro.asientos.isEmpty() -> poner(nota("Tocá la puerta cuando llegues."))
             !n.pendiente -> poner(nota("${v.otro} ya tiene todo lo que anotaste."))
+            !n.usaBuzon -> poner(nota("Guardado en tu teléfono. A ${v.otro} le llega cuando estén cerca."))
             else -> poner(nota("Guardado en tu teléfono. A ${v.otro} le llega solo apenas los dos teléfonos se conecten."))
         }
         amarillo(faltas(hoy))?.let { poner(it) }
@@ -358,6 +359,7 @@ class Trabaja(private val a: MainActivity) {
     private fun buzon() {
         val col = a.hoja("El buzón") { ajustes() }; val si = v.nodo.estado.buzonMio; col.addView(k.tarjeta().apply { layoutParams = k.ancho(24); addView(k.texto(QUE_ES_EL_BUZON, 16f, arriba = 0)) })
         if (v.casa?.buzon == false || v.nodo.vinculado && !v.nodo.estado.buzonOtro) col.addView(k.texto("${v.otro} tiene el buzón apagado, así que por ahora no se usa.", 16f, 500))
+        if (!v.nodo.usaBuzon) col.addView(k.texto(SIN_BUZON, 16f, 500))
         a.pie(col, k.boton(if (si) "Dejar de usar el buzón" else "Usar el buzón", if (si) Estilo.TONAL else Estilo.PRINCIPAL) { v.nodo.buzonMio(!si); Sincro.cambio(a, v); ajustes() })
     }
     private fun cambie() {

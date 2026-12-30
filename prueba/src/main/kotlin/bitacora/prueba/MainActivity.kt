@@ -131,7 +131,7 @@ class MainActivity : Activity() {
     private fun preguntarBuzon() {
         val col = columna()
         col.addView(titulo("Cuando los teléfonos no están juntos"))
-        col.addView(texto("Los datos viajan por internet, cerrados con una clave que solo tienen estos dos teléfonos. Si no se pueden conectar directo, la app los deja en un buzón.", 16f))
+        col.addView(texto("Los datos viajan cerrados con una clave que solo tienen estos dos teléfonos. Si no están cerca, la app los deja en un buzón.", 16f))
         col.addView(k.tarjeta().apply { addView(texto(QUE_ES_EL_BUZON, 15f, arriba = 0)) })
         col.addView(texto("En esta prueba viajan datos inventados. Lo podés cambiar después; cada uno elige en su teléfono.", 16f, false, suave))
         col.addView(View(this), elastico())
@@ -276,23 +276,19 @@ class MainActivity : Activity() {
         col.addView(titulo("Otras pruebas"))
         val estado = textoElastico()
         col.addView(estado)
-        val directa = boton("", false) { probarDirecto() }
         val buzon = boton("", false) { cambiarBuzon() }
         var bateria: Button? = null; var variante: Button? = null
         if (rol == Rol.ENVIA) {
             col.addView(boton("Probar el buzón: dejar 20 envíos", false) { probarBuzon() })
-            col.addView(directa)
             bateria = boton("", false) { medirSinAviso() }.also { col.addView(it) }
         } else {
-            col.addView(directa)
             col.addView(boton("Leer el buzón ahora", false) { leerBuzon() })
             variante = boton("", false) { cambiarVariante() }.also { col.addView(it) }
         }
         col.addView(buzon)
         col.addView(fila(boton("Empezar de nuevo", false) { confirmarBorrado() }, boton("Volver") { ir("") }))
         refrescar = {
-            estado.ajustar(listOf(mensaje, Lote.estado, Directa.estado).filter { it.isNotEmpty() }.joinToString("\n"))
-            directa.text = if (Directa.corriendo) "Cancelar la prueba de internet directo" else "Probar internet directo"
+            estado.ajustar(listOf(mensaje, Lote.estado).filter { it.isNotEmpty() }.joinToString("\n"))
             bateria?.text = if (Estado.midiendoSin(this)) "Terminar la medición de batería" else "Medir la batería sin el aviso"
             variante?.text = if (Estado.variante(this) == 1) "Búsqueda Bluetooth: por tandas. Cambiar" else "Búsqueda Bluetooth: normal. Cambiar"
             buzon.text = if (Estado.buzon(this) == true) "Apagar el buzón en este teléfono" else "Encender el buzón en este teléfono"
@@ -348,15 +344,6 @@ class MainActivity : Activity() {
         else if (Permisos.faltaFondo(this, rol)) requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2)
     }
 
-    private fun probarDirecto() {
-        mensaje = ""
-        if (Directa.corriendo) { Directa.cancelar(); return }
-        if (Estado.buzon(this) != true) { mensaje = "Esta prueba necesita el buzón para coordinar los dos teléfonos, y en este está apagado."; refrescar?.invoke(); return }
-        AlertDialog.Builder(this).setTitle("Probar internet directo")
-            .setMessage("Hace falta que los dos teléfonos tengan la app abierta. Tocá «Empezar» acá y, antes de un minuto, lo mismo en el otro. Son 20 intentos y tarda unos 10 minutos. Hacela una vez con los dos en datos móviles, y otra con uno en datos y el otro en WiFi.")
-            .setPositiveButton("Empezar") { _, _ -> Directa.empezar(this); refrescar?.invoke() }.setNegativeButton("Ahora no", null).show()
-    }
-
     private fun cambiarBuzon() {
         if (Estado.buzon(this) == true) { Estado.buzon(this, false); Estado.avisar(this, "Se apagó el buzón en este teléfono"); refrescar?.invoke(); return }
         AlertDialog.Builder(this).setTitle("Encender el buzón").setMessage(QUE_ES_EL_BUZON)
@@ -366,7 +353,7 @@ class MainActivity : Activity() {
 
     /** Las pruebas largas necesitan la app a la vista: mientras corren, la pantalla no se apaga. */
     private fun mantenerPantalla() {
-        if (Lote.corriendo || Directa.corriendo) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Lote.corriendo) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -383,12 +370,11 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("¿Empezar de nuevo?")
             .setMessage("Se borran el código y todo lo anotado en este teléfono. Si querés guardar el resumen, compartilo antes. En el otro teléfono también hay que empezar de nuevo.")
             .setPositiveButton("Borrar todo") { _, _ ->
-                Directa.cancelar()
                 stopService(Intent(this, Jornada::class.java))
                 val ap = applicationContext
                 thread(name = "borrar") {
                     try { Escaneo.olvidar(ap); Tarea.cancelar(ap) } catch (e: RuntimeException) { }
-                    Estado.borrarTodo(ap); Escaneo.estado = ""; Lote.estado = ""; Directa.estado = ""
+                    Estado.borrarTodo(ap); Escaneo.estado = ""; Lote.estado = ""
                     h.post { mensaje = ""; hoja = ""; mostrar() }
                 }
             }.setNegativeButton("No", null).show()

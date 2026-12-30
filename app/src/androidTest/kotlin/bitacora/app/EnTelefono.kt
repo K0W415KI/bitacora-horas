@@ -10,13 +10,8 @@ import bitacora.calculo.Escalas
 import bitacora.calculo.Feriados
 import bitacora.calculo.LectorEscala
 import bitacora.nucleo.Bip340
-import bitacora.nucleo.Directo
 import bitacora.nucleo.Rol
 import java.io.ByteArrayOutputStream
-import java.net.DatagramSocket
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import kotlin.concurrent.thread
 
 /**
  * Lo que solo se puede comprobar dentro de un Android: Keystore, Tink, libsecp256k1, la red local, el
@@ -60,11 +55,6 @@ class EnTelefono : Instrumentation() {
             if (Red.wifi(c) == null) "sin WiFi: no se prueba" to true
             else { var ok = false; for (i in 1..4) { if (Encuentro.porWifi(c, p)) { ok = true; break }; Thread.sleep(3000) }; // La respuesta la procesa otro hilo: puede tardar un momento.
                 ok && p.nodo.estado.recibidoPor == "la WiFi de la casa" && esperar(8_000) { t.casa != null && !t.nodo.pendiente } }
-        }
-        ver("internet directo, de este teléfono a sí mismo") {
-            val lo = InetAddress.getLoopbackAddress(); val a = DatagramSocket(0, lo); val b = DatagramSocket(0, lo); val fin = System.currentTimeMillis() + 15_000; var llego = 0
-            val h = thread { Directo.intercambiar(t.nodo.llaves!!, Rol.ENVIA, 1, a, listOf(InetSocketAddress(lo, b.localPort)), fin, ByteArray(9000)) { llego += it.size } }
-            val r = Directo.intercambiar(p.nodo.llaves!!, Rol.RECIBE, 1, b, listOf(InetSocketAddress(lo, a.localPort)), fin, ByteArray(500)) { llego += it.size }; h.join(); a.close(); b.close(); r.ok && llego == 9500
         }
         ver("leer la escala de ARCA") { LectorEscala.leer(context.assets.open("esc-12.pdf").readBytes()) == Escalas.MES_INICIAL to Escalas.INICIAL && LectorEscala.leer(context.assets.open("esc-11.pdf").readBytes())?.first == "2026-11" }
         ver("feriados") { Feriados.nacionales(2027).size == 16 }

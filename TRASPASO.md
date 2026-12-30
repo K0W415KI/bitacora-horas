@@ -6,15 +6,15 @@ Límites del dueño: el repo es público desde el 29/12 (lo decidió para que la
 
 ## Estado
 
-Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. La 0.8 suma el recibo de sueldo y corrige el turno que pasa la medianoche. La 0.9 suma los primeros pasos acompañados, la entrada con huella o PIN y deja a mano sumar casas y personas, varias de cada lado. La 0.9.1 corrige lo que salió de un QA de punta a punta (ver «Defectos corregidos en la 0.9.1»). Sigue usarla en jornadas reales.
+Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programadas. Los caminos se midieron con la versión 0.3 en dos teléfonos reales el 29/12. La 0.5.2 sumó la actualización desde GitHub. La 0.6, del mismo día, suma el calendario, el tamaño de la letra, la pantalla principal a elección y las correcciones de un repaso de los dos papeles. La 0.7 es el rediseño «La puerta»: barra Hoy / Mes / Ajustes, un solo botón principal por pantalla y una escala de espacios en `Kit`; las pruebas fallan si algo que se toca queda a menos de 8 dp de lo demás. La 0.8 suma el recibo de sueldo y corrige el turno que pasa la medianoche. La 0.9 suma los primeros pasos acompañados, la entrada con huella o PIN y deja a mano sumar casas y personas, varias de cada lado. La 0.9.1 corrige lo que salió de un QA de punta a punta (ver «Defectos corregidos en la 0.9.1»). La 0.14 saca «Internet, directo». Sigue usarla en jornadas reales.
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
 | `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 31 |
-| `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
-| `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 13 |
+| `nucleo/` | Los caminos: WiFi, buzón, trozos para Bluetooth, y la firma del buzón. Sin Android | 10 |
+| `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 16 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles y para la familia que solo mira | 103 |
+| `app/` | **La app**, para los dos papeles y para la familia que solo mira | 107 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -54,11 +54,24 @@ Samsung A05 (Android 14) de quien trabaja y Motorola Edge 60 Fusion (Android 16)
 | Bluetooth | Reposo profundo forzado | 3,5 s |
 | Buzón | Quien paga en modo avión, app cerrada y pantalla apagada | «Me voy» quedó en el buzón a los 17 s; con internet, 10,5 s desde que corre la tarea (forzada) |
 | Buzón | De quien paga a quien trabaja, app a la vista | 77 s |
-| Internet directo | Los dos en la misma WiFi | Conectó en la primera ronda |
-| Internet directo | Uno en datos móviles (IPv4 compartida de la operadora) y otro en WiFi, con direcciones recién pasadas | **0 de 6** |
+| Internet directo (sacado en la 0.14) | Los dos en la misma WiFi | Conectó en la primera ronda |
+| Internet directo (sacado en la 0.14) | Uno en datos móviles (IPv4 compartida de la operadora) y otro en WiFi, con direcciones recién pasadas | **0 de 6** |
 | Código en pantalla | Los dos en modo avión | Llegó; no se midió el tiempo |
 
 No se probó con los dos en datos móviles: el Samsung no tiene tarjeta.
+
+### Sin «Internet, directo» (0.14, dos emuladores con Android 14, 30/12)
+
+Las dos apps cerradas, las pantallas apagadas y Bluetooth apagado, por el buzón real. Falta repetirlo en los teléfonos.
+
+| Quien trabaja | Quien paga | Resultado |
+|---|---|---|
+| 0.14 | 0.12.1 | El «Me voy» ya estaba en el buzón a los 26 s. El cambio de valor volvió bien |
+| 0.12.1 | 0.14 | Llegó, pero la 0.12.1 primero insiste con el camino directo: puede tardar unos 3 minutos en dejarlo, como antes |
+| 0.14, después de actualizar con datos | 0.14, después de actualizar con datos | Los datos se abren y siguen vinculados; el «Me voy» llegó en la primera lectura |
+| 0.14 sin internet durante un minuto y medio | 0.12.1 | Salió solo: estaba en el buzón a los 27 s de volver la conexión |
+
+Se forzó la lectura del otro teléfono. En la vida real, con la app cerrada, quien paga lee el buzón cada 15 minutos si espera algo y cada hora si no; eso no cambió.
 
 ### Lo que enseñó la prueba
 
@@ -92,7 +105,7 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 ## Cómo funciona
 
-**Vinculación.** En persona y una sola vez. Quien paga escanea primero el código de quien trabaja y contesta con el suyo, que lleva la huella del primero: así el segundo código no puede ser de otro encuentro. Cada teléfono tiene por vínculo una clave de firma ECDSA P-256 en Android Keystore, una de cifrado HPKE (X25519, Tink) y una del buzón. De los dos códigos sale además una clave común para encontrarse (nombre en la WiFi, servicio Bluetooth, sondas de internet).
+**Vinculación.** En persona y una sola vez. Quien paga escanea primero el código de quien trabaja y contesta con el suyo, que lleva la huella del primero: así el segundo código no puede ser de otro encuentro. Cada teléfono tiene por vínculo una clave de firma ECDSA P-256 en Android Keystore, una de cifrado HPKE (X25519, Tink) y una del buzón. De los dos códigos sale además una clave común para encontrarse (nombre en la WiFi, servicio Bluetooth, pedido por la WiFi).
 
 **Mensajes** (`enlace/Nodo.kt`). Cada uno es completo: quien trabaja manda los asientos desde el mes anterior y además todo lo que el otro no confirmó, con la última huella firmada; quien paga manda la configuración entera. Todos dicen qué se recibió, así se sabe si falta algo. Un mensaje viejo o repetido no hace nada. Un libro que no encadena con el ya recibido se rechaza entero y se avisa.
 
@@ -101,9 +114,9 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 **Vinculación a medias.** Quien paga escanea primero, así que puede quedar vinculado de un solo lado. `Vinculo.aMedias` lo recuerda hasta que llega el primer dato y la app ofrece mostrar el código otra vez.
 
 **Caminos** (en `app/`):
-- `Jornada.kt`: mientras se trabaja, aviso fijo, anuncio por WiFi y Bluetooth e intento directo cada tres minutos si hay algo sin entregar. Tras «Me voy» sigue siete minutos; si el directo no alcanzó, deja en el buzón.
+- `Jornada.kt`: mientras se trabaja, aviso fijo, anuncio por WiFi y Bluetooth. Tras «Me voy» sigue siete minutos: cada 30 segundos mira si quedó algo sin entregar y lo deja en el buzón (el hilo «buzon»); sin internet, insiste. Pasados los siete minutos queda `Pendiente`.
 - `Recepcion.kt`: quien paga busca por Bluetooth con la app cerrada; al encontrar prueba primero la última dirección en la WiFi. `Tarea`, cada 15 minutos, prueba WiFi y buzón (el buzón seguido solo si se espera algo); una segunda tarea, sin red, solo rearma el Bluetooth.
-- `Internet.kt`: buzón e internet directo. `Sincro.kt` une todo; `Pendiente` insiste cuando vuelve internet.
+- `Internet.kt`: el buzón y sus servidores. `Sincro.kt` une todo; `Pendiente` insiste cuando vuelve internet.
 - `Alta.conCodigo`: pasar los datos con la cámara, en códigos que se muestran uno tras otro.
 
 **Quien paga** (`calculo/Casa.kt`, `Cuentas`). Las reglas rigen por mes: un cambio vale desde este mes o el siguiente y no toca los anteriores. «Cómo se calcula» muestra siempre lo que rige hoy. Al elegir «Desde enero», los pasos siguientes de esa misma pantalla usan esa fecha (`Ajustes.vista`); lo programado se ve, se cambia o se quita en «Cambia en enero». «Mes a mes» (`Historia.kt`), en Mes, muestra cada mes trabajado con lo que regía entonces, en los dos papeles. Un mes cerrado no se reabre; la diferencia pasa una sola vez al siguiente cierre. Un día sin datos se avisa, nunca cuenta como 0.
@@ -132,7 +145,6 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 
 ## Qué falta
 
-1. **Decidir si se saca internet directo.** El plan pide que conecte al menos la mitad de 20 intentos; entre datos y WiFi dio 0 de 6. Con direcciones recién pasadas por el buzón tampoco conectó, y si el buzón anda, los datos ya llegaron.
 1. Jornadas reales sin cable: batería, reposo largo, y si Android corre la tarea cada 15 minutos. Guía: [docs/PRUEBA.md](docs/PRUEBA.md); con una PC, [docs/PRUEBA-CON-PC.md](docs/PRUEBA-CON-PC.md).
 2. Un mes en paralelo con el papel (etapa 6).
 3. Avisar si aparece una norma que modifica la ley del sector: está en el plan y **no está hecho**. No hay una fuente que una app pueda interpretar; habría que elegir cuál mirar.
@@ -147,9 +159,8 @@ Paquete `bitacora.prueba`, minSdk 26, targetSdk 35, sin servicios de Google ni b
 - `Jornada.kt`: servicio en primer plano `connectedDevice`. «Llegué» lo inicia; «Me voy» deja un aviso en el buzón y sigue 5 minutos. Se cierra solo a las 14 horas.
 - `Ble.kt`: `Periferico` (anuncio y GATT del que envía) y `Central` (conecta, lee el paquete, escribe el acuse).
 - `Recepcion.kt`: `Escaneo` con `PendingIntent` y filtro por UUID, en dos variantes (normal y por tandas de 10 s); `Receptor`; `Encuentro` (Bluetooth y después WiFi); `Tarea` cada 15 minutos con `JobScheduler`; permisos.
-- `Red.kt`: tipo de red, direcciones propias, STUN y DNS-SD (`_bitacora._tcp`).
+- `Red.kt`: tipo de red y DNS-SD (`_bitacora._tcp`).
 - `Buzones.kt`: aviso de salida, lectura con la app cerrada y la prueba de 20 envíos.
-- `Directa.kt`: prueba de internet directo. Los teléfonos acuerdan por el buzón la ronda inicial; cada ronda dura 30 s (10 para pasarse direcciones, 20 de sondas). Rondas pares: dirección guardada; impares: recién pasada.
 - `Estado.kt`: preferencias y registro. Las direcciones del otro teléfono se guardan en preferencias, nunca en el registro.
 
 Decisiones de esta etapa que conviene revisar al compilar y probar:
@@ -158,13 +169,12 @@ Decisiones de esta etapa que conviene revisar al compilar y probar:
 - Una falla de WiFi se anota solo si el otro teléfono se acaba de ver por Bluetooth; si no, no encontrarlo puede ser que no esté.
 - El teléfono que recibe atiende el Bluetooth dentro de `goAsync()` con un bloqueo de 45 s, sin servicio en primer plano.
 - En Android 13 y posteriores se usa la devolución nueva de lectura GATT; en anteriores, la vieja.
-- La lista de servidores del buzón y los de STUN siguen sin verificar: desde este entorno no se llega a ellos.
 
 ## La prueba dentro de un teléfono
 
 `app/src/androidTest/.../EnTelefono.kt` corre dentro de un Android, emulador o teléfono, y hace de los dos lados en uno. **Borra los datos de la app.** Los comandos están al principio del archivo.
 
-En un emulador de Android 11 (29/12), todo bien: claves en el Keystore, Tink, la firma auditada, leer un código dibujado por la app, guardar y volver a leer, el aviso de la jornada, **encontrarse por la WiFi con el anuncio de Android y pasarse los datos**, la conexión directa contra sí mismo, el lector de ARCA y el PDF. Después, tocando la pantalla: alta de los dos papeles, la cámara abre, «Me voy», «Volví a entrar», y al abrir la app se sincroniza sola. El emulador no tiene Bluetooth entre dos aparatos ni salida a internet desde ese entorno.
+En un emulador de Android 11 (29/12), todo bien: claves en el Keystore, Tink, la firma auditada, leer un código dibujado por la app, guardar y volver a leer, el aviso de la jornada, **encontrarse por la WiFi con el anuncio de Android y pasarse los datos**, el lector de ARCA y el PDF. Después, tocando la pantalla: alta de los dos papeles, la cámara abre, «Me voy», «Volví a entrar», y al abrir la app se sincroniza sola. El emulador no tiene Bluetooth entre dos aparatos ni salida a internet desde ese entorno.
 
 Para el emulador: `sdkmanager "emulator" "system-images;android-30;default;x86_64"`, crear el AVD y arrancar con `ANDROID_I_WANT_MY_TCG=yes emulator -avd <nombre> -no-window -accel off -gpu swiftshader_indirect`. Sin aceleración es lento: a veces el sistema se reinicia al arrancar y hay que esperar a que vuelva. La WiFi puede necesitar `adb shell cmd wifi connect-network AndroidWifi open`.
 
@@ -172,13 +182,13 @@ Para el emulador: `sdkmanager "emulator" "system-images;android-30;default;x86_6
 
 - **Escaneo con la pantalla apagada.** En un foro de Nordic, un desarrollador cuenta que en un Xiaomi 12T y un OnePlus con Android 15 el escaneo con `PendingIntent` se frenó al apagar la pantalla, y que con `reportDelay` de 10 s volvió a funcionar, con demoras de hasta 5 minutos. Conviene probar las dos variantes y anotar cuál despertó la app.
 - **Red en reposo.** Android corta la red de las apps en Doze. Un servicio en primer plano queda exento; el teléfono que recibe no tiene uno. Con reposo forzado el Bluetooth llegó igual; WiFi y buzón en reposo no se midieron.
-- **Dirección guardada.** Para saber la IPv4 externa hay que consultar un servidor público (STUN), que ve esa dirección. Con la IP compartida de las operadoras es probable que la dirección guardada casi no sirva. Si solo conecta con la dirección recién pasada por el buzón, el camino directo aporta poco: el buzón ya entregaba los datos.
 
 ## Decisiones tomadas
 
-- **Orden de los caminos:** WiFi, Bluetooth, internet directo, buzón cifrado. Respaldo: código en pantalla.
+- **Orden de los caminos:** WiFi, Bluetooth, buzón cifrado. Respaldo: código en pantalla.
 - **Bluetooth propio y no Nearby de Google:** Nearby depende de los servicios de Google Play y pide aceptar cada conexión.
 - **Buzón encendido de inicio**, pero cada persona lo acepta en su teléfono después de leer qué ven los servidores, y puede apagarlo.
+- **Internet directo se sacó en la 0.14.** Entre datos y WiFi conectó 0 de 6 veces, también con direcciones recién pasadas, y el buzón ya entregaba esos datos. No quedó ninguna consulta STUN, tampoco en `prueba/`. Para entenderse con las versiones anteriores, los mensajes siguen llevando «d» (vacío) y la configuración «c3» (en false); lo que llegue en ellos no se mira. `VersionAnteriorTest` lo comprueba con datos y mensajes escritos por la 0.12.1. El encuentro por Bluetooth de cada hora sin novedades se dejó: además de las direcciones, avisa que el otro apagó el buzón o cambió los servidores, que no cuentan como pendientes.
 - **iroh, libp2p y Tor quedaron afuera:** suman un tercero o batería, e igual exigen que los dos teléfonos estén conectados a la vez.
 - **El prototipo y el plan son la referencia** para la app completa. El valor hora sale de la escala mensual de ARCA, con controles que se pueden leer en `controlar()` dentro del prototipo.
 

@@ -71,13 +71,6 @@ object Estado {
     fun vistos(c: Context): List<String> = (p(c).getString("vistos", "") ?: "").split(' ').filter { it.isNotEmpty() }
     fun vistos(c: Context, l: List<String>) = poner(c) { it.putString("vistos", l.takeLast(600).joinToString(" ")) }
 
-    // Los dos
-    /** Direcciones del otro teléfono, pasadas en el último encuentro. Se guardan acá y no en el registro. */
-    fun guardadas(c: Context): List<String> = (p(c).getString("guardadas", "") ?: "").split(' ').filter { it.isNotEmpty() }
-    fun guardadas(c: Context, l: List<String>) { if (l.isNotEmpty()) poner(c) { it.putString("guardadas", l.joinToString(" ")) } }
-    fun miIp4(c: Context): String? = p(c).getString("ip4", null).takeIf { System.currentTimeMillis() - p(c).getLong("ip4t", 0) < 30 * 60_000 }
-    fun miIp4(c: Context, ip: String?) = poner(c) { it.putString("ip4", ip).putLong("ip4t", System.currentTimeMillis()) }
-
     fun borrarTodo(c: Context) { p(c).edit().clear().commit(); registro(c).borrar(); synchronized(this) { vinc = null } }
 
     /** [modo] es «con» o «sin» (el aviso fijo); [momento], «empieza» o «termina». Cargando no cuenta. */

@@ -10,14 +10,13 @@ Falta que la revise un abogado y completar el nombre y el contacto de quien publ
 
 ## Qué guarda la app en el teléfono
 
-Los nombres que escriben las personas, los días y horas anotados, el valor de la hora y las reglas del cálculo, los cierres de cada mes, las claves del vínculo y, de paso, las últimas direcciones de internet del otro teléfono, para intentar conectarse directo. No guarda la ubicación. Solo si quien paga usa la app para hacer el recibo de sueldo, guarda además los nombres completos, CUIT y CUIL, el domicilio de la casa y la ART: quedan cifrados en su teléfono y no se envían a nadie, tampoco al otro teléfono.
+Los nombres que escriben las personas, los días y horas anotados, el valor de la hora y las reglas del cálculo, los cierres de cada mes y las claves del vínculo. No guarda la ubicación. Solo si quien paga usa la app para hacer el recibo de sueldo, guarda además los nombres completos, CUIT y CUIL, el domicilio de la casa y la ART: quedan cifrados en su teléfono y no se envían a nadie, tampoco al otro teléfono.
 
 ## Cómo pasan los datos de un teléfono al otro
 
 1. **WiFi de la casa y Bluetooth:** directo entre los dos teléfonos.
-2. **Internet, directo:** de un teléfono al otro. Para saber con qué dirección sale a internet, el teléfono consulta un servidor público (STUN) de Cloudflare o de Google, que ve esa dirección.
-3. **Buzón cifrado, solo si las dos personas lo aceptan:** el paquete cerrado se deja en servidores públicos de terceros hasta que el otro teléfono lo recoge. Al inicio son nos.lol, relay.primal.net, nostr.mom, offchain.pub y relay.snort.social; la lista se puede ver y cambiar en Ajustes. **No ven** nombres, horas ni montos. **Sí ven** que hubo un envío, cuándo, de qué tamaño, desde qué dirección de internet y una clave de destino sin nombre. La app pide que cada paquete venza a los 60 días; los servidores no están obligados a cumplirlo. Se puede apagar cuando se quiera.
-4. **Código en pantalla:** de una cámara a una pantalla, sin ninguna red.
+2. **Buzón cifrado, solo si las dos personas lo aceptan:** el paquete cerrado se deja en servidores públicos de terceros hasta que el otro teléfono lo recoge. Al inicio son nos.lol, relay.primal.net, nostr.mom, offchain.pub y relay.snort.social; la lista se puede ver y cambiar en Ajustes. **No ven** nombres, horas ni montos. **Sí ven** que hubo un envío, cuándo, de qué tamaño, desde qué dirección de internet y una clave de destino sin nombre. La app pide que cada paquete venza a los 60 días; los servidores no están obligados a cumplirlo. Se puede apagar cuando se quiera.
+3. **Código en pantalla:** de una cámara a una pantalla, sin ninguna red.
 
 ## Compartir con la familia
 

@@ -57,7 +57,7 @@ object Buzones {
             when (j.optString("k")) {
                 "salida" -> { Estado.recibido(c, j.optInt("j"), "por el buzón. Jornada ${j.optInt("j")}, ya se fue") }
                 "lote" -> { }
-                else -> continue // mensajes de coordinación de la prueba de internet directo
+                else -> continue // de una versión anterior
             }
             Estado.anotar(c, Intento(System.currentTimeMillis(), Camino.BUZON, true, demora, sola, apagada, jornada = j.optInt("j"),
                 detalle = servidores.joinToString(", "), lote = j.optLong("l"), indice = j.optInt("i"), total = j.optInt("n")))

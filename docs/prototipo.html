@@ -103,7 +103,7 @@ dialog{border-radius:20px;margin:auto}}
 <h1>Bitácora de horas</h1>
 <p>Prototipo con nombres y horas inventados y la escala de ARCA de 2026. Nada se envía ni se consulta de verdad.</p>
 <div class="ctl">
-<div class="g" role="group" aria-label="Dónde están los teléfonos"><button data-a="lug" data-v="casa">Juntos en la casa</button><button data-a="lug" data-v="dir">Lejos, directo funciona</button><button data-a="lug" data-v="nodir">Lejos, directo falla</button><button data-a="lug" data-v="nada">Sin internet</button></div>
+<div class="g" role="group" aria-label="Dónde están los teléfonos"><button data-a="lug" data-v="casa">Juntos en la casa</button><button data-a="lug" data-v="lejos">Lejos, con internet</button><button data-a="lug" data-v="nada">Sin internet</button></div>
 <output id="reloj"></output>
 <button data-a="mas" data-v="30">+30 min</button><button data-a="mas" data-v="120">+2 h</button>
 <button data-a="manana" id="btn-man">Próximo día</button>
@@ -185,7 +185,7 @@ const RED={cercana:'Media hora más cercana',abajo:'Media hora hacia abajo',exac
 const w=(f,...t)=>({f,tipo:'trabajo',t});
 const inicio=()=>{const dias=[w('2026-12-02',['08:00','12:30']),w('2026-12-04',['08:10','12:40']),w('2026-12-07',['07:30','12:30']),w('2026-12-09',['08:00','']),
  {...w('2026-12-11',['08:00','12:30']),corr:1,antes:'08:00 a 12:00'}];
- const c={nt:'Ana',ne:'Pablo',casa:'Casa de Pablo',wifi:true,bt:true,dir:true,buz:true,valores:[{desde:'2026-11-01',valor:4918.66}],modo:'aumentos',cat:'cuidado',ret:'con',plus:0,zona:0,escala:'2026-11',
+ const c={nt:'Ana',ne:'Pablo',casa:'Casa de Pablo',wifi:true,bt:true,buz:true,valores:[{desde:'2026-11-01',valor:4918.66}],modo:'aumentos',cat:'cuidado',ret:'con',plus:0,zona:0,escala:'2026-11',
  ingreso:'2023-06-01',antPct:1,viaTipo:'pct',via:8,viaMonto:0,redondeo:'cercana',recFer:100,recDom:100,ext:50,tope:8,baseRec:true,pagaFer:100,pagaEnf:100,
  sacPct:50,mejor:250000,unica:0,veMonto:true,autoVal:true,autoFer:true,salto:8,hab:{1:4,3:4,5:4},llega:'08:00',
  fer:{'2026-12-07':{n:'Puente turístico',al:'Nacional',puente:1},'2026-12-08':{n:'Inmaculada Concepción',al:'Nacional'},'2026-12-25':{n:'Navidad',al:'Nacional'}},prox:{},conf:0,desde:'2026-12-01',hist:['Desde el 1/11, la hora vale $ 4.918,66.']};
@@ -209,11 +209,10 @@ const ahora=()=>`${bajo(S.hoy)}, ${hora(S.m)}`;
 const snapJ=()=>J([S.c,S.preg,!!S.cerrado]);
 function recibirJ(p){for(const d of p.dias){const v=S.rec.find(x=>x.f===d.f);if(J(v)!==J(d)){delete S.ok[d.f];delete S.preg[d.f]}}S.rec=clon(p.dias);S.recT=p.en;S.por=p.por}
 function recibirC(p){const v=valorEn(FIN,p.c.valores);if(v!==valorEn(FIN,S.cC.valores))S.avC=`Tu hora ahora vale ${plata(v,2)}. Antes valía ${plata(valorEn(FIN,S.cC.valores),2)}.`;S.cC=clon(p.c);S.pregC=clon(p.preg);S.cerrC=p.cerr}
-/* Orden de los caminos: WiFi, Bluetooth, internet directo, buzón cifrado */
+/* Orden de los caminos: WiFi, Bluetooth, buzón cifrado */
 function ruta(){const r={...S.c,buz:S.c.buz&&S.buzT},l=S.lug;
   if(l==='casa'){if(r.wifi)return 'la WiFi de la casa';if(r.bt)return 'Bluetooth'}
-  if(l==='nada'||l==='nodir'&&!r.buz)return null;
-  return l!=='nodir'&&r.dir?'internet, directo':r.buz?'internet, por el buzón cifrado':null}
+  return l!=='nada'&&r.buz?'internet, por el buzón cifrado':null}
 function entregar(por){recibirJ({dias:S.dias,en:ahora(),por});recibirC({c:S.c,preg:S.preg,cerr:!!S.cerrado});S.envJ=snapJ()}
 function sync(){const r=ruta();if(r)entregar(r)}
 const poner=(d,msg,un)=>{S.undo={dias:clon(S.dias),t:un};S.dias=S.dias.filter(x=>x.f!==d.f).concat(d);S.aviso=msg;sync()};
@@ -342,7 +341,7 @@ const G={
  red:{t:'Redondeo',f:{redondeo:{l:'Cómo se redondea cada jornada',t:'sel',o:RED}}},
  sac:{t:'Aguinaldo y sumas',f:{sacPct:{l:'% del mejor mes',...PC},mejor:{l:'Mejor mes del semestre $',t:'num',min:0,max:1e8,step:.01},unica:{l:'Suma por única vez $',t:'num',min:0,max:1e8,step:.01}},m:{sacPct:[50,'La ley fija el 50%.']}},
  nom:{t:'Nombres',f:{nt:{l:'Quién trabaja',t:'txt'},ne:{l:'Quién paga',t:'txt'},casa:{l:'Nombre de la casa',t:'txt'}},ya:1},
- pas:{t:'Cómo pasan los datos',f:{wifi:{l:'1. Por la WiFi de la casa',t:'chk'},bt:{l:'2. Por Bluetooth, si están cerca',t:'chk'},dir:{l:'3. Por internet, directo entre los dos teléfonos',t:'chk'},buz:{l:'4. Por internet, con un buzón cifrado',t:'chk'}},n:'La app prueba en ese orden y sola. '+BUZ+' Si lo apagás, los datos esperan hasta que los teléfonos se conecten directo o se encuentren.',ya:1},
+ pas:{t:'Cómo pasan los datos',f:{wifi:{l:'1. Por la WiFi de la casa',t:'chk'},bt:{l:'2. Por Bluetooth, si están cerca',t:'chk'},buz:{l:'3. Por internet, con un buzón cifrado',t:'chk'}},n:'La app prueba en ese orden y sola. '+BUZ+' Si lo apagás, los datos esperan hasta que los dos teléfonos estén cerca.',ya:1},
  act:{t:'Actualización automática',f:{autoVal:{l:'Aplicar sola la escala nueva',t:'chk'},autoFer:{l:'Agregar solos los feriados nacionales',t:'chk'},salto:{l:'Preguntarme si el aumento supera %',...PC,min:1,max:50}},ya:1},
  ver:{t:'Qué ve la otra persona',f:{veMonto:{l:'Ve el monto y no solo las horas',t:'chk'}},ya:1}};
 const fmt=(d,v)=>d.t==='sel'?d.o[v]:d.t==='chk'?(v?'sí':'no'):d.t==='txt'?v:d.t==='date'?v.split('-').reverse().join('/'):Number(v).toLocaleString('es-AR');
@@ -359,7 +358,7 @@ function hAjustes(){const c=S.c,v=valorEn(FIN,c.valores),m=minimo(c,c.escala),pr
   ${F('Recargos',`Feriado ${c.recFer}%, extra ${c.ext}%, domingo ${c.recDom}%`,'Ley: avisa si cambia','rec')}
   ${F('Feriado y enfermedad',`Se pagan al ${c.pagaFer}% y al ${c.pagaEnf}%`,'Ley: avisa si cambia','lic')}
   ${F('Aguinaldo y sumas',`${c.sacPct}% del mejor mes${c.unica?`. Única vez: ${plata(c.unica,2)}`:''}`,'Ley: avisa si cambia','sac')}
-  ${F('Cómo pasan los datos',[['wifi','WiFi'],['bt','Bluetooth'],['dir','internet directo'],['buz','buzón cifrado']].filter(([k])=>c[k]).map(x=>x[1]).join(', ')||'Solo con un código','Prueba en orden, sola','pas')}
+  ${F('Cómo pasan los datos',[['wifi','WiFi'],['bt','Bluetooth'],['buz','buzón cifrado']].filter(([k])=>c[k]).map(x=>x[1]).join(', ')||'Solo con un código','Prueba en orden, sola','pas')}
   ${F('Actualización automática',`${c.autoVal?'Encendida':'Apagada'}. Última revisión: ${S.rev}`,'Una vez por día','act')}
   ${F('Qué ve '+nt(),c.veMonto?'Horas y monto':'Solo horas','Decisión tuya','ver')}</ul>
   ${pr.length?`<p style="font-weight:600">Desde el 1 de enero: ${pr.map(k=>{const d=Object.values(G).map(g=>g.f[k]).find(Boolean);return `${d.l.toLowerCase()}, ${fmt(d,c.prox[k])}`}).join('; ')}.</p>`:''}
@@ -413,7 +412,7 @@ function hAyuda(){const c=S.cC,L=liquidar(S.dias,c,FIN);
   abrir(`<h3 id="hoja-t">Ayuda y ajustes</h3><label class="chk"><input type="checkbox" id="y-r" ${S.rec1?'checked':''}>Recordarme anotar la salida</label><p class="note" style="margin-top:0">Recién ahí el teléfono pide permiso para avisarte. Si decís que no, podés marcar igual.</p>
   <h3 style="font-size:19px;margin-top:18px">Cómo se calcula mi pago</h3><dl class="kv"><div><dt>Valor de la hora</dt><dd>${plata(valorEn(S.hoy,c.valores),2)}</dd></div><div><dt>Mínimo de ARCA, ${MN[c.escala]}</dt><dd>${plata(minimo(c,c.escala),2)}</dd></div><div><dt>Categoría</dt><dd>${CAT[c.cat]}, ${c.ret} retiro</dd></div><div><dt>Antigüedad</dt><dd>${L.pa}%</dd></div><div><dt>Viáticos</dt><dd>${c.viaTipo==='pct'?c.via+'%':plata(c.viaMonto,2)+' por jornada'}</dd></div><div><dt>Feriado trabajado</dt><dd>+${c.recFer}%</dd></div><div><dt>Redondeo</dt><dd>${RED[c.redondeo]}</dd></div></dl><p class="note">Último cambio: ${esc(c.hist[c.hist.length-1])}</p>
   <h3 style="font-size:19px;margin-top:18px">Mis datos</h3><p>La app guarda tus días y horas. No usa tu ubicación, tus contactos ni tus fotos. Los ven solo vos y ${ne()}. Cada casa ve únicamente sus horas.</p>
-  <h3 style="font-size:19px;margin-top:18px">Cómo viajan tus horas</h3><p>Van solas y cerradas con una clave que tienen los dos teléfonos y nadie más. Si no se pueden conectar directo, pasan por un buzón.</p><p class="note">${BUZ}</p>${c.buz?`<label class="chk"><input type="checkbox" id="y-b" ${S.buzT?'checked':''}>Usar el buzón cuando haga falta</label>`:`<p class="note">${ne()} tiene el buzón apagado.</p>`}
+  <h3 style="font-size:19px;margin-top:18px">Cómo viajan tus horas</h3><p>Van solas y cerradas con una clave que tienen los dos teléfonos y nadie más. Si los teléfonos no están cerca, pasan por un buzón.</p><p class="note">${BUZ}</p>${c.buz?`<label class="chk"><input type="checkbox" id="y-b" ${S.buzT?'checked':''}>Usar el buzón cuando haga falta</label>`:`<p class="note">${ne()} tiene el buzón apagado.</p>`}
   <div class="ops"><button class="btn alt" id="y-c">Copiar mis horas</button><button class="btn alt" data-a="codigo">Pasar mis horas con un código</button><button class="btn alt" data-a="sumar" data-v="t">Agregar otra casa</button><button class="btn alt" data-a="cambie">Cambié de teléfono</button>${volver}</div><p class="note" id="y-n" role="status"></p>`);
   $('y-r').onchange=e=>{S.rec1=e.target.checked;guardar()};
   if($('y-b'))$('y-b').onchange=e=>{S.buzT=e.target.checked;sync();pintar()};
@@ -437,7 +436,7 @@ function hAlta(){const q=N.q||'t',p=N.sumar?PASOS[q].filter(x=>x!=='rol'):PASOS[
   const o=esc(q==='t'?c.ne:c.nt);
   if(k==='qr1')return abrir(`<h3 id="hoja-t">Escaneá el código del teléfono de ${o}</h3>${qr()}<p>Es una sola vez, con los dos teléfonos juntos.</p>${sig('Simular escaneo')}`);
   if(k==='qr2')return abrir(`<h3 id="hoja-t">Ahora mostrale este a ${o}</h3>${qr()}<p>Así los dos teléfonos se reconocen y nadie más puede abrir los datos. También se pasan los nombres.</p>${sig('Ya lo escaneó')}`);
-  if(k==='buz')return abrir(`<h3 id="hoja-t">Cuando los teléfonos no están juntos</h3><p>Los datos viajan por internet, cerrados con una clave que solo tienen tu teléfono y el de ${o}. Si no se pueden conectar directo, la app los deja en un buzón.</p><p>${BUZ}</p><div class="ops"><button class="btn" data-a="buzon" data-v="1">Usar el buzón</button><button class="btn alt" data-a="buzon" data-v="0">Seguir sin buzón</button></div><p class="note">Lo podés cambiar después. Cada uno elige en su teléfono.</p>`);
+  if(k==='buz')return abrir(`<h3 id="hoja-t">Cuando los teléfonos no están juntos</h3><p>Los datos viajan cerrados con una clave que solo tienen tu teléfono y el de ${o}. Si los teléfonos no están cerca, la app los deja en un buzón.</p><p>${BUZ}</p><div class="ops"><button class="btn" data-a="buzon" data-v="1">Usar el buzón</button><button class="btn alt" data-a="buzon" data-v="0">Seguir sin buzón</button></div><p class="note">Lo podés cambiar después. Cada uno elige en su teléfono.</p>`);
   abrir(`<h3 id="hoja-t">Listo, ${esc(q==='t'?c.nt:c.ne)}</h3><p>${q==='t'?`La app guarda tus días y horas. No usa tu ubicación, tus contactos ni tus fotos. Solo las ven vos y ${o}, y siempre te queda tu copia.`:`${o} anota sus horas y te llegan solas. Las horas las cambia ${o}; vos podés preguntar y ajustar los valores.`}</p>${sig('Empezar')}`)}
 const A={
  tab:b=>{S.tab=b.dataset.v;scrollTo(0,0)},

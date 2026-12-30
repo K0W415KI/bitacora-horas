@@ -24,7 +24,7 @@ Quien trabaja marca su llegada y su salida. Quien paga ve cuánto va el mes y de
 
 ## Cómo pasan los datos
 
-Los teléfonos se vinculan una sola vez, en persona, escaneando cada uno el código del otro. Después la app elige sola el camino: la WiFi de la casa, Bluetooth o internet. Si no se encuentran, deja un paquete cerrado en un **buzón**: servidores públicos de terceros que no ven nombres, horas ni montos. Sí ven que hubo un envío, cuándo, de qué tamaño y desde qué conexión. Cada persona decide si lo usa.
+Los teléfonos se vinculan una sola vez, en persona, escaneando cada uno el código del otro. Después la app los pasa sola, por la WiFi de la casa o por Bluetooth. Si los teléfonos no se encuentran, deja un paquete cerrado en un **buzón**: servidores públicos de terceros que no ven nombres, horas ni montos. Sí ven que hubo un envío, cuándo, de qué tamaño y desde qué conexión. Cada persona decide si lo usa.
 
 La app no usa la ubicación, los contactos ni las fotos. En Android 11 y anteriores el sistema pide el permiso de ubicación para usar el Bluetooth. Más detalle en el [borrador de privacidad](docs/PRIVACIDAD.md).
 
@@ -40,7 +40,7 @@ Las versiones siguientes las avisa la misma app.
 
 ## English
 
-**Bitácora de horas** ("hours logbook") is a free Android app for domestic workers and the households that employ them in Argentina. The worker taps on arrival and departure; the employer sees the month's hours and an estimate based on the official pay scale. No accounts and no server of our own: data stays on the two phones and travels end-to-end encrypted over local WiFi, Bluetooth or the internet. Beta. UI in Spanish.
+**Bitácora de horas** ("hours logbook") is a free Android app for domestic workers and the households that employ them in Argentina. The worker taps on arrival and departure; the employer sees the month's hours and an estimate based on the official pay scale. No accounts and no server of our own: data stays on the two phones and travels end-to-end encrypted over local WiFi or Bluetooth, or through an encrypted mailbox on public servers that cannot read it. Beta. UI in Spanish.
 
 ## Para seguir el desarrollo
 

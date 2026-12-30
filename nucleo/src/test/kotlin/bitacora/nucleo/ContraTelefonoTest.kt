@@ -19,11 +19,11 @@ class ContraTelefonoTest {
     @Test fun `la app entrega el paquete por la red local y rechaza otro codigo`() {
         val codigo = System.getenv("BITACORA_CODIGO") ?: return
         val destino = InetSocketAddress("127.0.0.1", System.getenv("BITACORA_PUERTO").toInt())
-        val acuse = Paquete(0, System.currentTimeMillis(), false, emptyList(), "USB").bytes()
+        val acuse = Paquete(0, System.currentTimeMillis(), false, "USB").bytes()
 
         val p = ClienteLan.pedir(Vinculo(codigo), destino, acuse)?.let { Paquete.de(it) }
         assertNotNull(p, "la app no entregó el paquete")
-        println("PAQUETE RECIBIDO: jornada ${p.jornada}, trabajando ${p.trabajando}, red «${p.red}», ${p.dirs.size} direcciones, hace ${System.currentTimeMillis() - p.t} ms")
+        println("PAQUETE RECIBIDO: jornada ${p.jornada}, trabajando ${p.trabajando}, red «${p.red}», hace ${System.currentTimeMillis() - p.t} ms")
         assertTrue(p.jornada >= 1); assertEquals(true, p.trabajando)
 
         assertNull(ClienteLan.pedir(Vinculo(Vinculo.nuevoCodigo()), destino, acuse), "con otro código no tiene que contestar")

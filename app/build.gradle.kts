@@ -11,7 +11,7 @@ android {
     namespace = "bitacora.app"
     compileSdk = 35
     // El identificador de la app no se puede cambiar una vez publicada: confirmarlo antes de subirla a Google Play.
-    defaultConfig { applicationId = "bitacora.horas"; minSdk = 26; targetSdk = 35; versionCode = 21; versionName = "0.13"; testInstrumentationRunner = "bitacora.app.EnTelefono" }
+    defaultConfig { applicationId = "bitacora.horas"; minSdk = 26; targetSdk = 35; versionCode = 22; versionName = "0.14"; testInstrumentationRunner = "bitacora.app.EnTelefono" }
     // El debug usa la misma clave de pruebas que :prueba. Lo que se instala y se publica es el release, con la definitiva.
     signingConfigs { getByName("debug") { rootProject.file("prueba/prueba.keystore").takeIf { it.exists() }?.let { storeFile = it; storePassword = "android"; keyAlias = "prueba"; keyPassword = "android" } } }
     firma?.let { x -> signingConfigs.create("fija") { storeFile = file(x.getProperty("storeFile")); storePassword = x.getProperty("storePassword"); keyAlias = x.getProperty("keyAlias"); keyPassword = x.getProperty("keyPassword") } }
@@ -31,5 +31,6 @@ dependencies {
     implementation("fr.acinq.secp256k1:secp256k1-kmp-jni-android:0.19.0") // libsecp256k1, para la firma del buzón
     androidTestImplementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0") // un buzón de mentira
     testImplementation("org.robolectric:robolectric:4.14.1")
 }

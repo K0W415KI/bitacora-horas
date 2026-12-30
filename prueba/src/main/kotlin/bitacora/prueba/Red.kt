@@ -6,15 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import bitacora.nucleo.Directo
-import bitacora.nucleo.Dirs
-import bitacora.nucleo.Paquete
-import java.io.IOException
-import java.net.DatagramSocket
-import java.net.Inet4Address
-import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.NetworkInterface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,31 +32,6 @@ object Red {
         val m = cm(c) ?: return null
         return m.allNetworks.firstOrNull { m.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
     }
-
-    /** Direcciones propias a las que se puede intentar llegar desde afuera (en la práctica, IPv6). */
-    fun locales(): List<InetAddress> = try {
-        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.toList() }.filter { Directo.publica(it) }
-    } catch (e: IOException) { emptyList() }
-
-    /** Le pregunta a un servidor público con qué dirección IPv4 sale este teléfono. El servidor ve esa dirección. */
-    fun stun(s: DatagramSocket): InetSocketAddress? {
-        for ((nombre, puerto) in Directo.STUN) {
-            val a = (try { InetAddress.getAllByName(nombre).firstOrNull { it is Inet4Address } } catch (e: IOException) { null }) ?: continue
-            val r = Directo.externa(s, InetSocketAddress(a, puerto))
-            if (r != null) return r.takeIf { Directo.publica(it.address) }
-        }
-        return null
-    }
-
-    fun refrescarIp4(c: Context) {
-        val ip = try { DatagramSocket().use { s -> stun(s)?.let { Dirs.ip(it.address) } } } catch (e: IOException) { null }
-        Estado.miIp4(c, ip)
-    }
-
-    /** Lo que se le pasa al otro teléfono en un encuentro. No consulta nada: usa lo último averiguado. */
-    fun paraGuardar(c: Context): List<String> =
-        (listOfNotNull(Estado.miIp4(c)) + locales().map { Dirs.ip(it) }).distinct().take(Paquete.MAX_DIRS)
 }
 
 /** Anuncio y búsqueda en la red de la casa (DNS-SD). */
