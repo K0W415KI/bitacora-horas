@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head><meta charset="utf-8"><title>Bitácora de horas</title>
+<meta name="claude:search" content="Página de presentación de una app Android para registrar horas de trabajo en casas particulares. Tiene una puerta ilustrada que se abre al tocar Llegué, capturas de pantalla, un ejemplo de cálculo del mes, los pasos para instalarla y preguntas frecuentes. Colores salmón y petróleo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="App gratuita para Android: quien trabaja marca su llegada y su salida, y quien paga ve cuánto va el mes y de dónde sale. Sin cuentas ni servidor propio.">
+<meta property="og:title" content="Bitácora de horas"><meta property="og:description" content="Las horas de trabajo en casas particulares, claras para los dos.">
+<meta property="og:image" content="https://k0w415ki.github.io/bitacora-horas/promo/enlace.png"><meta property="og:locale" content="es_AR"><meta name="theme-color" content="#f7bda9">
+<style>
+@font-face{font-family:Rubik;src:url(sitio/rubik.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light;--salmon:#f7bda9;--piso:#e2967e;--tinta:#3a150b;--petroleo:#0b3f45;--hondo:#07292d;--boton:#0b4f56;--claro:#dcebe9;--sol:#ffd768;--luz:#fff3cf}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--salmon);color:var(--tinta);font:400 18px/1.55 Rubik,"Trebuchet MS",sans-serif;overflow-x:clip}
+.w{max-width:1160px;margin:0 auto;padding:0 24px}h1,h2,h3,p{margin:0}
+h1{font-size:clamp(38px,5.4vw,64px);line-height:1.04;letter-spacing:-.02em;text-wrap:balance}h2{font-size:clamp(30px,3.8vw,46px);line-height:1.08;letter-spacing:-.015em;text-wrap:balance}h3{font-size:22px;line-height:1.25}
+a{color:inherit;text-underline-offset:4px}:focus-visible{outline:4px solid var(--sol);outline-offset:3px;box-shadow:0 0 0 3px var(--hondo)}
+.saltar{position:absolute;left:-999px}.saltar:focus{left:16px;top:16px;background:#fff;padding:12px 16px;z-index:9}
+.bot{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:14px 28px;border:0;border-radius:18px;background:var(--boton);color:#fff;font:600 19px/1.2 Rubik,sans-serif;text-decoration:none;cursor:pointer;transition:background-color .2s}.bot:hover{background:var(--hondo)}
+header .w{display:flex;justify-content:space-between;align-items:center;padding-top:20px;padding-bottom:8px}header b{font-size:20px}header a{display:inline-flex;align-items:center;min-height:44px;font-weight:500}
+.casa{position:relative;transition:background-color .3s,color .3s}.casa.adentro{background:var(--petroleo);color:#fff}
+.casa .w.g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:end;padding-top:40px}
+.texto{align-self:center;padding-bottom:110px}.texto>p{font-size:20px;max-width:30em;margin:22px 0 30px}.texto small{display:block;font-size:16px;margin-top:16px}.adentro .bot.baja{background:#fff;color:var(--petroleo)}
+.piso{position:absolute;left:0;right:0;bottom:0;height:96px;background:var(--piso);transition:background-color .3s}.adentro .piso{background:var(--hondo)}
+.escena{position:relative;padding-bottom:22px}.escena svg{display:block;width:100%;height:auto}.escena g,.escena rect,.escena path{transition:opacity .25s,transform .28s ease-in,fill .3s}
+.hoja{transform-box:fill-box;transform-origin:100% 50%}.adentro .hoja{transform:scaleX(0)}.abierta{opacity:0}.adentro .abierta{opacity:1;transition-delay:.18s}.vid{fill:#9ccfd3}.adentro .vid{fill:var(--luz)}
+.marca{position:relative;display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:18px;min-height:64px}.marca p{font-weight:600;font-size:20px;min-width:9.5em}.marca .bot{min-width:190px;background:var(--hondo)}.adentro .marca .bot{background:#fff;color:var(--petroleo)}
+section{padding:96px 0}.osc{background:var(--petroleo);color:#fff}.bla{background:#fff;color:#10302f}.sol{background:var(--sol);color:#3b2a00}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:64px 56px}.lado{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,230px);gap:28px;align-items:start}.lado h2{font-size:clamp(28px,3vw,36px)}
+.tel{display:block;width:100%;height:auto;border-radius:30px;border:7px solid #06181a;background:#06181a}ul.l{padding:0;margin:18px 0 0;list-style:none}ul.l li{padding:12px 0;border-top:2px solid #ffffff33}
+.cta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:64px;align-items:center}.cta p{margin-top:18px;max-width:32em}
+dl{margin:0;font-variant-numeric:tabular-nums}dl div{display:flex;justify-content:space-between;gap:20px;padding:16px 0;border-bottom:2px solid var(--claro);font-size:19px}dd{margin:0;font-weight:600;white-space:nowrap;flex:none}dl div.t{border:0;font-size:clamp(24px,3.4vw,36px);font-weight:700;line-height:1.15;align-items:baseline}dl div.t dd{font-weight:700}.nota{font-size:16px}
+.pasos{list-style:none;padding:0;margin:44px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px}.pasos li{border-top:4px solid currentColor;padding-top:18px}.pasos p{margin-top:8px}
+.baja2{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:56px;align-items:center}.baja2 p{margin:18px 0 26px;max-width:36em}.qr{background:#fff;padding:18px;border-radius:26px;text-align:center;color:#10302f;font-size:16px}.qr img{display:block;width:100%;height:auto;image-rendering:pixelated;margin-bottom:8px}
+details{border-top:2px solid var(--claro)}details:last-of-type{border-bottom:2px solid var(--claro)}summary{cursor:pointer;font-weight:600;font-size:20px;padding:18px 0;min-height:44px}details p{padding:0 0 22px;max-width:42em}.preg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:48px}
+footer{background:var(--hondo);color:#fff;padding:48px 0;font-size:16px}footer nav{display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:18px}footer nav a{display:inline-flex;align-items:center;min-height:44px}footer p{max-width:46em}
+@media(max-width:1000px){.dos{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:800px){body{font-size:17px}.casa .w.g,.cta,.baja2,.preg{grid-template-columns:minmax(0,1fr);gap:32px}.casa .w.g{padding-top:20px}.texto{padding-bottom:0}section{padding:68px 0}.pasos{grid-template-columns:minmax(0,1fr)}.qr{display:none}.marca p{text-align:center;min-width:100%}}
+@media(max-width:480px){dl div{gap:12px;font-size:17px}.lado{grid-template-columns:minmax(0,1fr)}.lado .tel{max-width:240px;margin:0 auto}.bot.baja{width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<a class="saltar" href="#que">Ir al contenido</a>
+<div class="casa" id="casa">
+<header><div class="w"><b>Bitácora de horas</b><a href="#instalar">Instalarla</a></div></header>
+<main class="w g">
+<div class="texto"><h1>Las horas de trabajo, claras para los dos</h1>
+<p>Para casas particulares. Quien trabaja marca su llegada y su salida. Quien paga ve cuánto va el mes y de dónde sale.</p>
+<a class="bot baja" href="https://github.com/K0W415KI/bitacora-horas/releases/latest/download/bitacora-horas.apk">Bajar para Android</a>
+<small>Gratis y sin registro. Es una versión de prueba.</small></div>
+<div class="escena"><svg viewBox="0 0 360 214" role="img" aria-label="Una puerta de calle entre una ventana y una planta">
+<rect x="22" y="56" width="76" height="84" rx="4" fill="#fff"/><rect class="vid" x="29" y="63" width="62" height="70"/><path d="M60 63v70M29 98h62" stroke="#fff" stroke-width="6"/><rect x="16" y="140" width="88" height="9" rx="2" fill="#fff"/>
+<rect x="124" y="8" width="112" height="190" rx="5" fill="#fff"/><rect x="133" y="17" width="94" height="181" fill="#fff3cf"/>
+<path d="M180 17v26" stroke="#3b2a00" stroke-width="2"/><circle cx="180" cy="54" r="13" fill="#f2c14e"/><path d="M160 198v-46h40v46M154 152h52" stroke="#8a5514" stroke-width="6" fill="none"/>
+<g class="hoja"><rect x="133" y="17" width="94" height="181" fill="#0b4f56"/><rect x="145" y="32" width="70" height="62" rx="3" fill="#083c42"/><rect x="145" y="108" width="70" height="74" rx="3" fill="#083c42"/><circle cx="143" cy="101" r="5.5" fill="#fff"/></g>
+<g class="abierta"><path d="M133 198h94l20 16H113z" fill="#fff3cf"/><path d="M227 17l38 16v172l-38-7z" fill="#57aab2"/><path d="M235 38l22 9v56l-22-6zM235 112l22 6v68l-22-5z" fill="#3b8b93"/><circle cx="258" cy="111" r="4" fill="#fff"/></g>
+<path d="M285 200l-7-40h50l-7 40z" fill="#fff"/><g fill="#2f7d46"><ellipse cx="286" cy="138" rx="9" ry="26" transform="rotate(-35 286 138)"/><ellipse cx="304" cy="124" rx="9" ry="26"/><ellipse cx="322" cy="140" rx="9" ry="26" transform="rotate(35 322 140)"/></g></svg>
+<div class="marca" style="z-index:1"><button class="bot" id="toque" type="button">Llegué</button><p id="dice" aria-live="polite">Probala: tocá «Llegué»</p></div></div>
+</main><div class="piso" style="z-index:0"></div></div>
+
+<section class="osc" id="que"><div class="w dos">
+<div class="lado"><div><h2>Quien trabaja anota</h2><ul class="l"><li>Un toque al llegar y otro al irse.</li><li>Si hubo un olvido, la app pregunta la hora.</li><li>Las horas las corrige solo esa persona, y queda guardado cómo estaban.</li><li>Ve el mismo cálculo que quien le paga.</li></ul></div><img class="tel" src="sitio/t1-afuera.webp" width="720" height="1376" alt="Pantalla de quien trabaja: botón grande Llegué y el total de diciembre"></div>
+<div class="lado"><div><h2>Quien paga lo ve</h2><ul class="l"><li>Cuánto va el mes, día por día.</li><li>Puede preguntar por un día, pero no cambiar las horas.</li><li>Cierra el mes y guarda un PDF.</li><li>Lo puede compartir con su familia, solo para mirar.</li></ul></div><img class="tel" src="sitio/p1-principal.webp" width="720" height="1376" alt="Pantalla de quien paga: monto estimado del mes y calendario con los días trabajados"></div>
+</div></section>
+
+<section class="bla"><div class="w cta">
+<div><h2>El número viene con la cuenta hecha</h2><p>La app busca la escala que publica ARCA y avisa cuando cambia. Suma antigüedad, feriados, horas extra y viáticos. Todo se puede cambiar, y las dos partes ven cómo quedó.</p><p class="nota">Ejemplo inventado, con la escala de diciembre de 2026 para cuidado de personas con retiro.</p></div>
+<dl><div><dt>22 h 30 min por $ 4.518,27</dt><dd>$ 101.661,08</dd></div><div><dt>Antigüedad, 3 años</dt><dd>$ 3.049,83</dd></div><div class="t"><dt>Para Ana</dt><dd>$ 104.710,91</dd></div></dl>
+</div></section>
+
+<section class="sol"><div class="w cta"><img class="tel" style="max-width:270px;margin:0 auto" loading="lazy" src="sitio/p10-recibo.webp" width="720" height="1376" alt="Pantalla Recibo de diciembre, con las horas, el básico, la antigüedad y el total">
+<div><h2>El recibo se hace en ARCA. Las horas llegan listas.</h2><p>Para hacer el recibo oficial hay que informar las horas trabajadas y la remuneración. La app las junta durante el mes y muestra los números para cargar.</p><p>No reemplaza ese recibo, ni el registro de la trabajadora o el trabajador, ni los aportes. Tampoco pertenece a ARCA ni al Estado.</p></div></div></section>
+
+<section class="osc"><div class="w"><h2>Los datos quedan en los dos teléfonos</h2><ol class="pasos">
+<li><h3>Se vinculan una vez, en persona</h3><p>Cada teléfono lee el código del otro. No hay cuentas, y quien hizo la app no recibe nada.</p></li>
+<li><h3>En la casa, pasan directo</h3><p>Por la WiFi o por Bluetooth, cifrados de un teléfono al otro.</p></li>
+<li><h3>Si están lejos, un paquete cerrado</h3><p>Queda en servidores públicos que no ven nombres, horas ni montos. Sí ven que hubo un envío, cuándo, de qué tamaño y desde qué conexión. Cada persona decide si lo usa.</p></li></ol></div></section>
+
+<section id="instalar"><div class="w"><div class="baja2"><div><h2>Instalala en los dos teléfonos</h2><p>Funciona en Android 8 o posterior. Todavía no está en Google Play: Android va a pedir permiso para instalarla y puede mostrar un aviso de Play Protect.</p><a class="bot baja" href="https://github.com/K0W415KI/bitacora-horas/releases/latest/download/bitacora-horas.apk">Bajar para Android</a></div>
+<div class="qr"><img src="promo/qr.png" width="444" height="444" alt="Código QR para bajar la app">Desde el teléfono</div></div>
+<ol class="pasos"><li><h3>Abrí el archivo</h3><p>Se llama bitacora-horas.apk y queda en Descargas.</p></li><li><h3>Elegí para qué la usás</h3><p>Para anotar tus horas, para saber cuánto pagar o para ver lo que paga tu familia.</p></li><li><h3>Llevá también el papel</h3><p>El primer mes conviene comparar. Se probó en dos teléfonos, pero falta usarla durante meses completos.</p></li></ol></div></section>
+
+<section class="bla"><div class="w preg"><h2>Preguntas</h2><div>
+<details><summary>¿Cuánto cuesta?</summary><p>Nada. No tiene publicidad ni versión paga, y el código está a la vista.</p></details>
+<details><summary>¿Quien paga puede cambiar las horas?</summary><p>No. Puede preguntar por un día, y contesta quien trabaja.</p></details>
+<details><summary>¿Sabe dónde estoy?</summary><p>No usa la ubicación, los contactos ni las fotos. En Android 11 y anteriores el sistema pide el permiso de ubicación para usar el Bluetooth.</p></details>
+<details><summary>¿Hay versión para iPhone?</summary><p>No. Los dos teléfonos tienen que ser Android.</p></details>
+<details><summary>¿Y si cambio de teléfono?</summary><p>Las horas y los valores vuelven desde el teléfono de la otra persona.</p></details>
+<details><summary>¿Dónde cuento un problema?</summary><p>En <a href="https://github.com/K0W415KI/bitacora-horas/issues">GitHub</a>. Es público: no pongas nombres, montos ni capturas con datos reales.</p></details>
+</div></div></section>
+
+<footer><div class="w"><nav aria-label="Enlaces"><a href="https://github.com/K0W415KI/bitacora-horas">Código</a><a href="https://github.com/K0W415KI/bitacora-horas/releases">Versiones</a><a href="https://github.com/K0W415KI/bitacora-horas/blob/main/docs/PRIVACIDAD.md">Privacidad (borrador)</a><a href="https://github.com/K0W415KI/bitacora-horas/blob/main/LICENSE">Licencia Apache 2.0</a></nav><p>El cálculo es orientativo. Las pantallas muestran personas, horas y montos inventados.</p></div></footer>
+<script>{const c=document.getElementById('casa'),b=document.getElementById('toque'),d=document.getElementById('dice');let p=0
+const pasos=[['Llegué','Probala: tocá «Llegué»',0],['Me voy','Llegaste a las 08:00',1],['Otro día','08:00 a 12:30. Son 4 h 30 min',0]]
+b.onclick=()=>{p=(p+1)%3;b.textContent=pasos[p][0];d.textContent=pasos[p][1];c.classList.toggle('adentro',!!pasos[p][2])}}</script>
+</body></html>
