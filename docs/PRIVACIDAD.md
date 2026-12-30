@@ -46,7 +46,7 @@ Es optativa. Del PIN se guarda en el teléfono solo un resumen cifrado, y no se 
 
 ## Cómo se borra
 
-En «Ajustes», «Más», «Dejar de usar» borra ese vínculo del teléfono. Al desinstalar la app se borra todo lo de ese teléfono. La otra persona conserva su copia: es el registro de las dos partes.
+En «Ajustes», «Más», «Dejar de usar» borra ese vínculo del teléfono. En «Ajustes», «La app», «Restablecer o borrar», «Borrar todo» deja la app como recién instalada. Al desinstalar la app se borra todo lo de ese teléfono. La otra persona conserva su copia: es el registro de las dos partes.
 
 ## Fuentes y alcance
 

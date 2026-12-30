@@ -39,6 +39,7 @@ class Inicio(private val a: MainActivity) {
     var datos: List<Dato>
         get() = (p.getString(clave("datos"), null) ?: if (paga) "ESTIMADO" else "SEMANA").split(' ').mapNotNull { n -> Dato.values().find { it.name == n } }.filter { it in posibles() }
         set(x) = p.edit().putString(clave("datos"), x.joinToString(" ") { it.name }).apply()
+    fun restablecer() = p.edit().clear().apply()
     private fun posibles() = Dato.values().filter { (paga || !it.soloPaga) && (paga || !it.plata || v.casa?.veMonto == true) }
 
     fun elegir(nota: String = "") {

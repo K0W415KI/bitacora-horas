@@ -65,9 +65,12 @@ class MainActivity : Activity() {
     private var enLetra = false
     /** Vuelve a armar la pantalla con el tamaño elegido y queda en el mismo lugar. */
     fun conLetraNueva() { enLetra = true; recreate() }
+    /** Igual, pero cambió más que la letra: queda en Hoy y lo dice. */
+    fun restablecida() { restablecio = true; recreate() }
+    private var restablecio = false
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); k /* fija los colores de día o de noche antes de dibujar nada */; if (savedInstanceState == null) abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; inicio(); if (savedInstanceState == null) irAVersion(intent); savedInstanceState?.getString("pdf")?.let { pdfDe = it }; if (savedInstanceState?.getBoolean("letra") == true && Datos.elegido(this) != null) app.letra() }
-    override fun onSaveInstanceState(s: Bundle) { super.onSaveInstanceState(s); s.putString("pdf", pdfDe); s.putBoolean("letra", enLetra) }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); k /* fija los colores de día o de noche antes de dibujar nada */; if (savedInstanceState == null) abrir(intent); if (savedInstanceState == null) Version.recienActualizada(this)?.let { aviso = "Listo: ya tenés la versión $it." }; if (savedInstanceState?.getBoolean("restablecio") == true) aviso = LaApp.RESTABLECIDA; inicio(); if (savedInstanceState == null) irAVersion(intent); savedInstanceState?.getString("pdf")?.let { pdfDe = it }; if (savedInstanceState?.getBoolean("letra") == true && Datos.elegido(this) != null) app.letra() }
+    override fun onSaveInstanceState(s: Bundle) { super.onSaveInstanceState(s); s.putString("pdf", pdfDe); s.putBoolean("letra", enLetra); s.putBoolean("restablecio", restablecio) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); abrir(i); inicio(); irAVersion(i) }
     /** Al tocar el aviso «Hay una versión nueva». */
     private fun irAVersion(i: Intent?) { if (i?.getBooleanExtra("version", false) == true && Datos.elegido(this) != null && Version.disponible(this) != null) versionNueva() }
@@ -207,8 +210,8 @@ class MainActivity : Activity() {
     fun hacer(f: () -> Hecho) { try { f().let { listo(it.aviso, it.deshacer) }; Jornada.actualizar(this, v) } catch (e: NoSePuede) { listo(e.message ?: "") } }
 
     /** Pregunta antes de algo que no tiene vuelta atrás. */
-    fun confirmar(titulo: String, detalle: String, accion: String, volver: () -> Unit, hacer: () -> Unit) {
-        val col = hoja(titulo, detalle, volver); pie(col, k.boton(accion, Estilo.PELIGRO) { hacer() })
+    fun confirmar(titulo: String, detalle: String, accion: String, volver: () -> Unit, estilo: Estilo = Estilo.PELIGRO, hacer: () -> Unit) {
+        val col = hoja(titulo, detalle, volver); pie(col, k.boton(accion, estilo) { hacer() })
     }
 
     /** La lista de casas y personas, para pasar de una a otra. Con [rol], solo las de ese papel, y se agrega de ese mismo. */

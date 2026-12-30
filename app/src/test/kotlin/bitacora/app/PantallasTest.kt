@@ -56,6 +56,6 @@ class PantallasTest : Base() {
         p.configurar { it.con { copy(familia = listOf("Eva", "Luis", "Marta")) } }; s.alDia(); pasar(s, m); pasar(p, t); abrir(p); tocar("Ajustes", "Quién puede ver"); foto("f4-quien-ve"); tocar("Eva"); foto("f5-uno"); abrir(m); foto("f6-mira-hoy"); tocar("Mes"); foto("f7-mira-mes"); tocar("Viernes 11"); foto("f8-mira-dia"); tocar("Volver", "Ajustes"); foto("f9-mira-ajustes"); tocar("Lo lleva"); foto("f10-info")
         p.configurar { it.con { copy(familia = emptyList()) } }; Datos.quitar(ctx, m); pasar(p, t)
         val n = Datos.nuevo(ctx, bitacora.nucleo.Rol.ENVIA, "Ana", "Eva"); abrir(n); tocar("Vincular con el teléfono de Eva"); foto("v4-pasos"); tocar("Instalar en el de Eva"); foto("v5-instalar"); tocar("Ya la tiene", "Vincular ahora"); foto("v1-buzon"); tocar("Usar el buzón"); foto("v2-codigo")
-        tocar("Volver", "Seguir después"); tocar("Casa de Eva"); foto("v3-elegir"); tocar("Volver", "Ajustes", "La app", "Huella y PIN", "Crear un PIN"); tocar("2"); tocar("5"); foto("s1-pin"); tocar("8"); tocar("0"); for (x in "2580") tocar(x.toString()); foto("s2-seguridad")
+        tocar("Volver", "Seguir después"); tocar("Casa de Eva"); foto("v3-elegir"); tocar("Volver", "Ajustes", "La app", "Huella y PIN", "Crear un PIN"); tocar("2"); tocar("5"); foto("s1-pin"); tocar("8"); tocar("0"); for (x in "2580") tocar(x.toString()); foto("s2-seguridad"); tocar("Volver"); foto("s3-la-app"); tocar("o borrar"); foto("s4-restablecer"); tocar("Borrar todo"); foto("s5-borrar")
     }
 }

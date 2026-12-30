@@ -14,7 +14,7 @@ Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programad
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 13 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles y para la familia que solo mira | 96 |
+| `app/` | **La app**, para los dos papeles y para la familia que solo mira | 98 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -31,6 +31,7 @@ Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso s
 - **PDF de las horas** guardado en el Motorola: bien.
 - **Compartir con la familia** (0.11): `Familia.kt`. Quien paga tiene, además del vínculo con quien trabaja, uno por familiar (`COMPARTE`), donde hace de emisor de una copia (`Vinculo.alDia`). El familiar tiene un vínculo `MIRA`: rol RECIBE, pero `Datos.de` no lo cuenta y `configurar` no hace nada. `Nodo.familia` ignora todo lo que mande quien mira, salvo qué tiene. Va solo por el buzón, y respeta que quien trabaja o quien paga lo apaguen. `Datos.vinculos` no trae los `COMPARTE`; `Datos.todos`, sí. `FamiliaTest` recorre sola todas las pantallas de quien mira. **Falta probarlo con dos teléfonos reales y sus cámaras.**
 - **Escala de ARCA en Android 14 y anteriores** (0.11): desde el 30/10/2026 el certificado de ARCA cuelga de la raíz Sectigo R46, que esos teléfonos pueden no tener, y la escala no bajaba. `res/xml/red.xml` la acepta solo para `arca.gob.ar`; la raíz se comparó con la del almacén de Mozilla.
+- **Restablecer o borrar todo** (0.12), en «La app»: lo primero solo toca pantalla, letra y servidores; lo segundo usa `clearApplicationUserData` de Android, pide el PIN si hay y avisa si algo no está en el otro teléfono. Probado en el emulador de Android 14: quedan cero archivos.
 - **Huella en un teléfono real** (Motorola, 0.9.1): bien, lo probó el dueño. También la actualización desde la app.
 - **Falta probar en teléfonos reales** (0.9): los primeros pasos completos con las dos cámaras.
 - **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y cerrar un mes y sacar su recibo en un teléfono real.

@@ -48,7 +48,8 @@ class LaApp(private val a: MainActivity) {
             k.ajuste("Permisos", if (faltan) "falta alguno" else "están todos") { if (faltan) a.permisos { abrir(); if (Permisos.faltan(a).isNotEmpty()) a.ajustesDelTelefono() } else a.ajustesDelTelefono() },
             k.ajuste("Avisos", if (a.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()) "encendidos" else "apagados") { a.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.packageName)) },
             k.ajuste("Huella y PIN", if (!Candado.activo(a)) "sin activar" else if (Candado.conHuella(a)) "huella y PIN" else "solo PIN") { seguridad() },
-            k.ajuste("Privacidad", "y de dónde salen los valores") { privacidad() },
+            // Juntos en un renglón: cinco no entran en un teléfono chico.
+            k.fila(k.opcion("Privacidad", "y fuentes") { privacidad() }, k.opcion("Restablecer", "o borrar") { restablecer() }),
         ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(24); col.addView(x) }
         lateinit var b: Button
         b = if (nueva != null) k.boton("Actualizar") { a.versionNueva { abrir() } } else k.boton("Buscar una versión nueva", Estilo.TONAL) { buscar(b) }
@@ -72,8 +73,8 @@ class LaApp(private val a: MainActivity) {
         else Candado.pedirHuella(a, "Cancelar") { Candado.conHuella(a, true); seguridad("Listo: podés entrar con la huella.") }
     }
     /** Para cambiar o sacar el bloqueo hay que saber el PIN, aunque la app ya esté abierta. */
-    private fun conPin(si: () -> Unit) {
-        val col = a.hoja("Escribí tu PIN actual") { seguridad() }
+    private fun conPin(volver: () -> Unit = { seguridad() }, si: () -> Unit) {
+        val col = a.hoja("Escribí tu PIN actual") { volver() }
         fun espera() = Candado.espera(a).let { if (it > 0) "Muchos intentos. Esperá ${if (it > 90) "${(it + 59) / 60} minutos" else "$it segundos"}." else "" }
         Candado.teclado(k, col, null) { x -> espera().ifEmpty { if (Candado.probar(a, x)) { si(); "" } else espera().ifEmpty { "No es ese. Probá otra vez." } } }.text = espera(); a.pie(col)
     }
@@ -90,6 +91,44 @@ class LaApp(private val a: MainActivity) {
         b.text = "Buscando…"; b.isEnabled = false
         // Si mientras tanto la persona pasó a otra pantalla, no se la saca de ahí.
         Version.buscar(a) { ok -> if (b.isAttachedToWindow) abrir(if (!ok) "No se pudo buscar. Fijate si hay internet." else if (Version.disponible(a) == null) "Es la última versión." else "") }
+    }
+
+    // Restablecer y borrar
+
+    private fun restablecer() {
+        val col = a.hoja("Restablecer o borrar", "Son dos cosas distintas.") { abrir() }
+        col.addView(k.texto("Restablecer vuelve la pantalla y la letra a como vinieron. Tus horas, vínculos y PIN quedan.", 16f, color = Paleta.suave, arriba = 16))
+        col.addView(k.texto("Borrar todo deja este teléfono como recién instalado.", 16f, color = Paleta.suave, arriba = 12))
+        a.pie(col, k.boton("Restablecer los ajustes", Estilo.TONAL) {
+            a.confirmar("¿Restablecer los ajustes?", "Vuelven a como vinieron la pantalla principal, el tamaño de la letra y la lista de servidores del buzón. No se borra ninguna hora.", "Restablecer", { restablecer() }, Estilo.PRINCIPAL) {
+                val letra = Letra.de(a); a.inicio.restablecer(); Servidores.restaurar(a); Letra.elegir(a, Letra.NORMAL)
+                if (letra == Letra.NORMAL) a.listo(RESTABLECIDA) else a.restablecida()
+            }
+        }, k.boton("Borrar todo", Estilo.PELIGRO) { borrarTodo() })
+    }
+
+    /** Qué se pierde de verdad: lo que ningún otro teléfono tiene. */
+    private fun sinCopia(): List<String> = Datos.vinculos(a).filter { !it.mira && (!it.nodo.vinculado || it.nodo.pendiente) }.map { if (it.rol == bitacora.nucleo.Rol.ENVIA) it.titulo else it.otro }
+
+    private fun borrarTodo() {
+        val sin = sinCopia(); val col = a.hoja("¿Borrar todo de este teléfono?", "Se borran las horas, los cierres, los valores, los datos del recibo, los vínculos y el PIN. No se puede deshacer.") { restablecer() }
+        if (sin.isNotEmpty()) col.addView(k.tarjeta().apply {
+            layoutParams = k.ancho(16); addView(k.texto("Hay cosas sin copia", 17f, 600, Paleta.rojo, 0))
+            addView(k.texto("${sin.take(2).joinToString(" y ")}${if (sin.size > 2) " y ${sin.size - 2} más" else ""}: hay algo que todavía no está en el otro teléfono. Si borrás ahora, se pierde.", 16f, arriba = 4).apply { maxLines = 5 })
+        })
+        col.addView(k.texto("La otra persona conserva su copia. Lo que ella ya tiene vuelve si se vinculan otra vez.", 16f, color = Paleta.suave, arriba = 12))
+        a.pie(col, k.boton("Seguir", Estilo.PELIGRO) { if (Candado.activo(a)) conPin({ restablecer() }) { ultima() } else ultima() })
+    }
+    private fun ultima() = a.confirmar("Última pregunta", "Al borrar, la app se cierra. Cuando la abras de nuevo, empieza de cero.", "Sí, borrar todo", { restablecer() }) {
+        // Lo hace Android: borra todo lo de la app, también claves, permisos y tareas, y la cierra.
+        if (!borrar(a)) a.listo("Android no dejó borrar. Se puede hacer desde los ajustes del teléfono, en Aplicaciones.")
+    }
+
+    companion object {
+        const val RESTABLECIDA = "Listo: los ajustes quedaron como vinieron."
+        internal val DE_ANDROID: (android.content.Context) -> Boolean = { it.getSystemService(android.app.ActivityManager::class.java).clearApplicationUserData() }
+        /** Se cambia en las pruebas. */
+        internal var borrar = DE_ANDROID
     }
 
     private fun privacidad() {

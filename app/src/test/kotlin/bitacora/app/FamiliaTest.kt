@@ -69,7 +69,7 @@ class FamiliaTest : Base() {
     /** Entra en todo lo que se puede tocar, pantalla por pantalla. Cada toque revisa además que la pantalla entre entera. */
     private fun recorrer() {
         conPermisos(); val x = tres(); x.p.configurar { bitacora.calculo.Cuentas(it, x.p.nodo.libro).cerrar("2026-11", hoy) }; x.s.alDia(); pasar(x.s, x.m); val casa = x.m.casa!!.json().toString(); val libro = x.m.nodo.libro.lineas()
-        val no = setOf("Dejar de ver", "Borrar de este teléfono", "Vincular de nuevo", "Vincular ahora", "Buscar una versión nueva", "Agregar otra", "Agregar", "Ana", "Casa de Pablo", "Crear un PIN", "Tamaño de la letra", "Pantalla")
+        val no = setOf("Dejar de ver", "Borrar de este teléfono", "Vincular de nuevo", "Vincular ahora", "Buscar una versión nueva", "Agregar otra", "Agregar", "Ana", "Casa de Pablo", "Crear un PIN", "Tamaño de la letra", "Pantalla", "Sí, borrar todo", "Restablecer")
         val prohibido = listOf("Cerrar ", "Preguntarle", "Ya lo hablamos", "Cambiar algo", "Recibo de sueldo", "Guardar el recibo")
         val vistas = HashSet<String>(); val cola = ArrayDeque(listOf(emptyList<String>())); var n = 0
         while (cola.isNotEmpty() && n < 120) {

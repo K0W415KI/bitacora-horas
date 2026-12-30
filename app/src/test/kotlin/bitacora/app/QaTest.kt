@@ -172,6 +172,29 @@ class QaTest : Base() {
         try { val (t, p) = conHistoria(); for (x in listOf(t, p)) { abrir(x); tocar("Mes", "Mes anterior", "Mes a mes", "Anteriores", "Últimos", "Octubre", "Noviembre", "Ver los días") } } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
     }
 
+    @Test fun `restablecer los ajustes no toca las horas`() {
+        val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); Candado.poner(ctx, "2580"); Candado.abrir(ctx)
+        for (letra in listOf(Letra.NORMAL, Letra.GRANDE)) {
+            Letra.elegir(ctx, letra); abrir(t); a.inicio.calendario = true; Servidores.cambiar(ctx, listOf("wss://uno.example")); val libro = t.nodo.libro.lineas()
+            tocar("Ajustes", "La app", "o borrar", "Restablecer los ajustes", "Volver"); hay("Son dos cosas"); assertTrue(a.inicio.calendario); tocar("Restablecer los ajustes", "Restablecer")
+            assertFalse(a.inicio.calendario); assertEquals(Letra.NORMAL, Letra.de(ctx)); assertEquals(Servidores.INICIALES, Servidores.lista(ctx)); assertEquals(libro, t.nodo.libro.lineas()); assertTrue(Candado.activo(ctx)); assertTrue(p.nodo.vinculado)
+            if (letra == Letra.NORMAL) hay("los ajustes quedaron como vinieron")
+        }
+    }
+
+    @Test @Config(qualifiers = "w360dp-h568dp-xhdpi") fun `borrar todo avisa que se pierde, pide el PIN y recien ahi borra`() {
+        var borro = 0; LaApp.borrar = { borro++; true }
+        try {
+            for (grande in listOf(false, true)) {
+                if (grande) { org.robolectric.RuntimeEnvironment.setFontScale(1.5f); Letra.elegir(ctx, Letra.GRANDE) }; borro = 0; Candado.olvidar(ctx)
+                val (t, p) = par(); t.dia("2026-12-02", "08:00", "12:30"); abrir(t); tocar("Ajustes", "La app", "o borrar", "Borrar todo"); hay("Hay cosas sin copia", "Casa de Pablo"); tocar("Seguir"); hay("Última pregunta"); tocar("Volver"); assertEquals(0, borro)
+                Datos.vinculos(ctx).filter { it !== t && it !== p }.forEach { Datos.quitar(ctx, it) }; pasar(t, p); pasar(p, t); pasar(t, p); pasar(p, t); assertFalse(t.nodo.pendiente || p.nodo.pendiente)
+                Candado.poner(ctx, "2580"); Candado.abrir(ctx); abrir(p); tocar("Ajustes", "La app", "o borrar", "Borrar todo"); noHay("sin copia"); tocar("Seguir"); hay("Escribí tu PIN actual")
+                for (x in "1379") tocar(x.toString()); hay("No es ese"); assertEquals(0, borro); for (x in "2580") tocar(x.toString()); hay("Última pregunta"); assertEquals(0, borro); tocar("Sí, borrar todo"); assertEquals(1, borro)
+            }
+        } finally { LaApp.borrar = LaApp.DE_ANDROID; org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
     @Test fun `al terminar con un dia de otro mes se vuelve a ese mes`() {
         val (t, p) = par(); abrir(t); tocar("Mes", "Mes anterior", "Viernes 13", "Trabajé", "Guardar", "Guardar"); hay("Mi noviembre"); assertTrue(t.nodo.libro.vigente("2026-11-13") != null)
         tocar("Viernes 20", "No trabajé"); hay("Mi noviembre"); tocar("Hoy", "Mes"); hay("Mi diciembre")
