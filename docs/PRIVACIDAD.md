@@ -21,7 +21,7 @@ Los nombres que escriben las personas, los días y horas anotados, el valor de l
 
 ## Compartir con la familia
 
-Quien paga puede sumar hasta tres personas de su familia, cada una con su propio código y sus propias claves. Ven los días, las horas y lo que se paga, y no pueden cambiar nada. No reciben los datos del recibo de sueldo (CUIT, CUIL, domicilio, ART) ni el historial de cambios.
+Quien paga puede sumar hasta tres personas de su familia, cada una con sus propias claves. Se vinculan con un código que se escanea una sola vez, sirve para un solo teléfono y vence. El otro teléfono contesta por el buzón, cerrado con una clave que está solo en ese código: no hay que mostrárselo a nadie más ni sacarle una foto. Ven los días, las horas y lo que se paga, y no pueden cambiar nada. No reciben los datos del recibo de sueldo (CUIT, CUIL, domicilio, ART) ni el historial de cambios.
 
 Quien trabaja se entera: recibe un aviso y ve los nombres en su app. La copia va por el buzón cifrado, y solo si quien trabaja y quien paga lo tienen encendido. Al dejar de compartir no se manda nada más; lo que ya se recibió queda en el teléfono de esa persona hasta que lo borre.
 

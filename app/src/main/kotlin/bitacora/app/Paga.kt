@@ -84,7 +84,7 @@ class Paga(private val a: MainActivity) {
     private fun faltas(casa: Casa, q: Cuentas, hoy: String): List<Falta> = buildList {
         val m = hoy.take(7); val n = v.nodo
         if (v.mira) {
-            if (!n.vinculado || v.aMedias) add(Falta("Falta vincular con ${v.socio}", "Seguir") { a.pasos.abrir() })
+            if (!n.vinculado) add(Falta("Falta vincular con ${v.socio}", "Escanear") { a.alta.mirar(v) { a.inicio() } })
             a.faltaEnOtra()?.let { add(it) }; a.faltaVersion()?.let { add(it) }; return@buildList
         }
         if (!n.vinculado) add(Falta("Falta vincular el teléfono de ${v.otro}", "Vincular") { a.pasos.abrir() }) else if (v.aMedias) add(Falta("Falta terminar de vincular con ${v.otro}", "Seguir") { a.pasos.abrir() })

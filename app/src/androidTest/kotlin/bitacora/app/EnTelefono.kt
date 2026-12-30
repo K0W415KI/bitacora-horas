@@ -87,6 +87,13 @@ class EnTelefono : Instrumentation() {
                 m.configurar { it.copy(nombre = "otra") }; val quieta = m.casa!!.nombre == p.casa!!.nombre
                 "ida $ida, confirmó $confirmo, cambio $cambio, no la puede tocar $quieta" to (ida && confirmo && cambio && quieta)
             }
+            ver("familia, con un solo escaneo") {
+                val s = Datos.nuevo(c, Rol.ENVIA, "Pablo", "Luis", papel = COMPARTE, de = p); val m = Datos.nuevo(c, Rol.RECIBE, "Luis", "Pablo", papel = MIRA); val x = bitacora.enlace.Pase.de(Pases.texto(s))!!
+                Sincro.aLaVista = true; var ya = 0L; val t0 = SystemClock.elapsedRealtime(); var sigue = true; Pases.esperar(c, s, { sigue }, { }) { ya = SystemClock.elapsedRealtime() - t0 }
+                Thread.sleep(3000); val t1 = SystemClock.elapsedRealtime(); check(Pases.leido(c, m, x) == null)
+                val ok = esperar(60_000) { m.casa != null }; val fin = SystemClock.elapsedRealtime() - t1; sigue = false; Sincro.aLaVista = false
+                "vinculado a los ${ya - (t1 - t0)} ms, datos a los $fin ms" to (ok && s.nodo.vinculado && m.nodo.libro.asientos == p.nodo.libro.asientos)
+            }
         }
         if (args.getString("dejar") != "si") Datos.vinculos(c).toList().forEach { Datos.quitar(c, it) }
         decir(if (mal == 0) "TODO BIEN" else "FALLARON $mal"); finish(if (mal == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle())

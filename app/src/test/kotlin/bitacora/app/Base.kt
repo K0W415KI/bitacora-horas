@@ -36,6 +36,15 @@ object BovedaDePrueba : Boveda {
     override fun olvidar(id: String) { claves.remove(id) }
 }
 
+/** Ninguna prueba sale a internet. */
+object SinRed : Pases.Camino {
+    override fun escuchar(c: Context, canal: bitacora.enlace.CanalDelPase, ms: Long, seguir: () -> Boolean, recibir: (ByteArray) -> Boolean) = false
+    override fun mandar(c: Context, canal: bitacora.enlace.CanalDelPase, b: ByteArray) = false
+    override fun dejar(c: Context, v: Vinculo) = false
+    override fun leer(c: Context, v: Vinculo) = false
+    override fun hay(c: Context) = false
+}
+
 /**
  * Maneja la app tocando la pantalla. Después de cada toque revisa la regla de diseño: ninguna pantalla
  * tiene scroll, tampoco en un teléfono chico. Nombres y horas inventados.
@@ -50,6 +59,7 @@ abstract class Base {
 
     @Before fun preparar() {
         bitacora.ui.Kit.animaciones = false; Boveda.actual = BovedaDePrueba; Datos.olvidarTodo(ctx); son("08:00"); Sincro.aLaVista = false; Jornada.activa = ""; Candado.olvidar(ctx); Candado.ahora = { android.os.SystemClock.elapsedRealtime() }
+        Pases.camino = SinRed
         Version.fuente = object : Version.Fuente { override fun ultima(): String? = null; override fun bajar(version: String, destino: java.io.File, avance: (Int) -> Unit) = false }
         for (x in listOf("letra", "inicio")) ctx.getSharedPreferences(x, Context.MODE_PRIVATE).edit().clear().commit()
         ctx.getSharedPreferences("version", Context.MODE_PRIVATE).edit().clear().commit()

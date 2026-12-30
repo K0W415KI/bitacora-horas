@@ -20,11 +20,6 @@ class Pasos(private val a: MainActivity) {
 
     private fun lista(): List<Paso> {
         val v = v; val n = v.nodo; val trabaja = v.rol == Rol.ENVIA; val faltan = Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a)
-        if (v.mira) return listOf(
-            Paso("La app en los dos teléfonos", n.vinculado || v.p.getBoolean("instalada", false), "${v.socio} también necesita la app en su teléfono, con las horas ya cargadas.", "Instalar en el de ${v.socio}") { instalar() },
-            Paso("Vincular los dos", n.vinculado && !v.aMedias, if (v.aMedias) "Falta que ${v.socio} escanee tu código." else "Júntense con los dos teléfonos. En el suyo, ${v.socio} entra en Ajustes, «Quién puede ver», te suma y muestra su código.", if (v.aMedias) "Mostrar mi código" else "Vincular ahora") { vincular() },
-            Paso("Huella o PIN", Candado.activo(a) || Datos.marca(a, "sinCandado"), "Para que nadie más vea las horas si usa tu teléfono.", "Crear un PIN", "candado") { a.app.crearPin({ abrir() }) { abrir() } },
-        )
         return listOfNotNull(
             Paso("La app en los dos teléfonos", n.vinculado || v.p.getBoolean("instalada", false), "${v.otro} también necesita la app en su teléfono.", "Instalar en el de ${v.otro}") { instalar() },
             Paso("Vincular los dos", n.vinculado && !v.aMedias, if (v.aMedias) "Falta que ${v.otro} escanee tu código." else if (!trabaja && v.casa == null) "En su teléfono, ${v.otro} entra en Ajustes, «Más», «Cambio de teléfono»."
@@ -38,6 +33,7 @@ class Pasos(private val a: MainActivity) {
 
     /** [recien]: se acaba de crear, así que se saluda. */
     fun abrir(recien: Boolean = false) {
+        if (v.mira) { a.inicio(); return } // se vincula con un solo escaneo: no hay pasos
         val l = lista(); val sigue = l.firstOrNull { !it.hecho } ?: run { listo(); return }
         val col = a.hoja(if (recien) "Hola, ${v.yo}. Vamos de a un paso" else "Primeros pasos con ${v.socio}")
         l.forEachIndexed { i, x -> col.addView(renglon(i + 1, x, x === sigue).apply { layoutParams = k.ancho(if (i == 0) 16 else 8) }) }
@@ -56,7 +52,7 @@ class Pasos(private val a: MainActivity) {
         addView(k.texto(x.nombre, 17f, if (sigue) 700 else 400, if (sigue) Paleta.tinta else Paleta.suave, 0).apply { layoutParams = k.parte(12) })
     }
 
-    private fun vincular() { if (v.aMedias) a.alta.terminar() else if (v.mira || v.p.getBoolean("buzonVisto", false)) a.alta.vincular() else a.alta.buzon { v.p.edit().putBoolean("buzonVisto", true).apply(); a.alta.vincular() } }
+    private fun vincular() { if (v.aMedias) a.alta.terminar() else if (v.p.getBoolean("buzonVisto", false)) a.alta.vincular() else a.alta.buzon { v.p.edit().putBoolean("buzonVisto", true).apply(); a.alta.vincular() } }
 
     fun instalar(v: Vinculo = this.v, volver: () -> Unit = { abrir() }) {
         val col = a.hoja("La app en el teléfono de ${v.socio}", "Si están juntos, que apunte su cámara a este código.") { volver() }
@@ -70,7 +66,7 @@ class Pasos(private val a: MainActivity) {
 
     private fun listo() {
         if (v.p.getBoolean("pasosListos", false)) { a.aviso = ""; a.inicio(); return }
-        v.p.edit().putBoolean("pasosListos", true).apply(); if (v.mira) { a.aviso = ""; a.inicio(); return }; val trabaja = v.rol == Rol.ENVIA; val col = a.hoja("Ya está todo listo")
+        v.p.edit().putBoolean("pasosListos", true).apply(); val trabaja = v.rol == Rol.ENVIA; val col = a.hoja("Ya está todo listo")
         col.addView(k.tarjeta().apply {
             layoutParams = k.ancho(24)
             addView(k.texto(if (trabaja) "Cuando llegues, tocá la puerta. Cuando te vayas, también." else "${v.otro} anota sus horas y te llegan solas. A fin de mes ves cuánto pagar.", 18f, 500, arriba = 0))

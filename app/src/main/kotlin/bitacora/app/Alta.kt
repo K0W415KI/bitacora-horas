@@ -82,10 +82,33 @@ class Alta(private val a: MainActivity) {
         }
     }
 
-    /** Un familiar administra y acá solo se mira. */
-    private fun mirar(atras: () -> Unit) {
-        val yo = Datos.vinculos(a).firstOrNull()?.yo ?: ""; val quien = "Nombre de quien lleva las cuentas" to ""
-        pedirTextos(if (yo.isEmpty()) "¿Cómo se llaman?" else "¿Quién lleva las cuentas?", if (yo.isEmpty()) listOf("Tu nombre" to "", quien) else listOf(quien), atras) { t -> Datos.nuevo(a, Rol.RECIBE, if (yo.isEmpty()) t[0] else yo, t.last(), papel = MIRA); a.pasos.abrir(true) }
+    /** Un familiar administra y acá solo se mira: alcanza con escanear su código. Con [de], se vuelve a vincular ese. */
+    fun mirar(de: Vinculo? = null, error: String = "", volver: () -> Unit) {
+        val quien = de?.socio ?: "quien lleva las cuentas"
+        a.conCamara({
+            val col = a.hoja("Escaneá el código de $quien", if (error.isEmpty()) "En su teléfono está en Ajustes, «Quién puede ver»." else "", volver)
+            if (error.isNotEmpty()) col.addView(k.texto(error, 16f, 500, Paleta.rojo, 6))
+            val esc = Escaner(a) { leidoFamilia(it, de, volver) }; col.addView(esc, k.elastico(12)); a.alSalir = { esc.soltar() }
+            col.addView(k.boton("Volver", Estilo.TONAL) { volver() })
+        }, { sinCamara(volver) { mirar(de, volver = volver) } })
+    }
+    /** Se leyó un código para mirar. Los nombres vienen adentro: no hay nada que escribir. */
+    fun leidoFamilia(texto: String, de: Vinculo? = null, volver: () -> Unit = { a.inicio() }) {
+        val x = bitacora.enlace.Pase.de(texto)
+        if (x == null) {
+            val i = bitacora.enlace.Invitacion.de(texto)
+            mirar(de, if (i == null) "Ese código no es de esta app." else if (i.familia) "${i.nombre} tiene una versión anterior de la app. Que la actualice y muestre el código otra vez." else "Ese código es de quien trabaja o de quien paga para vincularse entre ellos. Hace falta el de «Quién puede ver».", volver); return
+        }
+        val miran = Datos.vinculos(a).filter { it.mira }; fun firma(m: Vinculo) = bitacora.enlace.Invitacion.de(m.nodo.estado.otro)?.firma
+        // El mismo código otra vez, el que se estaba por vincular, o uno que quedó sin terminar: no se crea otro.
+        val m = miran.find { firma(it)?.contentEquals(x.invitacion.firma) == true } ?: de?.takeIf { inicial(it.socio) == inicial(x.invitacion.nombre) } ?: miran.find { !it.nodo.vinculado && inicial(it.socio) == inicial(x.invitacion.nombre) }
+            ?: Datos.nuevo(a, Rol.RECIBE, Datos.vinculos(a).firstOrNull()?.yo ?: x.para, x.invitacion.nombre, papel = MIRA)
+        val mal = Pases.leido(a, m, x); if (mal != null) { mirar(de, mal, volver); return }
+        Datos.elegir(a, m); a.aviso = ""; a.inicio()
+    }
+    private fun sinCamara(volver: () -> Unit, otra: () -> Unit) {
+        val col = a.hoja("Hace falta la cámara", "Se usa solo para leer el código del otro teléfono. No guarda imágenes.", volver)
+        a.pie(col, k.boton("Dar permiso") { otra() }, k.boton("Abrir los ajustes del teléfono", Estilo.TONAL) { a.ajustesDelTelefono() })
     }
 
     // Quien paga
@@ -134,13 +157,11 @@ class Alta(private val a: MainActivity) {
     }
 
     /** Quien paga escanea primero y después muestra el suyo; quien trabaja, al revés. Es una sola vez, en persona. */
-    fun vincular(de: Vinculo? = null, volver: () -> Unit = { a.pasos.abrir() }) { con = de; salida = volver; if (quien.rol == Rol.ENVIA) mostrar() else escanear() }
-    /** Con qué vínculo se está: el que se mira o, al compartir con un familiar, el suyo. */
-    private var con: Vinculo? = null
-    private val quien: Vinculo get() = con?.takeIf { !it.borrado } ?: a.v
+    fun vincular(volver: () -> Unit = { a.pasos.abrir() }) { salida = volver; if (quien.rol == Rol.ENVIA) mostrar() else escanear() }
+    private val quien: Vinculo get() = a.v
     private var salida: () -> Unit = { a.inicio() }
     /** Quien paga ya escaneó, pero el otro teléfono todavía no leyó el suyo: se sigue desde ahí. */
-    fun terminar() { con = null; salida = { a.pasos.abrir() }; mostrar() }
+    fun terminar() { salida = { a.pasos.abrir() }; mostrar() }
 
     private fun mostrar() {
         val v = quien; val t = v.rol == Rol.ENVIA
@@ -153,22 +174,20 @@ class Alta(private val a: MainActivity) {
     private fun escanear(error: String = "") {
         val v = quien; val t = v.rol == Rol.ENVIA
         a.conCamara({
-            val col = a.hoja("Escaneá el código del teléfono de ${v.socio}", if (error.isEmpty() && v.mira) "Paso 1 de 2. En su teléfono está en Ajustes, «Quién puede ver»." else if (error.isEmpty() && !t) "Paso 1 de 2. Que toque «Vincular ahora» en su teléfono: aparece el código." else if (error.isEmpty()) "Paso 2 de 2. Ya casi está." else "") { if (t) mostrar() else salida() }
+            val col = a.hoja("Escaneá el código del teléfono de ${v.socio}", if (error.isEmpty() && !t) "Paso 1 de 2. Que toque «Vincular ahora» en su teléfono: aparece el código." else if (error.isEmpty()) "Paso 2 de 2. Ya casi está." else "") { if (t) mostrar() else salida() }
             if (error.isNotEmpty()) col.addView(k.texto(error, 16f, 500, Paleta.rojo, 6))
             val esc = Escaner(a) { leido(it) }; col.addView(esc, k.elastico(12)); a.alSalir = { esc.soltar() }
             col.addView(k.boton("Volver", Estilo.TONAL) { a.atras!!() })
-        }, {
-            val col = a.hoja("Hace falta la cámara", "Se usa solo para leer el código del otro teléfono. No guarda imágenes.") { salida() }
-            a.pie(col, k.boton("Dar permiso") { escanear() }, k.boton("Abrir los ajustes del teléfono", Estilo.TONAL) { a.ajustesDelTelefono() })
-        })
+        }, { sinCamara({ salida() }) { escanear() } })
     }
 
     /** Se leyó un código con la cámara. */
     fun leido(texto: String, seguro: Boolean = false) {
         val v = quien; val i = bitacora.enlace.Invitacion.de(texto)
+        if (bitacora.enlace.Pase.de(texto) != null) { escanear("Ese código es para que un familiar mire. Acá hace falta el de ${v.socio}."); return }
         // Con varias casas o personas es fácil escanear el código de otra: sus horas se mezclarían.
         if (i != null && i.rol != v.rol) {
-            Datos.todos(a).filter { it.rol == v.rol && it.papel == v.papel }.find { it !== v && bitacora.enlace.Invitacion.de(it.nodo.estado.otro)?.firma?.contentEquals(i.firma) == true }?.let { escanear("Ese código ya está vinculado con ${if (it.familia) it.socio else it.titulo}."); return }
+            Datos.todos(a).filter { it.rol == v.rol && !it.familia }.find { it !== v && bitacora.enlace.Invitacion.de(it.nodo.estado.otro)?.firma?.contentEquals(i.firma) == true }?.let { escanear("Ese código ya está vinculado con ${it.titulo}."); return }
             if (!seguro && inicial(i.nombre) != inicial(v.socio)) {
                 val col = a.hoja("¿Es el teléfono de ${v.socio}?", "El código dice «${i.nombre}». Si es de otra persona, no lo vincules acá: agregala aparte.") { escanear() }
                 a.pie(col, k.boton("Sí, es de ${v.socio}") { leido(texto, true) }, k.boton("No, escanear otro", Estilo.TONAL) { escanear() }, volver = false); return
@@ -177,8 +196,8 @@ class Alta(private val a: MainActivity) {
         val error = v.nodo.vincular(texto, v.yo)
         if (error != null) { escanear(error); return }
         // Dos casas de gente que se llama igual: queda el nombre que se escribió acá, que las distingue.
-        if (v.rol == Rol.ENVIA && !v.familia && i != null && v.apodo.isEmpty() && Datos.de(a, v.rol).any { it !== v && inicial(it.otro) == inicial(i.nombre) }) v.apodo = "Casa de ${v.otro}"
-        if (v.casa == null && i != null && !v.comparte) v.otro = i.nombre
+        if (v.rol == Rol.ENVIA && i != null && v.apodo.isEmpty() && Datos.de(a, v.rol).any { it !== v && inicial(it.otro) == inicial(i.nombre) }) v.apodo = "Casa de ${v.otro}"
+        if (v.casa == null && i != null) v.otro = i.nombre
         if (v.rol == Rol.RECIBE) { v.p.edit().putBoolean("aMedias", true).apply(); mostrar() } else unidos()
     }
 
@@ -187,10 +206,6 @@ class Alta(private val a: MainActivity) {
 
     private fun unidos() {
         val v = quien; v.p.edit().remove("aMedias").apply()
-        if (v.familia) {
-            if (v.comparte) a.familia.anotar(v)
-            a.pie(a.hoja("Listo, ya están vinculados", if (v.comparte) "${v.socio} ya puede ver los días, las horas y lo que se paga. Le llega solo, en un par de minutos." else "Lo que lleva ${v.socio} te llega solo, en un par de minutos."), k.boton("Seguir") { Sincro.ahora(a); if (v.comparte) a.familia.quienes() else a.pasos.abrir() }, volver = false); return
-        }
         val col = a.hoja("Listo, ya están vinculados", if (v.rol == Rol.ENVIA) "Lo que anotes le llega solo a ${v.otro}." else "${v.otro} anota sus horas y te llegan solas. Las horas las cambia ${v.otro}; vos podés preguntar y ajustar los valores.")
         val fondo = android.os.Build.VERSION.SDK_INT in 29..30 && v.rol == Rol.RECIBE
         if (Permisos.faltan(a).isNotEmpty() || Permisos.faltaFondo(a)) col.addView(k.tarjeta().apply {

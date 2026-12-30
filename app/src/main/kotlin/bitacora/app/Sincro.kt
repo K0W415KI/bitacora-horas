@@ -90,7 +90,7 @@ object Sincro {
                     if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(ap, v) }
                     if (v.rol == Rol.RECIBE && (v.nodo.pendiente || v.nodo.estado.recibido == antes && Tarea.seEspera(v))) Internet.probar(ap, v)
                 }
-                Tarea.programar(ap); Actualizador.revisar(ap)
+                Pases.revisar(ap); Tarea.programar(ap); Actualizador.revisar(ap)
             } catch (e: Exception) { }
         }
         // Aparte, para que no espere a los caminos.
@@ -108,7 +108,7 @@ object Sincro {
     fun seguir(c: Context) {
         val ap = c.applicationContext; if (!mirando.compareAndSet(false, true)) return
         thread(name = "seguir") {
-            try { cada(Datos.vinculos(ap).filter { it.nodo.vinculado }) { v -> if (v.mira || !(v.rol == Rol.RECIBE && Encuentro.porWifi(ap, v)) && v.nodo.usaBuzon) Buzones.leer(ap, v) } } catch (e: Exception) { } finally { mirando.set(false) }
+            try { Pases.revisar(ap); cada(Datos.vinculos(ap).filter { it.nodo.vinculado }) { v -> if (v.mira || !(v.rol == Rol.RECIBE && Encuentro.porWifi(ap, v)) && v.nodo.usaBuzon) Buzones.leer(ap, v) } } catch (e: Exception) { } finally { mirando.set(false) }
         }
     }
 }
