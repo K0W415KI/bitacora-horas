@@ -33,6 +33,7 @@ object Permisos {
     /** Los que hacen falta para que los datos pasen solos y todavía no están dados. */
     fun faltan(c: Context): List<String> {
         val l = LinkedHashSet<String>(); val recibe = Datos.de(c, Rol.RECIBE).isNotEmpty(); val envia = Datos.de(c, Rol.ENVIA).isNotEmpty()
+        if (!recibe && !envia && Datos.vinculos(c).isNotEmpty()) return emptyList() // quien solo mira no necesita ninguno
         if (Build.VERSION.SDK_INT >= 31) { l += Manifest.permission.BLUETOOTH_CONNECT; if (envia) l += Manifest.permission.BLUETOOTH_ADVERTISE; if (recibe) l += Manifest.permission.BLUETOOTH_SCAN }
         else if (recibe) l += Manifest.permission.ACCESS_FINE_LOCATION
         if (Build.VERSION.SDK_INT >= 33) l += Manifest.permission.POST_NOTIFICATIONS
@@ -183,18 +184,18 @@ class Tarea : JobService() {
 
         fun correr(c: Context) {
             val ahora = System.currentTimeMillis(); Escaneo.armar(c)
-            val l = Datos.vinculos(c).filter { it.nodo.vinculado }
+            val l = Datos.todos(c).filter { it.nodo.vinculado }
             Sincro.cada(l) { v ->
                 val recibe = v.rol == Rol.RECIBE; val espera = recibe && seEspera(v)
-                if (recibe) Encuentro.porWifi(c, v)
+                if (recibe && !v.familia) Encuentro.porWifi(c, v)
                 // El buzón se lee seguido solo cuando se espera algo; si no, cada hora, y cada tres quien trabaja.
                 if (ahora - v.p.getLong("buzonT", 0) > (if (espera) 14 else if (recibe) 55 else 175) * 60_000L) { v.p.edit().putLong("buzonT", ahora).apply(); Buzones.leer(c, v) }
-                if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(c, v)
+                if (v.debe && Jornada.activa != v.id) Buzones.dejar(c, v)
             }
             if (l.any { it.rol == Rol.RECIBE } ) Red.refrescar()
             Actualizador.revisar(c); Version.revisar(c)
             // Lo directo va al final porque puede esperar su turno hasta tres minutos.
-            l.firstOrNull { it.rol == Rol.RECIBE && seEspera(it) && ahora - it.nodo.estado.recibido > 60 * 60_000L && ahora - it.p.getLong("directoT", 0) > 55 * 60_000L }
+            l.firstOrNull { it.rol == Rol.RECIBE && !it.familia && seEspera(it) && ahora - it.nodo.estado.recibido > 60 * 60_000L && ahora - it.p.getLong("directoT", 0) > 55 * 60_000L }
                 ?.let { it.p.edit().putLong("directoT", ahora).apply(); Internet.probar(c, it) }
         }
     }

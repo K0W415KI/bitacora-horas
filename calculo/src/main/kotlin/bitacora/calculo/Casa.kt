@@ -45,6 +45,8 @@ data class Casa(
     /** Horas habituales por día de la semana, de 1 (lunes) a 7 (domingo). */
     val habituales: Map<Int, Double> = emptyMap(), val llegada: String = "08:00",
     val veMonto: Boolean = true,
+    /** Con quiénes de su familia comparte quien paga. Va dicho para que quien trabaja lo sepa. */
+    val familia: List<String> = emptyList(),
     val wifi: Boolean = true, val bluetooth: Boolean = true, val directo: Boolean = true, val buzon: Boolean = true,
     val autoValor: Boolean = true, val autoFeriados: Boolean = true, val salto: Double = 8.0,
     /** Mejor mes del semestre cargado a mano, para cuando la app empezó a usarse después. */
@@ -93,7 +95,7 @@ data class Casa(
         .put("c1", wifi).put("c2", bluetooth).put("c3", directo).put("c4", buzon).put("av", autoValor).put("af", autoFeriados).put("sa", salto)
         .put("mm", mejorMes).put("co", confirmado).put("pr", mapa(preguntas) { it }).put("vi", mapa(vistos) { it })
         .put("ci", mapa(cierres) { c -> JSONObject().put("f", c.fecha).put("l", mapa(c.llevado) { it }).put("x", JSONArray(c.l.run { listOf(horas, basico, recargo, extra, pctAntiguedad, antiguedad, viaticos, unica, total) })) })
-        .put("hi", JSONArray(historial))
+        .put("hi", JSONArray(historial)).put("fa", JSONArray(familia))
 
     companion object {
         private fun <T> mapa(m: Map<String, T>, f: (T) -> Any): JSONObject = JSONObject().also { j -> m.forEach { (k, x) -> j.put(k, f(x)) } }
@@ -110,7 +112,7 @@ data class Casa(
                         getDouble("rf"), getDouble("rd"), getDouble("x"), getDouble("t"), getBoolean("b"), getDouble("pf"), getDouble("pe"), getDouble("s"))
                 } }.also { require(it.isNotEmpty()) },
                 j.leer("un") { getDouble(it) }, j.leer("fe") { k -> getJSONArray(k).let { Feriado(it.getString(0), it.getString(1), it.getBoolean(2)) } },
-                j.leer("ha") { getDouble(it) }.mapKeys { it.key.toInt() }, j.getString("ll"), j.getBoolean("vmo"),
+                j.leer("ha") { getDouble(it) }.mapKeys { it.key.toInt() }, j.getString("ll"), j.getBoolean("vmo"), j.optJSONArray("fa")?.let { f -> (0 until f.length()).map { f.getString(it) } } ?: emptyList(),
                 j.getBoolean("c1"), j.getBoolean("c2"), j.getBoolean("c3"), j.getBoolean("c4"), j.getBoolean("av"), j.getBoolean("af"), j.getDouble("sa"),
                 j.getDouble("mm"), j.getString("co"), j.leer("pr") { getInt(it) }, j.leer("vi") { getInt(it) },
                 j.leer("ci") { k -> getJSONObject(k).let { c -> val x = c.getJSONArray("x"); fun d(i: Int) = x.getDouble(i)

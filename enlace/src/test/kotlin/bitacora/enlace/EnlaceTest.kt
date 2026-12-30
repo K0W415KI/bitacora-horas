@@ -119,6 +119,20 @@ class EnlaceTest {
         p.casa = p.casa!!.con { copy(buzon = false) }; pasar(p, t); assertFalse(t.usaBuzon)
     }
 
+    @Test fun `un familiar recibe la copia y nada de lo que mande cambia algo`() {
+        val p = nodo(Rol.RECIBE, casa = casaNueva()); fun fam(r: Rol) = Nodo(r, Estado(), Libro(), null, FirmanteDePrueba(), Secretos.nuevos(), familia = true)
+        val s = fam(Rol.ENVIA); s.casa = p.casa; s.anotar { anotarDia("2026-12-02", "08:00", "12:00", hoy, "09:00", 1) }; val m = fam(Rol.RECIBE)
+        assertNull(m.vincular(s.invitacion("Pablo").texto(), "Eva")); assertNull(s.vincular(m.invitacion("Eva").texto(), "Pablo")); assertTrue(s.pendiente); assertFalse(m.pendiente)
+        assertEquals(listOf("2026-12-02"), pasar(s, m)!!.fechas); assertEquals(p.casa, m.casa); pasar(m, s); assertFalse(s.pendiente)
+        // Una copia modificada en el teléfono de quien mira no vuelve.
+        m.casa = m.casa!!.con { copy(nombre = "Otra") }; m.anotar { anotarDia("2026-12-03", "08:00", "20:00", hoy, "09:00", 2) }; val antes = s.casa; assertFalse(pasar(m, s)!!.hay); assertEquals(antes, s.casa); assertEquals(1, s.libro.asientos.size)
+        // Los códigos de familia y los de trabajo no se mezclan.
+        val t = nodo(Rol.ENVIA); assertNotNull(m.vincular(t.invitacion("Ana").texto(), "Eva")); assertNotNull(p.vincular(s.invitacion("Pablo").texto(), "Pablo"))
+        // Al vincular de nuevo se empieza con una copia limpia.
+        val s2 = fam(Rol.ENVIA); s2.casa = p.casa!!.copy(v = 1); s2.anotar { anotarDia("2026-12-09", "08:00", "12:00", hoy, "09:00", 1) }; assertNull(m.vincular(s2.invitacion("Pablo").texto(), "Eva")); assertNull(s2.vincular(m.invitacion("Eva").texto(), "Pablo"))
+        assertFalse(pasar(s2, m)!!.conflicto); assertEquals(listOf("2026-12-09"), m.libro.dias().map { it.fecha })
+    }
+
     @Test fun `pasar con la camara en cualquier orden`() {
         val b = ByteArray(2500).also { Random(1).nextBytes(it) }; val l = Cuadros.partir(b); assertTrue(l.size in 5..12 && l.all { it.length < 460 })
         val j = Cuadros.Junta(); assertNull(j.sumar("cualquier cosa")); val mezcla = (l + l).shuffled(Random(2)); var r: ByteArray? = null

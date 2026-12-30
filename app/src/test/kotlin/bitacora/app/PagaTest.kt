@@ -72,8 +72,8 @@ class PagaTest : Base() {
         tocar("Días habituales", "Martes", "4", ",", "5", "Guardar"); assertEquals(4.5, p.casa!!.habituales[2]!!, 0.0); tocar("Hora de llegada", "+ 5 min", "Guardar"); assertEquals("08:05", p.casa!!.llegada); tocar("Volver")
         tocar("Feriados", "enero"); hay("Año Nuevo"); tocar("diciembre", "Navidad", "Es un puente"); assertTrue(p.casa!!.feriados["2026-12-25"]!!.puente); tocar("Navidad", "Quitar"); assertFalse("2026-12-25" in p.casa!!.feriados); tocar("Volver")
         tocar("Más", "Cómo pasan", "2. Bluetooth", "Servidores"); hay("nos.lol", "De repuesto: relay.damus.io"); tocar("Agregar uno"); escribir("relay.ejemplo.com"); tocar("Seguir"); hay("En uso: relay.ejemplo.com"); tocar("Quitar uno", "nos.lol"); noHay("nos.lol"); tocar("Volver", "Volver", "Volver"); assertFalse(p.casa!!.bluetooth); assertTrue("los caminos no son parte de la cuenta", p.casa!!.historial.none { "Bluetooth" in it })
-        tocar("Cómo se calcula", "Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Antigüedad", "Volver", "Volver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
-        tocar("Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Escala y feriados", "Volver", "Nombres"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
+        tocar("Cómo se calcula", "Redondeo", "Minuto exacto", "Volver", "Aguinaldo y sumas", "Suma por única vez", "9", "0", "0", "Guardar"); assertEquals(900.0, p.casa!!.unicas["2026-12"]!!, 0.0); tocar("Volver", "Feriado y enfermedad", "Volver", "Antigüedad", "Volver", "Volver", "Quién puede ver", "Qué ve Ana"); assertFalse(p.casa!!.veMonto)
+        tocar("Volver", "Más", "Historial"); hay("Ana ve solo las horas."); tocar("Anteriores", "Volver", "Escala y feriados", "Volver", "Nombres"); escribir("Ana", "Pablo", "Lo de Pablo"); tocar("Seguir"); hay("Lo de Pablo")
         pasar(p, t); abrir(t); noHay("$"); hay("Diciembre, hasta hoy"); tocar("Ajustes", "Buzón", "Dejar de usar el buzón"); assertFalse(t.nodo.usaBuzon); tocar("Más", "Cambio", "Volver", "Volver", "Recordar la salida"); hay("sí")
     }
 
@@ -213,7 +213,7 @@ class PagaTest : Base() {
     @Test fun `la app dice su version, busca una nueva y confirma cuando se actualizo`() {
         val (t, p) = par(); val esta = Version.actual(ctx)
         for ((v, quien) in listOf(t to "Pablo", p to "Ana")) {
-            abrir(v); tocar("Ajustes", "La app"); hay("Bitácora de horas $esta", "Permisos", "Avisos", "Privacidad", "Buscar una versión nueva"); tocar("Privacidad"); hay("Solo los ven vos y la persona"); tocar("Volver", "Volver"); hay("La app\n$esta"); tocar("Volver")
+            abrir(v); tocar("Ajustes", "La app"); hay("Bitácora de horas $esta", "Permisos", "Avisos", "Privacidad", "Buscar una versión nueva"); tocar("Privacidad"); hay("Solo los ven vos, la persona con la que te vinculaste y la familia"); tocar("Volver", "Volver"); hay("La app\n$esta"); tocar("Volver")
         }
         ctx.getSharedPreferences("version", 0).edit().putString("nueva", "99.0").commit(); abrir(t); tocar("Ajustes"); hay("hay nueva"); tocar("La app"); hay("Ya salió la versión 99.0."); tocar("Actualizar"); hay("Hay una versión nueva"); tocar("Volver"); hay("La app")
         assertNull(Version.recienActualizada(ctx)); ctx.getSharedPreferences("version", 0).edit().putString("vista", "0.1").putString("nueva", esta).commit()

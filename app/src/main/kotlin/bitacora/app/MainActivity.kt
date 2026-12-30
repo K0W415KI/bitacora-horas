@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     val app by lazy { LaApp(this) }
     val inicio by lazy { Inicio(this) }
     val historia by lazy { Historia(this) }
+    val familia by lazy { Familia(this) }
     val pasos by lazy { Pasos(this) }
 
     /** Lo último que se hizo. Dura dos minutos y es de una casa sola: después vuelve a verse cómo está todo. */
@@ -191,7 +192,7 @@ class MainActivity : Activity() {
     fun faltaVersion(): Falta? = Version.disponible(this)?.let { Falta("Hay una versión nueva", "Ver") { versionNueva() } }
 
     /** Con varias casas se ve una por vez: acá se avisa si en otra quedó algo por contestar o revisar. */
-    fun faltaEnOtra(): Falta? = Datos.vinculos(this).firstOrNull { x -> x !== v && if (x.rol == Rol.ENVIA) x.cuaderno.abiertos(Reloj.hoy()).isNotEmpty() || x.cuentas?.sinContestar(x.nodo.estado.respuestas)?.isNotEmpty() == true else x.nodo.estado.conflicto || Actualizador.novedad(x) != null || x.cuentas?.let { it.porRevisar().isNotEmpty() || it.sinCerrar(Reloj.mes()) != null } == true }
+    fun faltaEnOtra(): Falta? = Datos.vinculos(this).firstOrNull { x -> x !== v && !x.mira && if (x.rol == Rol.ENVIA) x.cuaderno.abiertos(Reloj.hoy()).isNotEmpty() || x.cuentas?.sinContestar(x.nodo.estado.respuestas)?.isNotEmpty() == true else x.nodo.estado.conflicto || Actualizador.novedad(x) != null || x.cuentas?.let { it.porRevisar().isNotEmpty() || it.sinCerrar(Reloj.mes()) != null } == true }
         ?.let { x -> Falta(if (x.rol == Rol.ENVIA) "Falta algo en ${x.titulo}" else "Falta revisar algo de ${x.titulo}", "Ver") { ver(x); inicio() } }
 
     /** El mes que se estaba mirando en el calendario. Si era uno anterior, al terminar se vuelve ahí y no a Hoy. */
@@ -212,14 +213,14 @@ class MainActivity : Activity() {
 
     /** La lista de casas y personas, para pasar de una a otra. Con [rol], solo las de ese papel, y se agrega de ese mismo. */
     fun elegir(desde: Int = 0, rol: Rol? = null, volver: () -> Unit = { inicio() }) {
-        val l = if (rol == null) Datos.vinculos(this) else Datos.de(this, rol); val solo = rol ?: l.map { it.rol }.distinct().singleOrNull()
-        val col = hoja(if (rol == Rol.ENVIA) "Mis casas" else if (rol == Rol.RECIBE) "A quiénes les pago" else if (l.size > 1) "¿Cuál querés ver?" else if (solo == Rol.ENVIA) "Tu casa" else "A quién le pagás", volver = volver); val mes = Reloj.mes()
+        val l = if (rol == null) Datos.vinculos(this) else Datos.de(this, rol); val miro = l.any { it.mira }; val solo = rol ?: if (miro) null else l.map { it.rol }.distinct().singleOrNull()
+        val col = hoja(if (rol == Rol.ENVIA) "Mis casas" else if (rol == Rol.RECIBE) "A quiénes les pago" else if (l.size > 1) "¿Cuál querés ver?" else if (miro) "Lo que ves" else if (solo == Rol.ENVIA) "Tu casa" else "A quién le pagás", volver = volver); val mes = Reloj.mes()
         l.drop(desde).take(5).forEachIndexed { i, x ->
             val valor = if (x.rol == Rol.RECIBE) x.cuentas?.let { Textos.plata(it.total(mes)) } ?: "" else Textos.horas(x.horasDelMes(mes))
             col.addView(k.renglon(k.texto(x.titulo, 17f, 600, arriba = 0).apply { setSingleLine(); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) },
-                if (solo != null) "" else if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(24) })
+                if (solo != null) "" else if (x.mira) "lo lleva ${x.socio}" else if (x.rol == Rol.RECIBE) "le pago" else "trabajo", valor) { ver(x); aviso = ""; inicio() }.apply { minimumHeight = k.dp(56); if (i == 0) layoutParams = k.ancho(24) })
         }
-        val pago = l.filter { it.rol == Rol.RECIBE }
+        val pago = l.filter { it.rol == Rol.RECIBE && !it.mira }
         if (pago.size > 1) col.addView(k.dato("Entre todas las personas", Textos.plata(pago.sumOf { it.cuentas?.total(mes) ?: 0.0 }), true))
         val mas = l.size > 5
         val agregar = k.boton(if (mas) "Agregar" else if (solo == Rol.ENVIA) "Agregar otra casa" else if (solo == Rol.RECIBE) "Agregar otra persona" else "Agregar otra", if (l.size == 1) Estilo.PRINCIPAL else Estilo.TONAL) { val aca = { elegir(desde, rol, volver) }; if (solo == null) alta.agregar(aca) else alta.nombres(solo, atras = aca) }

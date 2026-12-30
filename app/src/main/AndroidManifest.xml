@@ -36,6 +36,7 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/sin_copia"
         android:icon="@drawable/ic_app"
+        android:networkSecurityConfig="@xml/red"
         android:label="Bitácora de horas"
         android:theme="@style/Tema"
         tools:ignore="HardcodedText,MissingApplicationIcon,UnusedAttribute">

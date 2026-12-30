@@ -50,8 +50,18 @@ object Reloj {
 /** «lunes 2», o «lunes 2 de noviembre» si no es de este mes: sin eso parece otro día. */
 fun dicho(f: String, titulo: Boolean = false): String = (if (titulo) bitacora.calculo.Textos.largo(f) else bitacora.calculo.Textos.bajo(f)) + if (f.take(7) == Reloj.mes()) "" else " de ${bitacora.calculo.Textos.mes(f)}"
 
+/** Este teléfono paga y le comparte a un familiar. No es una casa ni una persona: no aparece en las listas. */
+const val COMPARTE = "COMPARTE"
+/** Este teléfono solo mira lo que administra un familiar. */
+const val MIRA = "MIRA"
+
 /** Una casa (si acá se anotan horas) o una persona (si acá se paga): su libro, su configuración y sus claves. */
-class Vinculo(private val c: Context, val id: String, val rol: Rol, private val dir: File) {
+class Vinculo(private val c: Context, val id: String, val rol: Rol, private val dir: File, val papel: String = "") {
+    val comparte: Boolean get() = papel == COMPARTE
+    val mira: Boolean get() = papel == MIRA
+    val familia: Boolean get() = papel.isNotEmpty()
+    /** De quién es el otro teléfono. Para quien mira no es quien trabaja, sino quien administra. */
+    val socio: String get() = if (mira) p.getString("otro", "") ?: "" else otro
     val p: SharedPreferences = c.getSharedPreferences("v-$id", Context.MODE_PRIVATE)
     private fun archivo(n: String) = File(dir, n)
     /** Se dejó de usar: un camino que estaba a medio recibir ya no tiene dónde guardar. */
@@ -66,7 +76,7 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
         get() = p.getString("yo", "") ?: ""
         set(v) = p.edit().putString("yo", v.trim()).apply()
     var otro: String
-        get() = nodo.casa?.let { if (rol == Rol.ENVIA) it.paga else it.trabaja } ?: p.getString("otro", "") ?: ""
+        get() = nodo.casa?.takeIf { !comparte }?.let { if (rol == Rol.ENVIA) it.paga else it.trabaja } ?: p.getString("otro", "") ?: ""
         set(v) = p.edit().putString("otro", v.trim()).apply()
     /** Cómo le dice a esta casa quien trabaja. No viaja al otro teléfono. */
     var apodo: String
@@ -85,7 +95,7 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
         // Un teléfono nuevo puede traer los archivos del viejo, pero nunca sus claves. Las horas quedan; hay que vincularlos otra vez.
         var perdidas = false
         val secretos = archivo("claves.bin").takeIf { it.exists() }?.let { try { Secretos.de(String(Boveda.actual.abrir(it.readBytes()))) } catch (e: javax.crypto.BadPaddingException) { perdidas = true; null } } ?: Secretos.nuevos().also { escribir("claves.bin", Boveda.actual.cerrar(it.json().toByteArray())) }
-        Nodo(rol, json("estado.json")?.let { Estado.de(it) }?.let { if (perdidas) Estado(salida = it.salida, buzonMio = it.buzonMio, respuestas = it.respuestas, respuestasV = it.respuestasV) else it } ?: Estado(), libro, json("casa.json")?.let { Casa.de(it) }, Boveda.actual.firmante(id), secretos) { guardar(it) }.also { if (perdidas) guardar(it) }
+        Nodo(rol, json("estado.json")?.let { Estado.de(it) }?.let { if (perdidas) Estado(salida = it.salida, buzonMio = it.buzonMio, respuestas = it.respuestas, respuestasV = it.respuestasV) else it } ?: Estado(), libro, json("casa.json")?.let { Casa.de(it) }, Boveda.actual.firmante(id), secretos, familia) { guardar(it) }.also { if (perdidas) guardar(it) }
     }
 
     /** Los datos para el recibo: solo en el teléfono de quien paga, cifrados y fuera de lo que se envía. */
@@ -106,17 +116,29 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
         cuadernoDe?.takeIf { it.libro === nodo.libro } ?: Cuaderno(nodo.libro, { Reloj.cambiado(c) }) { guardar(nodo); Sincro.cambio(c, this) }.also { cuadernoDe = it }
     }
 
-    /** Quien paga cambia la configuración. */
-    fun configurar(f: (Casa) -> Casa) { synchronized(nodo) { nodo.casa = nodo.casa?.let(f); guardar(nodo) }; Sincro.cambio(c, this) }
+    /** Lo que se comparte es una copia de lo que tiene quien paga: se pone al día antes de mandarla. */
+    fun alDia() {
+        if (!comparte || borrado) return
+        val de = Datos.conId(c, p.getString("de", "")) ?: return; val (l, k) = synchronized(de.nodo) { de.nodo.libro.asientos.toList() to de.nodo.casa }; val buzon = de.nodo.usaBuzon // si uno de los dos lo apagó, tampoco se usa para esto
+        synchronized(nodo) { if (nodo.libro.asientos.size == l.size && nodo.casa?.v == k?.v && nodo.estado.buzonMio == buzon) return; nodo.libro = Libro(l); nodo.casa = k?.copy(historial = emptyList()); nodo.cambiar { it.copy(buzonMio = buzon) } }
+    }
+    /** Hay algo que el otro teléfono todavía no confirmó. */
+    val debe: Boolean get() { alDia(); return nodo.pendiente }
+
+    /** Quien paga cambia la configuración. Quien solo mira, no. */
+    fun configurar(f: (Casa) -> Casa) {
+        if (familia) return
+        synchronized(nodo) { nodo.casa = nodo.casa?.let(f); guardar(nodo) }; Sincro.cambio(c, this)
+    }
 
     val casa: Casa? get() = nodo.casa
     val cuentas: Cuentas? get() = nodo.casa?.let { Cuentas(it, nodo.libro) }
     fun redondeo(mes: String): Redondeo = nodo.casa?.reglasDe(mes)?.redondeo ?: Redondeo.CERCANA
     fun horasDelMes(mes: String): Double = nodo.libro.dias().filter { it.fecha.startsWith(mes) }.let { l -> val r = redondeo(mes); l.sumOf { Calculo.horasDia(it, r) } }
-    val trabajando: Boolean get() = rol == Rol.ENVIA && Calculo.run { nodo.libro.vigente(Reloj.hoy())?.let { !completo(it) } ?: false }
+    val trabajando: Boolean get() = rol == Rol.ENVIA && !familia && Calculo.run { nodo.libro.vigente(Reloj.hoy())?.let { !completo(it) } ?: false }
 
     /** Está adentro ahora: llegó hoy, o anoche y todavía no se fue. */
-    val adentro: Boolean get() = trabajando || rol == Rol.ENVIA && cuaderno.deAnoche(Reloj.hoy(), Reloj.hora()) != null
+    val adentro: Boolean get() = trabajando || rol == Rol.ENVIA && !familia && cuaderno.deAnoche(Reloj.hoy(), Reloj.hora()) != null
     /** Si pasó mucho más que una jornada desde que llegó: puede que se haya olvidado de marcar la salida. */
     fun demasiado(entra: String): Boolean = (Reloj.minutos() - Calculo.minutos(entra)).let { if (trabajando) it else it + 1440 } > duracionHabitual() + 120
 
@@ -137,23 +159,28 @@ object Datos {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("bitacora", Context.MODE_PRIVATE)
     private fun raiz(c: Context) = File(c.applicationContext.filesDir, "v")
 
-    @Synchronized fun vinculos(c: Context): List<Vinculo> = if (soloDe != null && soloDe !== c.applicationContext) emptyList() else lista ?: run {
+    /** Las casas y personas de este teléfono, sin los vínculos con los que se comparte. */
+    fun vinculos(c: Context): List<Vinculo> = todos(c).filter { !it.comparte }
+    /** Con quiénes de la familia se comparte lo de [v]. */
+    fun compartidos(c: Context, v: Vinculo): List<Vinculo> = todos(c).filter { it.comparte && it.p.getString("de", "") == v.id }
+    @Synchronized fun todos(c: Context): List<Vinculo> = if (soloDe != null && soloDe !== c.applicationContext) emptyList() else (lista ?: run {
         val ap = c.applicationContext; val l = ArrayList<Vinculo>()
-        (p(ap).getString("ids", "") ?: "").split(' ').filter { it.isNotEmpty() }.forEach { x -> val (id, r) = x.split(':'); l += Vinculo(ap, id, Rol.valueOf(r), File(raiz(ap), id)) }
+        (p(ap).getString("ids", "") ?: "").split(' ').filter { it.isNotEmpty() }.forEach { x -> val t = x.split(':'); l += Vinculo(ap, t[0], Rol.valueOf(t[1]), File(raiz(ap), t[0]), t.getOrElse(2) { "" }) }
         lista = l; migrar(ap); l
-    }
-    fun de(c: Context, r: Rol): List<Vinculo> = vinculos(c).filter { it.rol == r }
+    }).toList()
+    /** Los de un papel. Quien solo mira no trabaja ni paga. */
+    fun de(c: Context, r: Rol): List<Vinculo> = vinculos(c).filter { it.rol == r && !it.mira }
     fun conId(c: Context, id: String?): Vinculo? = vinculos(c).find { it.id == id }
 
-    @Synchronized fun nuevo(c: Context, r: Rol, yo: String, otro: String, casa: Casa? = null): Vinculo {
-        vinculos(c); val ap = c.applicationContext; val id = java.util.UUID.randomUUID().toString().take(8)
-        val v = Vinculo(ap, id, r, File(raiz(ap), id).apply { mkdirs() }); v.yo = yo; v.otro = otro
+    @Synchronized fun nuevo(c: Context, r: Rol, yo: String, otro: String, casa: Casa? = null, papel: String = "", de: Vinculo? = null): Vinculo {
+        todos(c); val ap = c.applicationContext; val id = java.util.UUID.randomUUID().toString().take(8)
+        val v = Vinculo(ap, id, r, File(raiz(ap), id).apply { mkdirs() }, papel); if (de != null) v.p.edit().putString("de", de.id).apply(); v.yo = yo; v.otro = otro
         if (casa != null) v.nodo.casa = casa
         v.nodo.cambiar { it }
-        lista!! += v; anotar(ap); elegir(c, v); return v
+        lista!! += v; anotar(ap); if (!v.comparte) elegir(c, v); return v
     }
-    private fun anotar(c: Context) = p(c).edit().putString("ids", lista!!.joinToString(" ") { "${it.id}:${it.rol.name}" }).apply()
-    @Synchronized fun quitar(c: Context, v: Vinculo) { vinculos(c); lista!!.remove(v); anotar(c); Jornada.soltar(v); v.borrar() }
+    private fun anotar(c: Context) = p(c).edit().putString("ids", lista!!.joinToString(" ") { "${it.id}:${it.rol.name}" + if (it.papel.isEmpty()) "" else ":${it.papel}" }).apply()
+    @Synchronized fun quitar(c: Context, v: Vinculo) { compartidos(c, v).forEach { lista!!.remove(it); it.borrar() }; todos(c); lista!!.remove(v); anotar(c); Jornada.soltar(v); v.borrar() }
 
     /** El vínculo que se está mirando. */
     fun elegido(c: Context): Vinculo? = conId(c, p(c).getString("elegido", null)) ?: vinculos(c).firstOrNull()

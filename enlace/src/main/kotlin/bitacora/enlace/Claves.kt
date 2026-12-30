@@ -88,11 +88,13 @@ class Secretos(val abrir: ByteArray, val abrirPublica: ByteArray, val buzon: Big
  * [responde]: huella del código que este teléfono ya escaneó. Quien paga escanea primero y contesta
  * con el suyo; así quien trabaja comprueba que el segundo código es respuesta al que mostró.
  */
-class Invitacion(val rol: Rol, val firma: ByteArray, val cifrado: ByteArray, val buzon: ByteArray, val azar: ByteArray, val nombre: String, val copia: Boolean, val responde: ByteArray?) {
+class Invitacion(val rol: Rol, val firma: ByteArray, val cifrado: ByteArray, val buzon: ByteArray, val azar: ByteArray, val nombre: String, val copia: Boolean, val responde: ByteArray?,
+    /** Es para que un familiar mire, no para anotar ni pagar. */
+    val familia: Boolean = false) {
     fun texto(): String = PREFIJO + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes())
     private fun bytes(): ByteArray {
         val n = nombre.toByteArray()
-        return ByteBuffer.allocate(1 + 64 + 32 + 32 + 16 + 8 + n.size).put(((if (rol == Rol.RECIBE) 1 else 0) or (if (copia) 2 else 0) or (if (responde != null) 4 else 0)).toByte())
+        return ByteBuffer.allocate(1 + 64 + 32 + 32 + 16 + 8 + n.size).put(((if (rol == Rol.RECIBE) 1 else 0) or (if (copia) 2 else 0) or (if (responde != null) 4 else 0) or (if (familia) 8 else 0)).toByte())
             .put(firma).put(cifrado).put(buzon).put(azar).put(responde ?: ByteArray(8)).put(n).array()
     }
     val huella: ByteArray get() = Bip340.sha256(bytes()).copyOf(8)
@@ -105,11 +107,11 @@ class Invitacion(val rol: Rol, val firma: ByteArray, val cifrado: ByteArray, val
             val d = try { Base64.getUrlDecoder().decode(t.removePrefix(PREFIJO)) } catch (e: IllegalArgumentException) { return null }
             if (d.size !in 154..300) return null
             val b = ByteBuffer.wrap(d); fun leer(n: Int) = ByteArray(n).also { b.get(it) }
-            val f = b.get().toInt(); if (f !in 0..7) return null
+            val f = b.get().toInt(); if (f !in 0..15) return null
             val i = Invitacion(if (f and 1 == 1) Rol.RECIBE else Rol.ENVIA, leer(64), leer(32), leer(32), leer(16), "", f and 2 != 0, leer(8).takeIf { f and 4 != 0 })
             val nombre = String(leer(b.remaining())).filter { !it.isISOControl() }.trim().take(24)
             if (nombre.isEmpty() || !P256.enLaCurva(i.firma)) return null
-            return Invitacion(i.rol, i.firma, i.cifrado, i.buzon, i.azar, nombre, i.copia, i.responde)
+            return Invitacion(i.rol, i.firma, i.cifrado, i.buzon, i.azar, nombre, i.copia, i.responde, f and 8 != 0)
         }
     }
 }

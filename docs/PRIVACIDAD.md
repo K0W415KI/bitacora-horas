@@ -5,8 +5,8 @@ Falta que la revise un abogado y completar el nombre y el contacto de quien publ
 ## En pocas palabras
 
 - La app no tiene cuentas, ni servidor propio, ni publicidad, ni estadísticas de uso. Quien la publica no recibe ningún dato.
-- Los días, las horas y los montos quedan en los dos teléfonos vinculados: el de quien trabaja y el de quien paga.
-- Entre los dos viajan firmados y cifrados de punta a punta. Nadie más los puede leer.
+- Los días, las horas y los montos quedan en los dos teléfonos vinculados: el de quien trabaja y el de quien paga. Si quien paga lo comparte con alguien de su familia, también queda una copia en ese teléfono.
+- Entre los teléfonos viajan firmados y cifrados de punta a punta. Nadie más los puede leer.
 
 ## Qué guarda la app en el teléfono
 
@@ -18,6 +18,12 @@ Los nombres que escriben las personas, los días y horas anotados, el valor de l
 2. **Internet, directo:** de un teléfono al otro. Para saber con qué dirección sale a internet, el teléfono consulta un servidor público (STUN) de Cloudflare o de Google, que ve esa dirección.
 3. **Buzón cifrado, solo si las dos personas lo aceptan:** el paquete cerrado se deja en servidores públicos de terceros hasta que el otro teléfono lo recoge. Al inicio son nos.lol, relay.primal.net, nostr.mom, offchain.pub y relay.snort.social; la lista se puede ver y cambiar en Ajustes. **No ven** nombres, horas ni montos. **Sí ven** que hubo un envío, cuándo, de qué tamaño, desde qué dirección de internet y una clave de destino sin nombre. La app pide que cada paquete venza a los 60 días; los servidores no están obligados a cumplirlo. Se puede apagar cuando se quiera.
 4. **Código en pantalla:** de una cámara a una pantalla, sin ninguna red.
+
+## Compartir con la familia
+
+Quien paga puede sumar hasta tres personas de su familia, cada una con su propio código y sus propias claves. Ven los días, las horas y lo que se paga, y no pueden cambiar nada. No reciben los datos del recibo de sueldo (CUIT, CUIL, domicilio, ART) ni el historial de cambios.
+
+Quien trabaja se entera: recibe un aviso y ve los nombres en su app. La copia va por el buzón cifrado, y solo si quien trabaja y quien paga lo tienen encendido. Al dejar de compartir no se manda nada más; lo que ya se recibió queda en el teléfono de esa persona hasta que lo borre.
 
 ## Qué consulta en internet
 

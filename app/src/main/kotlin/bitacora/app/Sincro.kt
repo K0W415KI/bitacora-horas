@@ -22,15 +22,18 @@ object Sincro {
     private fun pintar() { Handler(Looper.getMainLooper()).post { alCambiar?.invoke() } }
 
     /** El mensaje para el otro teléfono, sin cerrar. */
-    fun mensaje(c: Context, v: Vinculo): ByteArray = v.nodo.armar(Reloj.hoy(), Red.dirs(), Servidores.enUso(c))
+    fun mensaje(c: Context, v: Vinculo): ByteArray = v.nodo.armar(Reloj.hoy(), if (v.familia) emptyList() else Red.dirs(), Servidores.enUso(c))
 
     /** Llegó algo por un camino, ya abierto. Devuelve las novedades, o null si no servía. */
     fun llego(c: Context, v: Vinculo, claro: ByteArray, por: String): Novedades? {
         val n = v.nodo.recibir(claro, por, Reloj.ms()) ?: return null
-        if (n.hay) contar(c, v, n)
-        if (v.rol == Rol.ENVIA) Jornada.revisar(v)
+        if (n.hay && !v.familia) { contar(c, v, n); compartir(c, v) }
+        if (v.rol == Rol.ENVIA && !v.familia) Jornada.revisar(v)
         pintar(); return n
     }
+
+    /** Cambió lo que ve un familiar: se le manda, sin apuro. */
+    private fun compartir(c: Context, v: Vinculo) { if (Datos.compartidos(c, v).any { it.nodo.vinculado }) Pendiente.programar(c, 20_000L) }
 
     private fun contar(c: Context, v: Vinculo, n: Novedades) {
         val casa = v.casa
@@ -48,6 +51,7 @@ object Sincro {
                 v.p.edit().putString("valorNuevo", if (va != vn) "Tu hora ahora vale ${Textos.plata(vn, 2)}. $t" else t).apply()
                 Avisos.mostrar(c, v, "valor", "Cambia el valor de tu hora", if (va != vn) "Ahora vale ${Textos.plata(vn, 2)}. $t" else t)
             }
+            if (antes != null) (ahora.familia - antes.familia.toSet()).firstOrNull()?.let { Avisos.mostrar(c, v, "familia", "${ahora.paga} comparte con $it", "$it puede ver tus días y horas. No puede cambiar nada.") }
             ahora.preguntas.filter { (f, x) -> antes?.preguntas?.get(f) != x && (v.nodo.estado.respuestas[f] ?: 0) < x }.keys.firstOrNull()?.let { Avisos.mostrar(c, v, "pregunta", "${ahora.paga} pregunta por un día", "¿El ${dicho(it)} está bien?") }
         } else {
             val corregidos = n.fechas.filter { it in (v.cuentas?.porRevisar() ?: emptyList()) }
@@ -65,7 +69,7 @@ object Sincro {
      * conexión directa; si el otro no confirma, sale por el buzón.
      */
     fun cambio(c: Context, v: Vinculo) {
-        pintar()
+        pintar(); compartir(c, v)
         if (!v.nodo.vinculado) return
         if (v.rol == Rol.ENVIA) Jornada.revisar(v) else thread(name = "escaneo") { Escaneo.armar(c) }
         Pendiente.programar(c, if (v.adentro || Jornada.activa == v.id) 10 * 60_000L else 20_000L)
@@ -78,8 +82,10 @@ object Sincro {
             try {
                 Escaneo.sinPausa(ap); Escaneo.armar(ap)
                 // La dirección de hace un rato puede ser la de otra red: se averigua de nuevo antes de pasarla.
-                if (Datos.vinculos(ap).any { it.nodo.vinculado && it.casa?.directo != false }) Red.refrescar()
-                cada(Datos.vinculos(ap).filter { it.nodo.vinculado }) { v ->
+                if (Datos.vinculos(ap).any { it.nodo.vinculado && !it.mira && it.casa?.directo != false }) Red.refrescar()
+                cada(Datos.todos(ap).filter { it.nodo.vinculado }) { v ->
+                    // Lo de la familia va solo por el buzón: no hace falta que los teléfonos se encuentren.
+                    if (v.familia) { if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.debe) Buzones.dejar(ap, v) }; return@cada }
                     val antes = v.nodo.estado.recibido; if (v.rol == Rol.RECIBE) Encuentro.porWifi(ap, v)
                     if (v.nodo.usaBuzon) { Buzones.leer(ap, v); if (v.nodo.pendiente && Jornada.activa != v.id) Buzones.dejar(ap, v) }
                     if (v.rol == Rol.RECIBE && (v.nodo.pendiente || v.nodo.estado.recibido == antes && Tarea.seEspera(v))) Internet.probar(ap, v)
@@ -102,7 +108,7 @@ object Sincro {
     fun seguir(c: Context) {
         val ap = c.applicationContext; if (!mirando.compareAndSet(false, true)) return
         thread(name = "seguir") {
-            try { cada(Datos.vinculos(ap).filter { it.nodo.vinculado }) { v -> if (!(v.rol == Rol.RECIBE && Encuentro.porWifi(ap, v)) && v.nodo.usaBuzon) Buzones.leer(ap, v) } } catch (e: Exception) { } finally { mirando.set(false) }
+            try { cada(Datos.vinculos(ap).filter { it.nodo.vinculado }) { v -> if (v.mira || !(v.rol == Rol.RECIBE && Encuentro.porWifi(ap, v)) && v.nodo.usaBuzon) Buzones.leer(ap, v) } } catch (e: Exception) { } finally { mirando.set(false) }
         }
     }
 }
@@ -112,7 +118,7 @@ class Pendiente : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         thread(name = "pendiente") {
             var falta = false
-            try { Datos.vinculos(applicationContext).filter { it.nodo.pendiente && it.nodo.usaBuzon }.forEach { v -> try { if (!Buzones.dejar(applicationContext, v)) falta = true } catch (e: Exception) { if (!v.borrado) falta = true } } } catch (e: Exception) { falta = true }
+            try { Datos.todos(applicationContext).filter { it.debe && it.nodo.usaBuzon }.forEach { v -> try { if (!Buzones.dejar(applicationContext, v)) falta = true } catch (e: Exception) { if (!v.borrado) falta = true } } } catch (e: Exception) { falta = true }
             jobFinished(p, falta)
         }
         return true

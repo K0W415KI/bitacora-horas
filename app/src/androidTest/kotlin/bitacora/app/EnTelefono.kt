@@ -78,6 +78,15 @@ class EnTelefono : Instrumentation() {
         if (Red.hay(c) && args.getString("internet") == "si") {
             ver("escala, desde ARCA") { FuenteOficial.escala(Escalas.MES_INICIAL)?.second == Escalas.INICIAL }; ver("feriados, desde ArgentinaDatos") { FuenteOficial.feriados(2027)?.size }
             ver("buzón, ida y vuelta") { t.cuaderno.salir(hoy, "00:30", Reloj.ms()); Buzones.dejar(c, t, true) && Buzones.leer(c, p) && p.nodo.libro.vigente(hoy)!!.tramos.last().sale == "00:30" }
+            ver("familia, por el buzón: llega la copia, se confirma y sigue los cambios") {
+                val s = Datos.nuevo(c, Rol.ENVIA, "Pablo", "Eva", papel = COMPARTE, de = p); val m = Datos.nuevo(c, Rol.RECIBE, "Eva", "Pablo", papel = MIRA)
+                check(m.nodo.vincular(s.nodo.invitacion("Pablo").texto(), "Eva") == null && s.nodo.vincular(m.nodo.invitacion("Eva").texto(), "Pablo") == null)
+                val ida = s.debe && Buzones.dejar(c, s) && Buzones.leer(c, m) && m.nodo.libro.asientos == p.nodo.libro.asientos && m.casa!!.v == p.casa!!.v
+                Buzones.leer(c, s); val confirmo = !s.debe
+                Thread.sleep(1500); p.configurar { it.conValor(hoy, 9000.0, "x") }; val cambio = s.debe && Buzones.dejar(c, s) && Buzones.leer(c, m) && m.casa!!.valorEn(hoy) == 9000.0
+                m.configurar { it.copy(nombre = "otra") }; val quieta = m.casa!!.nombre == p.casa!!.nombre
+                "ida $ida, confirmó $confirmo, cambio $cambio, no la puede tocar $quieta" to (ida && confirmo && cambio && quieta)
+            }
         }
         if (args.getString("dejar") != "si") Datos.vinculos(c).toList().forEach { Datos.quitar(c, it) }
         decir(if (mal == 0) "TODO BIEN" else "FALLARON $mal"); finish(if (mal == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle())

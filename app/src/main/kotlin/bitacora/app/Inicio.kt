@@ -74,7 +74,7 @@ class Inicio(private val a: MainActivity) {
     fun mes(m: String, falta: Set<String>, abrir: () -> Unit): View = k.tarjeta(Paleta.fondo, 18, 12).apply {
         val hoy = Reloj.hoy(); val dias = v.nodo.libro.dias().filter { it.fecha.startsWith(m) }.associateBy { it.fecha }; val uno = LocalDate.parse("$m-01"); val huecos = uno.dayOfWeek.value - 1
         layoutParams = k.ancho(16); isClickable = true; isFocusable = true; setOnClickListener { abrir() }
-        contentDescription = "Calendario de ${Textos.mes("$m-01")}: ${dias.values.count { it.tipo == Tipo.TRABAJO }} días trabajados. Tocá para abrirlo"
+        contentDescription = "Calendario de ${Textos.mes("$m-01")}: ${dias.values.count { it.tipo == Tipo.TRABAJO }.let { if (it == 1) "1 día trabajado" else "$it días trabajados" }}. Tocá para abrirlo"
         fun celda(s: String, letra: Int, fondo: Int? = null, borde: Boolean = false): TextView = k.texto(s, 14f, 600, letra, 0).apply {
             gravity = Gravity.CENTER; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, minOf(textSize, k.dpf(15f))); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             if (fondo != null || borde) background = k.fondo(fondo ?: Color.TRANSPARENT, 8, borde = if (borde) Paleta.suave else null)

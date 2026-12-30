@@ -349,10 +349,10 @@ class Trabaja(private val a: MainActivity) {
     private fun misDatos() {
         val col = a.hoja("Mis datos") { ajustes() }
         col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(24); addView(k.texto("Solo los ven vos y ${v.otro}", 17f, 600, arriba = 0))
+            layoutParams = k.ancho(24); addView(k.texto(Familia.quienesVen(v), 17f, 600, arriba = 0))
             addView(k.texto("La app guarda tus días y horas en este teléfono. No usa tu ubicación, tus contactos ni tus fotos. Cada casa ve únicamente sus horas.", 16f, color = Paleta.suave, arriba = 8))
         })
-        col.addView(k.texto("Van cerradas con una clave que tienen los dos teléfonos y nadie más.", 16f, color = Paleta.suave, arriba = 12))
+        col.addView(k.texto(if (v.casa?.familia.isNullOrEmpty()) "Van cerradas con una clave que tienen los dos teléfonos y nadie más." else "Viajan cifradas. La familia de ${v.otro} solo mira: no puede cambiar nada.", 16f, color = Paleta.suave, arriba = 12))
         col.addView(k.texto("Lo que anotás no se borra: si corregís un día, queda guardado también cómo estaba antes.", 16f, color = Paleta.suave, arriba = 12)); a.pie(col)
     }
     private fun buzon() {

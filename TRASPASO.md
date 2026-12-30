@@ -12,9 +12,9 @@ Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programad
 |---|---|---|
 | `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 31 |
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
-| `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
+| `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 13 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 86 |
+| `app/` | **La app**, para los dos papeles y para la familia que solo mira | 96 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -29,6 +29,8 @@ Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso s
 - **Emulador de Android 14** (0.9): primeros pasos hasta mostrar el código, PIN, cinco errores y espera, PIN olvidado, huella simulada buena y mala, y volver a los 20 y a los 70 segundos.
 - **Emulador de Android 14** (0.9.1, datos inventados): los dos papeles vinculados en el mismo teléfono, de punta a punta: listas por papel, salida de «cambié de teléfono», jornada, paso de datos, feriado quitado, correcciones, cierre, recibo y cambio de valor con el mes cerrado. También `EnTelefono`.
 - **PDF de las horas** guardado en el Motorola: bien.
+- **Compartir con la familia** (0.11): `Familia.kt`. Quien paga tiene, además del vínculo con quien trabaja, uno por familiar (`COMPARTE`), donde hace de emisor de una copia (`Vinculo.alDia`). El familiar tiene un vínculo `MIRA`: rol RECIBE, pero `Datos.de` no lo cuenta y `configurar` no hace nada. `Nodo.familia` ignora todo lo que mande quien mira, salvo qué tiene. Va solo por el buzón, y respeta que quien trabaja o quien paga lo apaguen. `Datos.vinculos` no trae los `COMPARTE`; `Datos.todos`, sí. `FamiliaTest` recorre sola todas las pantallas de quien mira. **Falta probarlo con dos teléfonos reales y sus cámaras.**
+- **Escala de ARCA en Android 14 y anteriores** (0.11): desde el 30/10/2026 el certificado de ARCA cuelga de la raíz Sectigo R46, que esos teléfonos pueden no tener, y la escala no bajaba. `res/xml/red.xml` la acepta solo para `arca.gob.ar`; la raíz se comparó con la del almacén de Mozilla.
 - **Huella en un teléfono real** (Motorola, 0.9.1): bien, lo probó el dueño. También la actualización desde la app.
 - **Falta probar en teléfonos reales** (0.9): los primeros pasos completos con las dos cámaras.
 - **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y cerrar un mes y sacar su recibo en un teléfono real.

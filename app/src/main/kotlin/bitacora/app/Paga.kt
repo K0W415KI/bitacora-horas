@@ -26,7 +26,7 @@ class Paga(private val a: MainActivity) {
 
     /** Hoy: cuánto va el mes, de un vistazo. Los meses anteriores y el cierre están en Mes. */
     fun principal(animar: Boolean = true) {
-        val casa = v.casa; if (casa == null) { esperando(); return }
+        val casa = v.casa; if (casa == null) { if (v.mira) a.familia.esperando() else esperando(); return }
         val q = v.cuentas!!; val hoy = Reloj.hoy(); val m = mes; val cierre = casa.cierres[m]; val l = cierre?.l ?: q.liquidar(m); val total = q.total(m); val enCentro = a.inicio.calendario
         val col = k.pantalla(arriba = Paleta.profundo, abajo = Paleta.fondo, animar = animar, barra = a.barra(Lugar.HOY)).apply { setBackgroundColor(Paleta.profundo) }
         fun blanco(s: String, sp: Float, peso: Int = 500, arriba: Int = 4) = k.texto(s, sp, peso, Color.WHITE, arriba)
@@ -48,7 +48,7 @@ class Paga(private val a: MainActivity) {
         // Sin el calendario, el lugar lo ocupa la ventana, de borde a borde.
         col.addView(if (enCentro) k.resorte() else bitacora.ui.ParedView(a, true).apply { layoutParams = k.elastico(16).apply { leftMargin = -k.dp(20); rightMargin = -k.dp(20) } }); val vacios = q.vacios(m, hoy)
         col.addView(blanco(if (a.aviso.isNotEmpty()) a.aviso else {
-            (if (v.nodo.estado.recibido == 0L) "Todavía no llegó nada del teléfono de ${v.otro}." else "Último dato: ${cuando(v.nodo.estado.recibido)}, por ${v.nodo.estado.recibidoPor}.") +
+            (if (v.nodo.estado.recibido == 0L) "Todavía no llegó nada del teléfono de ${v.socio}." else if (v.mira) "Lo lleva ${v.socio}. Último dato: ${cuando(v.nodo.estado.recibido)}." else "Último dato: ${cuando(v.nodo.estado.recibido)}, por ${v.nodo.estado.recibidoPor}.") +
                 (if (vacios.isEmpty()) "" else if (vacios.size > 2) " Sin novedades de ${vacios.size} días." else " Sin novedades del " + vacios.joinToString(" ni del ") { dicho(it) } + ".")
         }, if (a.aviso.isNotEmpty()) 17f else 15f, arriba = 16).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; if (a.aviso.isEmpty()) tag = bitacora.ui.Kit.OPCIONAL })
         a.trabaja.amarillo(faltas(casa, q, hoy))?.let { col.addView(it) }
@@ -83,6 +83,10 @@ class Paga(private val a: MainActivity) {
 
     private fun faltas(casa: Casa, q: Cuentas, hoy: String): List<Falta> = buildList {
         val m = hoy.take(7); val n = v.nodo
+        if (v.mira) {
+            if (!n.vinculado || v.aMedias) add(Falta("Falta vincular con ${v.socio}", "Seguir") { a.pasos.abrir() })
+            a.faltaEnOtra()?.let { add(it) }; a.faltaVersion()?.let { add(it) }; return@buildList
+        }
         if (!n.vinculado) add(Falta("Falta vincular el teléfono de ${v.otro}", "Vincular") { a.pasos.abrir() }) else if (v.aMedias) add(Falta("Falta terminar de vincular con ${v.otro}", "Seguir") { a.pasos.abrir() })
         if (n.estado.conflicto) add(Falta("Los registros no coinciden", "Ver") { conflicto() })
         Actualizador.novedad(v)?.let { x -> add(Falta(x.titulo, "Ver") { novedad(x) }) }
@@ -149,25 +153,25 @@ class Paga(private val a: MainActivity) {
         p(if (r.viaTipo == bitacora.calculo.Viatico.PORCENTAJE) "Viáticos ${Textos.numero(r.via)}%" else "Viáticos por jornada", l.viaticos); p("Suma por única vez", l.unica); aj.forEach { (x, n) -> p("Ajuste de ${nombre(x)}", n) }
         col.addView(k.dato("Para ${v.otro}", Textos.plata(q.total(m), 2), true))
         col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(24); addView(k.texto("Aparte de ese total", 15f, 600, arriba = 0)); addView(k.dato("Aguinaldo, ${if (m.substring(5) <= "06") "primera" else "segunda"} cuota" + if (q.proporcion(m) < 1) ", proporcional" else "", Textos.plata(q.aguinaldo(m, Reloj.hoy())))); addView(k.dato("Cargas sociales (ARCA)", "Las pagás aparte"))
+            layoutParams = k.ancho(24); addView(k.texto("Aparte de ese total", 15f, 600, arriba = 0)); addView(k.dato("Aguinaldo, ${if (m.substring(5) <= "06") "primera" else "segunda"} cuota" + if (q.proporcion(m) < 1) ", proporcional" else "", Textos.plata(q.aguinaldo(m, Reloj.hoy())))); addView(k.dato("Cargas sociales (ARCA)", if (v.mira) "Se pagan aparte" else "Las pagás aparte"))
         })
         a.pie(col, k.boton("Guardar en PDF", Estilo.TONAL) { pdf() })
     }
 
     private fun marcaDe(d: Dia): String { val casa = v.casa!!; val q = v.cuentas!!; return when { d.fecha in q.sinContestar(v.nodo.estado.respuestas) -> "Le preguntaste. "; d.fecha in q.porRevisar() -> "Corregido. "; v.nodo.libro.dudosa(d.fecha) -> "Hora a revisar. "; else -> "" } + Textos.detalleOtro(d) }
     /** Los días que piden atención: van en amarillo. */
-    private fun faltan(m: String): Set<String> = v.cuentas!!.let { q -> (q.vacios(m, Reloj.hoy()) + q.porRevisar() + q.sinContestar(v.nodo.estado.respuestas)).toSet() }
+    private fun faltan(m: String): Set<String> = v.cuentas!!.let { q -> if (v.mira) q.vacios(m, Reloj.hoy()).toSet() else (q.vacios(m, Reloj.hoy()) + q.porRevisar() + q.sinContestar(v.nodo.estado.respuestas)).toSet() }
     fun dias(m: String) {
         mesVisto = if (m == Reloj.mes()) "" else m; val q = v.cuentas!!; val falta = faltan(m); val cerrado = m in v.casa!!.cierres
         a.trabaja.calendario(nombre(m).replaceFirstChar { it.uppercase() } + if (m.take(4) != Reloj.hoy().take(4)) " ${m.take(4)}" else "", Textos.horas((v.casa!!.cierres[m]?.l ?: q.liquidar(m)).horas) + " · " + Textos.plata(q.total(m)), m, falta, false, ::dias, ::marcaDe,
-            listOf(k.opcion("Mes a mes", "") { a.historia.lista { dias(m) } }, if (cerrado) k.opcion("Recibo de sueldo", "") { recibo(m) } else k.opcion("Cerrar ${nombre(m)}", "") { cerrar() })) { unDia(it) }
+            listOfNotNull(k.opcion("Mes a mes", "") { a.historia.lista { dias(m) } }, if (v.mira) null else if (cerrado) k.opcion("Recibo de sueldo", "") { recibo(m) } else k.opcion("Cerrar ${nombre(m)}", "") { cerrar() })) { unDia(it) }
     }
 
     private fun unDia(f: String) {
         val l = v.nodo.libro; val d = l.vigente(f); val volver = { dias(f.take(7)) }
         if (d == null && l.historial(f).isEmpty()) {
-            val col = a.hoja(dicho(f, true), "${v.otro} no anotó nada ese día. Si corresponde pagarlo, lo puede anotar desde su teléfono tocando ese día en el calendario.", volver)
-            a.pie(col, *listOfNotNull(if (f in v.cuentas!!.vacios(f.take(7), Reloj.hoy())) k.boton("Ya lo hablamos: no se suma", Estilo.TONAL) { v.configurar { c -> c.con("${Textos.largo(f)} de ${Textos.mes(f)}: lo hablaron, no se suma.") { copy(vistos = vistos + (f to 0)) } }; volver() } else null).toTypedArray()); return
+            val col = a.hoja(dicho(f, true), if (v.mira) "${v.otro} no anotó nada ese día." else "${v.otro} no anotó nada ese día. Si corresponde pagarlo, lo puede anotar desde su teléfono tocando ese día en el calendario.", volver)
+            a.pie(col, *listOfNotNull(if (!v.mira && f in v.cuentas!!.vacios(f.take(7), Reloj.hoy())) k.boton("Ya lo hablamos: no se suma", Estilo.TONAL) { v.configurar { c -> c.con("${Textos.largo(f)} de ${Textos.mes(f)}: lo hablaron, no se suma.") { copy(vistos = vistos + (f to 0)) } }; volver() } else null).toTypedArray()); return
         }
         val col = a.hoja(dicho(f, true), listOf(Textos.detalleOtro(d), d?.let { Textos.cuenta(it, v.redondeo(f.take(7))) } ?: "").filter { it.isNotEmpty() }.joinToString(" · "), volver); val h = l.historial(f)
         if (l.dudosa(f)) col.addView(k.texto("Hora a revisar: el reloj del teléfono estaba cambiado cuando lo anotó.", 16f, 500, arriba = 12))
@@ -175,6 +179,7 @@ class Paga(private val a: MainActivity) {
             layoutParams = k.ancho(24); addView(k.texto(if (h.size > 4) "Lo último que se anotó" else "Lo que se anotó", 15f, 600, arriba = 0))
             h.takeLast(4).forEach { x -> addView(k.dato(Textos.detalleOtro(x.dia).let { if (x.dia == null) "Lo borró" else it }, java.time.Instant.ofEpochMilli(x.creado).atZone(java.time.ZoneId.systemDefault()).let { "%d/%d %02d:%02d".format(it.dayOfMonth, it.monthValue, it.hour, it.minute) })) }
         })
+        if (v.mira) { a.pie(col); return }
         val sin = f in v.cuentas!!.sinContestar(v.nodo.estado.respuestas)
         if (sin) col.addView(k.texto("Le preguntaste a ${v.otro} y todavía no contestó.", 16f, 500, arriba = 12))
         a.pie(col, if (sin) k.boton("Ya lo hablamos, está bien") { v.configurar { c -> c.con("${Textos.largo(f)} de ${Textos.mes(f)}: lo hablaron, está bien.") { copy(vistos = vistos + (f to preguntas.getValue(f))) } }; dias(f.take(7)) } else k.boton("Preguntarle si está bien", Estilo.TONAL) { preguntar(f) })

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ARCA usa desde octubre de 2026 un certificado de Sectigo R46. Esa raíz es pública y está en el almacén de Mozilla,
+     pero falta en muchos Android 14 y anteriores: sin ella no se puede leer la escala. Vale solo para ARCA. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">arca.gob.ar</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/raiz_arca" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

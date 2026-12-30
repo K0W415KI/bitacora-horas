@@ -25,7 +25,7 @@ class LaApp(private val a: MainActivity) {
     private val v get() = a.v
 
     /** El último renglón de los ajustes, igual en los dos papeles. */
-    fun fila(mas: () -> Unit) = k.fila(k.opcion("Pantalla", "y letra") { a.inicio.elegir() }, k.opcion("Más", "opciones") { mas() }, k.opcion("La app", if (Version.disponible(a) != null) "hay nueva" else Version.actual(a)) { abrir() })
+    fun fila(mas: (() -> Unit)?) = k.fila(*listOfNotNull(k.opcion("Pantalla", "y letra") { a.inicio.elegir() }, mas?.let { k.opcion("Más", "opciones") { it() } }, k.opcion("La app", if (Version.disponible(a) != null) "hay nueva" else Version.actual(a)) { abrir() }).toTypedArray())
     private fun volver() = a.ir(Lugar.AJUSTES)
 
     /** El cambio se ve en el momento, en esta misma pantalla. */
@@ -95,7 +95,7 @@ class LaApp(private val a: MainActivity) {
     private fun privacidad() {
         val col = a.hoja("Privacidad") { abrir() }
         col.addView(k.tarjeta().apply {
-            layoutParams = k.ancho(24); addView(k.texto("Solo los ven vos y la persona con la que te vinculaste", 17f, 600, arriba = 0))
+            layoutParams = k.ancho(24); addView(k.texto("Solo los ven vos, la persona con la que te vinculaste y la familia con la que quien paga comparta", 17f, 600, arriba = 0))
             addView(k.texto("Los días, las horas y los montos quedan en los dos teléfonos. No hay cuentas ni publicidad, y quien hace la app no recibe nada.", 16f, color = Paleta.suave, arriba = 8))
         })
         col.addView(k.texto("Entre los dos teléfonos viajan cerrados con una clave que no tiene nadie más.", 16f, color = Paleta.suave, arriba = 12))

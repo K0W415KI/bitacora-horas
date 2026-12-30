@@ -60,7 +60,9 @@ class Novedades(
  * Quien trabaja manda su libro: siempre el mes en curso y el anterior, y además todo lo que el otro no
  * confirmó. Quien paga manda la configuración. Ninguno cambia lo del otro.
  */
-class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, private val firmante: Firmante, private val secretos: Secretos, private val guardar: (Nodo) -> Unit = {}) {
+class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, private val firmante: Firmante, private val secretos: Secretos,
+    /** Compartir con la familia: quien ENVIA entrega copias del libro y de la configuración; quien RECIBE solo mira, y nada de lo que mande cambia algo. */
+    val familia: Boolean = false, private val guardar: (Nodo) -> Unit = {}) {
     private var llavero: Llavero? = null
     /** Las claves del vínculo, o null si todavía no se vincularon. */
     @get:Synchronized val llaves: Llavero? get() = llavero ?: Invitacion.de(estado.otro)?.let { Llavero(rol, firmante, secretos, it) }?.also { llavero = it }
@@ -68,11 +70,13 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
 
     /** El código que muestra este teléfono. */
     fun invitacion(nombre: String): Invitacion = Invitacion(rol, firmante.publica, secretos.abrirPublica, bitacora.nucleo.Bip340.publica(secretos.buzon), secretos.azar, nombre.take(24).ifBlank { "?" },
-        copia = if (rol == Rol.ENVIA) casa != null else libro.asientos.isNotEmpty(), responde = if (rol == Rol.RECIBE) Invitacion.de(estado.otro)?.huella else null)
+        familia = familia, copia = if (familia) false else if (rol == Rol.ENVIA) casa != null else libro.asientos.isNotEmpty(), responde = if (rol == Rol.RECIBE) Invitacion.de(estado.otro)?.huella else null)
 
     /** Guarda el código del otro teléfono. Devuelve el motivo si no sirve, listo para mostrar, o null si quedó vinculado. */
     @Synchronized fun vincular(texto: String, miNombre: String): String? {
         val i = Invitacion.de(texto) ?: return "Ese código no es de esta app."
+        if (i.familia != familia) return if (familia) "Ese código no es para compartir con la familia." else "Ese código es para que un familiar mire. Acá hace falta el de la otra persona."
+        if (i.rol == rol && familia) return "Los dos teléfonos eligieron lo mismo: uno comparte y el otro mira."
         if (i.rol == rol) return if (rol == Rol.ENVIA) "Ese código es de otro teléfono que anota horas." else "Ese código es de otro teléfono que paga."
         if (i.firma.contentEquals(firmante.publica)) return "Ese código es de este mismo teléfono."
         if (rol == Rol.ENVIA && (i.responde == null || !i.responde.contentEquals(invitacion(miNombre).huella))) return "Ese código no responde al de este teléfono. Primero tienen que escanear el tuyo desde el otro."
@@ -80,11 +84,13 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
         // Con claves nuevas se empieza de cero a contar lo entregado: el otro dirá qué tiene.
         estado = Estado(otro = texto, salida = estado.salida, buzonMio = estado.buzonMio, respuestas = estado.respuestas, respuestasV = estado.respuestasV,
             pide = if (rol == Rol.ENVIA) i.copia else i.copia && casa == null)
+        // Quien mira empieza con una copia limpia: la anterior pudo venir de otro teléfono.
+        if (familia && rol == Rol.RECIBE) { libro = Libro(); casa = null }
         guardar(this); return null
     }
 
     /** Si el otro teléfono todavía no confirmó tener todo lo de este. */
-    val pendiente: Boolean get() = vinculado && if (rol == Rol.ENVIA) estado.otroTiene < libro.asientos.size || estado.otroRespuestas < estado.respuestasV || estado.pide
+    val pendiente: Boolean get() = vinculado && if (familia) rol == Rol.ENVIA && (estado.otroTiene < libro.asientos.size || estado.otroVersion < (casa?.v ?: 0)) else if (rol == Rol.ENVIA) estado.otroTiene < libro.asientos.size || estado.otroRespuestas < estado.respuestasV || estado.pide
         else (casa?.let { estado.otroVersion < it.v } ?: false) || estado.otroPide || estado.pide
 
     val usaBuzon: Boolean get() = estado.buzonMio && estado.buzonOtro && (casa?.buzon ?: true)
@@ -110,8 +116,8 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
             j.put("l", JSONArray(tramo.mapIndexed { i, a -> JSONObject(a.json()).also { if (i > 0) it.remove("a") } }))
             if (libro.asientos.isNotEmpty()) j.put("se", Base64.getEncoder().encodeToString(k.sellar(libro.asientos.size, libro.ultima)))
             j.put("re", JSONObject().also { r -> estado.respuestas.forEach { (f, n) -> r.put(f, n) } }).put("rv", estado.respuestasV)
-            if (estado.otroPide) casa?.let { j.put("c", it.json()) }
-        } else {
+            if (estado.otroPide || familia) casa?.let { j.put("c", it.json()) }
+        } else if (!familia) {
             j.put("rv", estado.otroRespuestas)
             casa?.let { j.put("c", it.json()) }
             if (estado.otroPide) j.put("l", JSONArray(libro.asientos.map { JSONObject(it.json()) }))
@@ -156,6 +162,10 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
                 e = e.copy(sello = "$n|${copia.ultima}|$sello", conflicto = false)
             } else { choque = true; e = e.copy(conflicto = true) }
         }
+        if (familia) {
+            val c = j.optJSONObject("c")?.let { Casa.de(it) }; val cambia = c != null && c != casa && (estado.entrada == 0L || c.v >= (casa?.v ?: 0)); if (cambia) casa = c
+            return e to Novedades(fechas, casa = if (cambia) c else null, conflicto = choque)
+        }
         val nuevas = j.optJSONObject("re").enteros().filter { (f, x) -> (e.respuestas[f] ?: 0) < x }
         e = e.copy(respuestas = e.respuestas + nuevas, otroRespuestas = j.optInt("rv"))
         var recuperado = false
@@ -164,6 +174,8 @@ class Nodo(val rol: Rol, var estado: Estado, var libro: Libro, var casa: Casa?, 
     }
 
     private fun leerDeQuienPaga(j: JSONObject, e0: Estado, n: Int, cv: Int): Pair<Estado, Novedades> {
+        // Un familiar solo confirma qué tiene. Si mandara otra cosa, no se mira.
+        if (familia) return e0.copy(otroTiene = minOf(n, libro.asientos.size), otroVersion = cv, otroPide = false) to Novedades()
         var e = e0.copy(otroRespuestas = j.optInt("rv")); var recuperado = false
         if (e.pide && j.has("l")) {
             // Teléfono nuevo: la copia del otro es la base, y lo que ya se anotó acá se vuelve a anotar encima.

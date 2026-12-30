@@ -41,14 +41,15 @@ class Ajustes(private val a: MainActivity) {
     private fun nombre(m: String) = Textos.mes("$m-01")
 
     fun menu() {
+        if (v.mira) { a.familia.menu(); return }
         vista = ""; programando = false; val col = a.hojaDe(Lugar.AJUSTES)
         a.repartir(col, listOf(
-            k.ajuste("A quiénes les pago", Datos.vinculos(a).count { it.rol == bitacora.nucleo.Rol.RECIBE }.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(rol = bitacora.nucleo.Rol.RECIBE, volver = ::menu) },
+            k.ajuste("A quiénes les pago", Datos.de(a, bitacora.nucleo.Rol.RECIBE).size.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(rol = bitacora.nucleo.Rol.RECIBE, volver = ::menu) },
             k.ajuste("Valor hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)) { valor() },
             k.ajuste("Días habituales", if (casa.habituales.isEmpty()) "sin definir" else casa.habituales.keys.sorted().joinToString(" ") { Textos.dia(it).take(3).lowercase() }) { habituales() },
             k.ajuste("Feriados", casa.feriados.keys.count { it.startsWith(mes) }.let { if (it == 0) "ninguno este mes" else "$it este mes" }) { feriados(mes) },
             k.ajuste("Cómo se calcula", "recargos y viáticos") { calculo() },
-            k.ajuste("Qué ve ${v.otro}", if (casa.veMonto) "horas y monto" else "solo horas") { v.configurar { c -> c.con(if (c.veMonto) "${c.trabaja} ve solo las horas." else "${c.trabaja} ve las horas y el monto.") { copy(veMonto = !veMonto) } }; menu() },
+            k.ajuste("Quién puede ver", casa.familia.let { f -> if (f.isEmpty()) "compartir con mi familia" else if (f.size > 1) "${v.otro} y ${f.size} más" else "${v.otro} y ${f[0]}" }) { a.familia.quienes() },
             // Juntos en un renglón: nueve no entran en un teléfono chico.
             a.app.fila { mas() },
         ))
