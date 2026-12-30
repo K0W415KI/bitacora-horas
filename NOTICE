@@ -1,0 +1,10 @@
+Bitácora de horas
+Copyright 2026 K0W415KI
+
+Este producto incluye software de terceros con licencia Apache 2.0: OkHttp, Tink, ZXing,
+secp256k1-kmp y AndroidX.
+
+La tipografía Rubik se distribuye bajo SIL Open Font License 1.1 (ui/LICENCIA-Rubik-OFL.txt).
+
+Las escalas de ARCA guardadas para las pruebas (calculo/src/test/resources/arca) son documentos
+oficiales de ese organismo y no quedan alcanzadas por esta licencia. Esta app no pertenece a ARCA.

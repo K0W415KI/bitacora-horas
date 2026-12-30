@@ -53,3 +53,7 @@ En este repo no van datos reales de personas ni de recibos.
 - [docs/PRIVACIDAD.md](docs/PRIVACIDAD.md): borrador de la política de privacidad.
 - [docs/PUBLICAR.md](docs/PUBLICAR.md): lo que falta para Google Play.
 - `docs/pantallas/`: cómo se ve, de día y de noche.
+
+## Licencia
+
+[Apache 2.0](LICENSE). La tipografía Rubik se distribuye bajo SIL Open Font License 1.1 ([detalle](NOTICE)).
