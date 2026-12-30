@@ -35,19 +35,19 @@ El enlace está en el primer comentario.
 
 #Android #Kotlin #CasasParticulares #Privacidad
 
-**Primer comentario:** Se baja desde acá, con capturas y el código a la vista: https://github.com/K0W415KI/bitacora-horas
+**Primer comentario:** Se baja desde acá: https://k0w415ki.github.io/bitacora-horas/ El código está a la vista: https://github.com/K0W415KI/bitacora-horas
 
 ## Para quien trabaja en casas (WhatsApp o grupos)
 
-Si trabajás en casas particulares: hice una app gratis para que lleves vos tus horas. Tocás un botón al llegar y otro al irte, y ves cuánto va el mes. Quien te paga ve las horas, pero no las puede cambiar. No pide datos ni usa la ubicación. Está en prueba y me sirve mucho saber qué le falta: https://github.com/K0W415KI/bitacora-horas
+Si trabajás en casas particulares: hice una app gratis para que lleves vos tus horas. Tocás un botón al llegar y otro al irte, y ves cuánto va el mes. Quien te paga ve las horas, pero no las puede cambiar. No pide datos ni usa la ubicación. Está en prueba y me sirve mucho saber qué le falta: https://k0w415ki.github.io/bitacora-horas/
 
 ## WhatsApp, para conocidos
 
-Hola. Hice una app gratis para llevar las horas de quien trabaja en casa. Esa persona marca cuando llega y cuando se va, y los dos ven cuánto va el mes. Es para Android y está en prueba. ¿La usarían un mes junto con el papel y me cuentan qué tal? https://github.com/K0W415KI/bitacora-horas
+Hola. Hice una app gratis para llevar las horas de quien trabaja en casa. Esa persona marca cuando llega y cuando se va, y los dos ven cuánto va el mes. Es para Android y está en prueba. ¿La usarían un mes junto con el papel y me cuentan qué tal? https://k0w415ki.github.io/bitacora-horas/
 
 ## Grupos y foros
 
-Hice una app gratuita para Android para registrar horas en casas particulares. Quien trabaja marca llegada y salida; quien paga ve una estimación con la escala de ARCA. Sin registro ni publicidad: los datos quedan en los dos teléfonos. Está en prueba, no es oficial y no reemplaza el recibo. Me sirven críticas, sobre todo de quienes trabajan en casas: ¿qué le falta para que les sea útil? https://github.com/K0W415KI/bitacora-horas
+Hice una app gratuita para Android para registrar horas en casas particulares. Quien trabaja marca llegada y salida; quien paga ve una estimación con la escala de ARCA. Sin registro ni publicidad: los datos quedan en los dos teléfonos. Está en prueba, no es oficial y no reemplaza el recibo. Me sirven críticas, sobre todo de quienes trabajan en casas: ¿qué le falta para que les sea útil? https://k0w415ki.github.io/bitacora-horas/
 
 (Antes de publicar en un grupo, mirar si sus reglas permiten difundir proyectos propios.)
 

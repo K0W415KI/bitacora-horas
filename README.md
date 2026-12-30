@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/promo/logo.png" alt="Bitácora de horas" width="600"></p>
 
 <p align="center"><b>Las horas de trabajo en casas particulares, claras para los dos.</b><br>
-Quien trabaja marca su llegada y su salida. Quien paga ve cuánto va el mes y de dónde sale.</p>
+Quien trabaja marca su llegada y su salida. Quien paga ve cuánto va el mes y de dónde sale.<br>
+<a href="https://k0w415ki.github.io/bitacora-horas/">Ver la página</a></p>
 
 ---
 
