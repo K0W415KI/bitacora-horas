@@ -13,7 +13,13 @@ data class Reglas(
     val redondeo: Redondeo = Redondeo.CERCANA,
     val recFer: Double = 100.0, val recDom: Double = 100.0, val ext: Double = 50.0, val tope: Double = 8.0, val baseRec: Boolean = true,
     val pagaFer: Double = 100.0, val pagaEnf: Double = 100.0, val sacPct: Double = 50.0,
-)
+) {
+    /** Toma lo que cambió de [antes] a [ahora], menos lo que acá ya era distinto a propósito. */
+    fun siguiendo(antes: Reglas, ahora: Reglas): Reglas {
+        fun <T> x(que: (Reglas) -> T): T = if (que(this) == que(antes)) que(ahora) else que(this)
+        return Reglas(x { it.ingreso }, x { it.antPct }, x { it.viaTipo }, x { it.via }, x { it.viaMonto }, x { it.redondeo }, x { it.recFer }, x { it.recDom }, x { it.ext }, x { it.tope }, x { it.baseRec }, x { it.pagaFer }, x { it.pagaEnf }, x { it.sacPct })
+    }
+}
 
 /** Un mes cerrado. [llevado]: cuánto de cada mes cerrado antes se ajustó en este. */
 data class Cierre(val l: Liquidacion, val fecha: String, val llevado: Map<String, Double> = emptyMap()) {
@@ -59,14 +65,19 @@ data class Casa(
     /** Una versión nueva, con lo que cambió anotado en el historial. */
     fun con(nota: String? = null, f: Casa.() -> Casa): Casa = f().let { it.copy(v = v + 1, historial = if (nota == null) it.historial else (it.historial + nota).takeLast(100)) }
 
-    /** Cambia reglas desde un mes. Lo que ya estaba programado para después también recibe el cambio. */
+    /** El próximo cambio ya programado del valor hora, si hay. */
+    fun proximoValor(hoy: String): Valor? = valores.filter { it.desde > hoy }.minByOrNull { it.desde }
+
+    /** Cambia reglas desde un mes. Los meses siguientes también reciben el cambio, salvo lo que ya tenían programado distinto. */
     fun conReglas(desdeMes: String, nota: String, f: (Reglas) -> Reglas): Casa = con(nota) {
         val base = if (desdeMes in reglas) reglas else reglas + (desdeMes to reglasDe(desdeMes))
-        copy(reglas = base.mapValues { (m, r) -> if (m >= desdeMes) f(r) else r })
+        val antes = base.getValue(desdeMes); val ahora = f(antes)
+        copy(reglas = base.mapValues { (m, r) -> if (m < desdeMes) r else if (m == desdeMes) ahora else r.siguiendo(antes, ahora) })
     }
 
+    /** Un valor hora desde una fecha. Los que ya estaban programados para meses posteriores quedan. */
     fun conValor(desdeFecha: String, valor: Double, nota: String): Casa =
-        con(nota) { copy(valores = valores.filter { it.desde < desdeFecha } + Valor(desdeFecha, valor)) }
+        con(nota) { copy(valores = valores.filter { it.desde < desdeFecha } + Valor(desdeFecha, valor) + valores.filter { it.desde.take(7) > desdeFecha.take(7) }) }
 
     /** El mínimo de la escala vigente para lo acordado. null si no hay ninguna escala. */
     fun minimo(): Double? = escalas[ultimaEscala]?.let { Escalas.minimo(acuerdo, it) }

@@ -99,7 +99,7 @@ class MainActivity : Activity() {
     private fun refrescar() { if (atras == null && Datos.elegido(this) != null) inicio(animar = false) }
 
     fun inicio(animar: Boolean = true) {
-        dejar(); atras = null; minuto = Reloj.minutos()
+        dejar(); atras = null; mesDeVuelta = ""; minuto = Reloj.minutos()
         val x = Datos.elegido(this); dibujado = x?.id
         if (aviso.isNotEmpty() && (avisoDe != x?.id || Reloj.ms() - avisoDesde !in 0..DURA)) { aviso = ""; deshacer = "" }
         // Hoy es siempre el mes actual: los anteriores se miran en Mes.
@@ -116,7 +116,7 @@ class MainActivity : Activity() {
     }
 
     /** La hoja de uno de los lugares de la barra. */
-    fun hojaDe(l: Lugar): LinearLayout { dejar(); atras = { inicio() }; dibujado = Datos.elegido(this)?.id; return k.pantalla(barra = barra(l)).apply { addView(k.titulo(l.nombre)) } }
+    fun hojaDe(l: Lugar): LinearLayout { dejar(); atras = { inicio() }; mesDeVuelta = ""; dibujado = Datos.elegido(this)?.id; return k.pantalla(barra = barra(l)).apply { addView(k.titulo(l.nombre)) } }
 
     /** Las acciones de una hoja van abajo, al alcance del pulgar. «Volver» es siempre la última. */
     fun pie(col: LinearLayout, vararg antes: View, volver: Boolean = true) {
@@ -193,7 +193,14 @@ class MainActivity : Activity() {
     fun faltaEnOtra(): Falta? = Datos.vinculos(this).firstOrNull { x -> x !== v && if (x.rol == Rol.ENVIA) x.cuaderno.abiertos(Reloj.hoy()).isNotEmpty() || x.cuentas?.sinContestar(x.nodo.estado.respuestas)?.isNotEmpty() == true else x.nodo.estado.conflicto || Actualizador.novedad(x) != null || x.cuentas?.let { it.porRevisar().isNotEmpty() || it.sinCerrar(Reloj.mes()) != null } == true }
         ?.let { x -> Falta(if (x.rol == Rol.ENVIA) "Falta algo en ${x.titulo}" else "Falta revisar algo de ${x.titulo}", "Ver") { ver(x); inicio() } }
 
-    fun listo(texto: String, comoDeshacer: String = "") { aviso = texto; deshacer = comoDeshacer; inicio() }
+    /** El mes que se estaba mirando en el calendario. Si era uno anterior, al terminar se vuelve ahí y no a Hoy. */
+    var mesDeVuelta = ""
+    /** El calendario tiene que mostrar el aviso de lo que se acaba de hacer. */
+    var avisarEnMes = false
+    fun listo(texto: String, comoDeshacer: String = "") {
+        aviso = texto; deshacer = comoDeshacer; val m = mesDeVuelta; if (m.isEmpty() || m >= Reloj.mes()) { inicio(); return }
+        avisarEnMes = true; if (v.rol == Rol.ENVIA) trabaja.miMes(m) else paga.dias(m)
+    }
     /** Hace algo en el cuaderno y vuelve a la principal con el resultado, o con el motivo por el que no se pudo. */
     fun hacer(f: () -> Hecho) { try { f().let { listo(it.aviso, it.deshacer) }; Jornada.actualizar(this, v) } catch (e: NoSePuede) { listo(e.message ?: "") } }
 

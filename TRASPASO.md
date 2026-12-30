@@ -10,11 +10,11 @@ Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programad
 
 | Módulo | Qué es | Pruebas |
 |---|---|---|
-| `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 30 |
+| `calculo/` | Cálculo del mes, libro que solo crece, casa (configuración de quien paga), cierres, feriados, escala de ARCA y lector de su PDF. Sin Android | 31 |
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 77 |
+| `app/` | **La app**, para los dos papeles | 83 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -29,7 +29,8 @@ Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso s
 - **Emulador de Android 14** (0.9): primeros pasos hasta mostrar el código, PIN, cinco errores y espera, PIN olvidado, huella simulada buena y mala, y volver a los 20 y a los 70 segundos.
 - **Emulador de Android 14** (0.9.1, datos inventados): los dos papeles vinculados en el mismo teléfono, de punta a punta: listas por papel, salida de «cambié de teléfono», jornada, paso de datos, feriado quitado, correcciones, cierre, recibo y cambio de valor con el mes cerrado. También `EnTelefono`.
 - **PDF de las horas** guardado en el Motorola: bien.
-- **Falta probar en teléfonos reales** (0.9): la huella, y los primeros pasos completos con las dos cámaras.
+- **Huella en un teléfono real** (Motorola, 0.9.1): bien, lo probó el dueño. También la actualización desde la app.
+- **Falta probar en teléfonos reales** (0.9): los primeros pasos completos con las dos cámaras.
 - **Falta medir:** batería, reposo largo sin cable, varias jornadas seguidas, y cerrar un mes y sacar su recibo en un teléfono real.
 
 ### Medido en dos teléfonos
@@ -100,7 +101,7 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 - `Internet.kt`: buzón e internet directo. `Sincro.kt` une todo; `Pendiente` insiste cuando vuelve internet.
 - `Alta.conCodigo`: pasar los datos con la cámara, en códigos que se muestran uno tras otro.
 
-**Quien paga** (`calculo/Casa.kt`, `Cuentas`). Las reglas rigen por mes: un cambio vale desde este mes o el siguiente y no toca los anteriores. Un mes cerrado no se reabre; la diferencia pasa una sola vez al siguiente cierre. Un día sin datos se avisa, nunca cuenta como 0.
+**Quien paga** (`calculo/Casa.kt`, `Cuentas`). Las reglas rigen por mes: un cambio vale desde este mes o el siguiente y no toca los anteriores. Al elegir «Desde enero», «Cómo se calcula» queda mostrando ese mes (`Ajustes.vista`) y los pasos siguientes usan esa fecha sin volver a preguntar; con cambios programados se pasa de un mes al otro. Un mes cerrado no se reabre; la diferencia pasa una sola vez al siguiente cierre. Un día sin datos se avisa, nunca cuenta como 0.
 
 **Actualización** (`Actualizador.kt`). Una vez por día. La escala se aplica solo si pasa los controles; si no, pregunta. Nunca baja el valor sola, avisa a los dos y se puede volver atrás. Si pasaron varios meses sin leerla, el tope de aumento vale por cada mes. A los feriados trasladables se les aplica la regla de la Ley 27.399, porque la lista de un año futuro los trae en su fecha original.
 
@@ -186,7 +187,17 @@ Para el emulador: `sdkmanager "emulator" "system-images;android-30;default;x86_6
 - **Caminos:** una falla de un vínculo cortaba a los demás o cerraba la app; volver a vincular los mismos teléfonos duplicaba el libro.
 - **Navegación y textos:** «Volver» lleva a la pantalla de la que se venía; los días de otro mes dicen de qué mes son; permisos, buzón, cambio de teléfono y privacidad dicen lo que pasa de verdad.
 
+### Defectos corregidos en la 0.9.2: la fecha elegida
+
+- Al elegir «Desde enero», los pasos siguientes de «Cómo se calcula» usan enero, no vuelven a preguntar y lo dicen. Antes volvían a diciembre, y el monto por jornada ni aparecía.
+- Cambiar una regla o el valor hora de este mes no pisa lo que ya estaba programado distinto para después (`Reglas.siguiendo`, `Casa.conValor`).
+- «Suma por única vez» va al mes que se está mirando.
+- Al terminar con un día de un mes anterior, o al cerrarlo, se vuelve a ese mes y no a Hoy (`MainActivity.mesDeVuelta`).
+- Un valor hora programado se ve en «Valor hora», y quien trabaja recibe el aviso y lo ve en «Cómo se calcula mi pago».
+
 ## Abierto
+
+- Si falta la escala de este mes y se carga a mano solo el valor del mes siguiente, deja de avisar que falta la de este (`Casa.confirmado` guarda un solo mes).
 
 - Si quien trabaja no contesta, quien paga puede cerrar con «Ya lo hablamos». Queda en el historial, pero no se le avisa aparte.
 - Si se paga el feriado que cae en un día no habitual. Hoy no se pregunta; se puede anotar a mano.

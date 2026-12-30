@@ -26,6 +26,11 @@ class CasaTest {
         assertNull(Casa.de(org.json.JSONObject("{\"v\":1}")))
     }
 
+    @Test fun `cambiar este mes no pisa lo programado distinto para despues`() {
+        val c = casa().conReglas("2027-01", "x") { it.copy(via = 12.0) }.conReglas("2026-12", "x") { it.copy(via = 11.0, sacPct = 60.0) }
+        assertEquals(11.0, c.reglasDe("2026-12").via); assertEquals(12.0, c.reglasDe("2027-01").via); assertEquals(60.0, c.reglasDe("2027-01").sacPct)
+    }
+
     @Test fun `las reglas cambian desde un mes sin tocar los anteriores`() {
         val c = casa().conReglas("2027-01", "Desde enero") { it.copy(via = 12.0) }.conReglas("2026-12", "Este mes") { it.copy(ext = 75.0) }
         assertEquals(0.0, c.reglasDe("2026-12").via); assertEquals(12.0, c.reglasDe("2027-03").via)

@@ -41,6 +41,13 @@ object Sincro {
                 v.p.edit().putString("valorNuevo", "Tu hora ahora vale ${Textos.plata(vn, 2)}. Antes valía ${Textos.plata(va, 2)}.").apply()
                 Avisos.mostrar(c, v, "valor", "Cambió el valor de tu hora", "Ahora vale ${Textos.plata(vn, 2)}.")
             }
+            // Uno programado para más adelante se avisa cuando llega: después ya no cambia nada que lo avise.
+            val luego = ahora.proximoValor(hoy)
+            if (antes != null && luego != null && ahora.veMonto && luego != antes.proximoValor(hoy)) {
+                val t = "Desde el ${luego.desde.substring(8)}/${luego.desde.substring(5, 7)}, tu hora va a valer ${Textos.plata(luego.valor, 2)}."
+                v.p.edit().putString("valorNuevo", if (va != vn) "Tu hora ahora vale ${Textos.plata(vn, 2)}. $t" else t).apply()
+                Avisos.mostrar(c, v, "valor", "Cambia el valor de tu hora", if (va != vn) "Ahora vale ${Textos.plata(vn, 2)}. $t" else t)
+            }
             ahora.preguntas.filter { (f, x) -> antes?.preguntas?.get(f) != x && (v.nodo.estado.respuestas[f] ?: 0) < x }.keys.firstOrNull()?.let { Avisos.mostrar(c, v, "pregunta", "${ahora.paga} pregunta por un día", "¿El ${dicho(it)} está bien?") }
         } else {
             val corregidos = n.fechas.filter { it in (v.cuentas?.porRevisar() ?: emptyList()) }

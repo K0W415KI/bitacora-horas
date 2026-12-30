@@ -217,7 +217,7 @@ class Trabaja(private val a: MainActivity) {
      */
     fun calendario(titulo: String, valor: String, mes: String, falta: Set<String>, yo: Boolean, ir: (String) -> Unit, detalle: (Dia) -> String, acciones: List<View> = emptyList(), tocar: (String) -> Unit) {
         val hoy = Reloj.hoy(); val todos = v.nodo.libro.dias(); val dias = todos.filter { it.fecha.startsWith(mes) }.associateBy { it.fecha }; val modo = v.redondeo(mes)
-        a.dejar(); a.atras = { a.inicio() }; val col = k.pantalla(barra = a.barra(Lugar.MES))
+        a.dejar(); a.atras = { a.inicio() }; a.mesDeVuelta = mes; val aviso = if (a.avisarEnMes) a.aviso else ""; a.avisarEnMes = false; val col = k.pantalla(barra = a.barra(Lugar.MES))
         col.addView(LinearLayout(a).apply {
             gravity = Gravity.CENTER_VERTICAL
             // Se puede ir al mes pasado aunque no haya nada: quien recién empieza quizá quiera anotarlo.
@@ -242,7 +242,10 @@ class Trabaja(private val a: MainActivity) {
                 addView(k.texto(t, 14f, color = Paleta.suave, arriba = 0).apply { setSingleLine(); setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, minOf(textSize, k.dpf(16f))); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT) })
             }
         })
-        col.addView(k.texto(if (yo) "Tocá un día para anotarlo o corregirlo." else "Tocá un día para ver el detalle.", 15f, color = Paleta.suave, arriba = 8).apply { gravity = Gravity.CENTER; tag = Kit.OPCIONAL })
+        if (aviso.isNotEmpty()) {
+            col.addView(k.texto(aviso, 16f, 600, Paleta.petroleo, 8).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+            if (yo && a.deshacer.isNotEmpty() && c.sePuedeDeshacer) col.addView(k.enlace(a.deshacer, Paleta.petroleo) { a.hacer { synchronized(v.nodo) { c.deshacer(Reloj.ms()) } } })
+        } else col.addView(k.texto(if (yo) "Tocá un día para anotarlo o corregirlo." else "Tocá un día para ver el detalle.", 15f, color = Paleta.suave, arriba = 8).apply { gravity = Gravity.CENTER; tag = Kit.OPCIONAL })
         val trabajados = dias.values.count { it.tipo == Tipo.TRABAJO }; val faltan = (falta.filter { it.startsWith(mes) } + dias.values.filter { !Calculo.completo(it) && it.fecha < hoy }.map { it.fecha }).toSet().size
         col.addView(k.dato("Días trabajados", "$trabajados").apply { layoutParams = k.ancho(16); tag = Kit.OPCIONAL })
         col.addView(k.dato(if (yo) "Días por completar" else "Días para revisar", if (faltan == 0) "ninguno" else "$faltan").apply { tag = Kit.OPCIONAL })
@@ -333,6 +336,7 @@ class Trabaja(private val a: MainActivity) {
     private fun calculo() {
         val casa = v.casa!!; val mes = Reloj.mes(); val r = casa.reglasDe(mes); val l = v.cuentas!!.liquidar(mes); val col = a.hoja("Cómo se calcula mi pago") { ajustes() }
         col.addView(k.dato("Valor de la hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)).apply { layoutParams = k.ancho(24) })
+        casa.proximoValor(Reloj.hoy())?.let { col.addView(k.dato("Desde el ${it.desde.substring(8)}/${it.desde.substring(5, 7)}", Textos.plata(it.valor, 2))) }
         casa.minimo()?.let { col.addView(k.dato("Mínimo de ARCA, ${Textos.mes("${casa.ultimaEscala}-01")}", Textos.plata(it, 2))) }
         col.addView(k.dato("Categoría", casa.acuerdo.categoria.nombre)); col.addView(k.dato("Modalidad", if (casa.acuerdo.conRetiro) "con retiro" else "sin retiro"))
         col.addView(k.dato("Antigüedad", Textos.numero(l.pctAntiguedad) + "%")); col.addView(k.dato("Viáticos", if (r.viaTipo == bitacora.calculo.Viatico.PORCENTAJE) Textos.numero(r.via) + "%" else Textos.plata(r.viaMonto, 2) + " por jornada"))

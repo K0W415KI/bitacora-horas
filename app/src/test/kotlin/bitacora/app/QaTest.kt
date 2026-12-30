@@ -125,6 +125,50 @@ class QaTest : Base() {
         assertTrue(org.robolectric.Shadows.shadowOf(s.get()).lastForegroundNotification.extras.getString("android.text")!!.startsWith("Tiene que ser después")); s.destroy()
     }
 
+    @Test fun `la fecha elegida se mantiene en los pasos siguientes y se ve`() {
+        val (_, p) = par(); abrir(p); tocar("Ajustes", "Cómo se calcula", "Viáticos", "Cómo se pagan", "Monto por jornada", "Desde enero"); hay("Así queda desde enero", "Monto por jornada")
+        tocar("Monto por jornada\n"); for (x in "2500") tocar(x.toString()); tocar("Guardar"); noHay("¿Desde cuándo rige?"); hay("Así queda desde enero", "$ 2.500")
+        assertEquals(2500.0, p.casa!!.reglasDe("2027-01").viaMonto, 0.0); assertEquals(bitacora.calculo.Viatico.PORCENTAJE, p.casa!!.reglasDe("2026-12").viaTipo); assertEquals(0.0, p.casa!!.reglasDe("2026-12").viaMonto, 0.0)
+        tocar("Volver", "Recargos", "Hora extra", "2", "0", "Guardar"); hay("La ley fija 50%"); tocar("Guardar igual"); hay("20%"); assertEquals(20.0, p.casa!!.reglasDe("2027-01").ext, 0.0); assertEquals(50.0, p.casa!!.reglasDe("2026-12").ext, 0.0)
+        tocar("Volver"); hay("$ 2.500 por día"); tocar("Ver diciembre"); noHay("Así queda desde"); noHay("$ 2.500"); tocar("Ver enero"); hay("$ 2.500 por día")
+        tocar("Volver", "Cómo se calcula", "Redondeo", "Minuto exacto"); hay("¿Desde cuándo rige?")
+    }
+
+    @Test fun `cada numero de las reglas respeta la fecha elegida y lo dice`() {
+        val (_, p) = par(); p.configurar { it.conReglas("2027-01", "x") { r -> r.copy(via = 12.0) } }; abrir(p); tocar("Ajustes", "Cómo se calcula", "Ver enero"); val dic = p.casa!!.reglasDe("2026-12")
+        fun cargar(vararg ir: String) { tocar(*ir); tocar("7"); hay("esde enero"); tocar("Guardar"); if (textos().any { it == "Guardar igual" }) tocar("Guardar igual"); noHay("¿Desde cuándo rige?") }
+        cargar("Antigüedad", "Por año cumplido"); tocar("Volver"); cargar("Viáticos", "Porcentaje"); tocar("Volver")
+        cargar("Recargos", "Feriado trabajado"); cargar("Hora extra\n"); cargar("Domingo"); cargar("Extra después"); tocar("Antigüedad y viáticos sobre"); noHay("¿Desde cuándo rige?"); tocar("Volver")
+        cargar("Feriado y enfermedad", "Feriado no trabajado"); cargar("Enfermedad"); tocar("Volver", "Redondeo"); hay("Así queda desde enero"); tocar("Minuto exacto"); cargar("Aguinaldo", "Porcentaje del mejor")
+        tocar("Suma por única vez, enero"); tocar("7"); tocar("Guardar"); assertEquals(mapOf("2027-01" to 7.0), p.casa!!.unicas.filterValues { it != 0.0 })
+        val ene = p.casa!!.reglasDe("2027-01"); assertEquals(dic, p.casa!!.reglasDe("2026-12"))
+        assertEquals(bitacora.calculo.Reglas(dic.ingreso, 7.0, dic.viaTipo, 7.0, dic.viaMonto, bitacora.calculo.Redondeo.EXACTO, 7.0, 7.0, 7.0, 7.0, !dic.baseRec, 7.0, 7.0, 7.0), ene)
+    }
+
+    @Test fun `al terminar con un dia de otro mes se vuelve a ese mes`() {
+        val (t, p) = par(); abrir(t); tocar("Mes", "Mes anterior", "Viernes 13", "Trabajé", "Guardar", "Guardar"); hay("Mi noviembre"); assertTrue(t.nodo.libro.vigente("2026-11-13") != null)
+        tocar("Viernes 20", "No trabajé"); hay("Mi noviembre"); tocar("Hoy", "Mes"); hay("Mi diciembre")
+        p.configurar { it }; abrir(p); tocar("Mes", "Mes anterior", "Viernes 13"); hay("noviembre")
+    }
+
+    @Test fun `quien trabaja se entera de un valor programado`() {
+        val (t, p) = par(); p.configurar { it.copy(v = it.v + 1, veMonto = true) }; pasar(p, t); p.configurar { it.conValor("2027-01-01", 9000.0, "x") }; pasar(p, t)
+        abrir(t); hay("Cambió el valor de tu hora"); tocar("Ver"); hay("Desde el 01/01, tu hora va a valer $ 9.000"); tocar("Entendido", "Ajustes", "Cómo se calcula mi pago"); hay("Desde el 01/01", "$ 9.000")
+    }
+
+    @Test fun `el valor hora programado se ve y no se pierde al cambiar el de este mes`() {
+        val (_, p) = par(); abrir(p); tocar("Ajustes", "Valor hora", "Cargar un valor a mano", "Escribir el valor nuevo"); for (x in "9000") tocar(x.toString()); tocar("Guardar", "Desde el 1 de enero"); hay("Desde el 01/01 va a valer $ 9.000")
+        tocar("Cargar un valor a mano", "Escribir el valor nuevo"); for (x in "8000") tocar(x.toString()); tocar("Guardar", "Desde el 1 de diciembre"); hay("Desde el 01/01 va a valer $ 9.000", "$ 8.000"); assertEquals(8000.0, p.casa!!.valorEn(hoy), 0.0)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h568dp-xhdpi") fun `los cambios programados entran con letra grande`() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f); Letra.elegir(ctx, Letra.GRANDE)
+        try { val (_, p) = par(); p.configurar { it.conValor("2027-01-01", 9000.0, "x").conReglas("2027-01", "x") { r -> r.copy(via = 12.0) } }; abrir(p); tocar("Ajustes", "Valor hora", "Volver", "Cómo se calcula", "Ver enero", "Recargos", "Volver", "Aguinaldo")
+            val (t, q) = par(); q.configurar { it.copy(v = it.v + 1, veMonto = true) }; pasar(q, t); q.configurar { it.conValor("2027-01-01", 9000.0, "Desde el 01/01, la hora vale $ 9.000. Cargado a mano.") }; pasar(q, t)
+            abrir(t); tocar("Ajustes", "Cómo se calcula mi pago"); hay("Desde el 01/01"); tocar("Volver", "Mes", "Mes anterior", "Viernes 13", "Trabajé", "Guardar", "Guardar"); hay("Mi noviembre")
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
     @Test fun `una correccion de otro mes dice de que mes es`() {
         val (t, p) = par(); p.configurar { it.copy(v = it.v + 1, desde = "2026-11-01") }; t.dia("2026-11-04", "08:00", "12:00", "2026-12-10"); pasar(t, p); abrir(p); hay("Ana corrigió el miércoles 4 de noviembre"); tocar("Revisar", "Está bien"); hay("Listo, revisado."); noHay("corrigió")
     }
