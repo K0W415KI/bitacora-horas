@@ -132,10 +132,12 @@ class Vinculo(private val c: Context, val id: String, val rol: Rol, private val 
 /** Todo lo que la app guarda en este teléfono. */
 object Datos {
     private var lista: MutableList<Vinculo>? = null
+    /** Solo en las pruebas: un hilo que quedó de la prueba anterior no puede traer sus vínculos a esta. */
+    private var soloDe: Context? = null
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("bitacora", Context.MODE_PRIVATE)
     private fun raiz(c: Context) = File(c.applicationContext.filesDir, "v")
 
-    @Synchronized fun vinculos(c: Context): List<Vinculo> = lista ?: run {
+    @Synchronized fun vinculos(c: Context): List<Vinculo> = if (soloDe != null && soloDe !== c.applicationContext) emptyList() else lista ?: run {
         val ap = c.applicationContext; val l = ArrayList<Vinculo>()
         (p(ap).getString("ids", "") ?: "").split(' ').filter { it.isNotEmpty() }.forEach { x -> val (id, r) = x.split(':'); l += Vinculo(ap, id, Rol.valueOf(r), File(raiz(ap), id)) }
         lista = l; migrar(ap); l
@@ -170,6 +172,6 @@ object Datos {
     }
 
     /** Para las pruebas. */
-    @Synchronized fun olvidarTodo(c: Context) { lista?.toList()?.forEach { it.p.edit().clear().commit() }; lista = null; raiz(c).deleteRecursively(); c.filesDir.listFiles()?.forEach { it.deleteRecursively() }; p(c).edit().clear().commit() }
+    @Synchronized fun olvidarTodo(c: Context) { lista?.toList()?.forEach { it.p.edit().clear().commit() }; lista = null; soloDe = c.applicationContext; raiz(c).deleteRecursively(); c.filesDir.listFiles()?.forEach { it.deleteRecursively() }; p(c).edit().clear().commit() }
     @Synchronized fun soltar() { lista = null }
 }

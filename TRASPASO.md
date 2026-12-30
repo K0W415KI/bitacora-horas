@@ -14,7 +14,7 @@ Las etapas 1 a 5 del plan y las varias casas y personas de la 7 están programad
 | `nucleo/` | Los caminos: WiFi, buzón, internet directo, trozos para Bluetooth, y la firma del buzón. Sin Android | 17 |
 | `enlace/` | Claves, códigos QR, sobres firmados y cifrados, y qué se mandan los dos teléfonos. Sin Android | 12 |
 | `ui/` | Piezas de pantalla compartidas: colores, letra, botones, la puerta | |
-| `app/` | **La app**, para los dos papeles | 83 |
+| `app/` | **La app**, para los dos papeles | 86 |
 | `prueba/` | La app mínima de la prueba de conexión (etapa 1) | 6 |
 
 Tres de esas pruebas necesitan red, un teléfono o los PDF del año, y sin eso se saltean solas.
@@ -101,7 +101,7 @@ Versiones: Gradle 8.14.9, JDK 21 (salida para Java 8), Kotlin 2.1.21, complement
 - `Internet.kt`: buzón e internet directo. `Sincro.kt` une todo; `Pendiente` insiste cuando vuelve internet.
 - `Alta.conCodigo`: pasar los datos con la cámara, en códigos que se muestran uno tras otro.
 
-**Quien paga** (`calculo/Casa.kt`, `Cuentas`). Las reglas rigen por mes: un cambio vale desde este mes o el siguiente y no toca los anteriores. Al elegir «Desde enero», «Cómo se calcula» queda mostrando ese mes (`Ajustes.vista`) y los pasos siguientes usan esa fecha sin volver a preguntar; con cambios programados se pasa de un mes al otro. Un mes cerrado no se reabre; la diferencia pasa una sola vez al siguiente cierre. Un día sin datos se avisa, nunca cuenta como 0.
+**Quien paga** (`calculo/Casa.kt`, `Cuentas`). Las reglas rigen por mes: un cambio vale desde este mes o el siguiente y no toca los anteriores. «Cómo se calcula» muestra siempre lo que rige hoy. Al elegir «Desde enero», los pasos siguientes de esa misma pantalla usan esa fecha (`Ajustes.vista`); lo programado se ve, se cambia o se quita en «Cambia en enero». «Mes a mes» (`Historia.kt`), en Mes, muestra cada mes trabajado con lo que regía entonces, en los dos papeles. Un mes cerrado no se reabre; la diferencia pasa una sola vez al siguiente cierre. Un día sin datos se avisa, nunca cuenta como 0.
 
 **Actualización** (`Actualizador.kt`). Una vez por día. La escala se aplica solo si pasa los controles; si no, pregunta. Nunca baja el valor sola, avisa a los dos y se puede volver atrás. Si pasaron varios meses sin leerla, el tope de aumento vale por cada mes. A los feriados trasladables se les aplica la regla de la Ley 27.399, porque la lista de un año futuro los trae en su fecha original.
 

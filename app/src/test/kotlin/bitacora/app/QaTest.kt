@@ -129,13 +129,13 @@ class QaTest : Base() {
         val (_, p) = par(); abrir(p); tocar("Ajustes", "Cómo se calcula", "Viáticos", "Cómo se pagan", "Monto por jornada", "Desde enero"); hay("Así queda desde enero", "Monto por jornada")
         tocar("Monto por jornada\n"); for (x in "2500") tocar(x.toString()); tocar("Guardar"); noHay("¿Desde cuándo rige?"); hay("Así queda desde enero", "$ 2.500")
         assertEquals(2500.0, p.casa!!.reglasDe("2027-01").viaMonto, 0.0); assertEquals(bitacora.calculo.Viatico.PORCENTAJE, p.casa!!.reglasDe("2026-12").viaTipo); assertEquals(0.0, p.casa!!.reglasDe("2026-12").viaMonto, 0.0)
-        tocar("Volver", "Recargos", "Hora extra", "2", "0", "Guardar"); hay("La ley fija 50%"); tocar("Guardar igual"); hay("20%"); assertEquals(20.0, p.casa!!.reglasDe("2027-01").ext, 0.0); assertEquals(50.0, p.casa!!.reglasDe("2026-12").ext, 0.0)
-        tocar("Volver"); hay("$ 2.500 por día"); tocar("Ver diciembre"); noHay("Así queda desde"); noHay("$ 2.500"); tocar("Ver enero"); hay("$ 2.500 por día")
+        tocar("Volver", "Recargos", "Hora extra", "2", "0", "Guardar"); hay("Lo que pusiste es menos"); tocar("Desde enero"); hay("20%"); assertEquals(20.0, p.casa!!.reglasDe("2027-01").ext, 0.0); assertEquals(50.0, p.casa!!.reglasDe("2026-12").ext, 0.0)
+        tocar("Volver"); hay("lo que rige hoy, en diciembre"); noHay("$ 2.500"); tocar("Cambia en enero"); hay("0% → $ 2.500 por día", "50% → 20%"); tocar("Quitar estos cambios"); noHay("Cambia en enero"); assertEquals(1, p.casa!!.reglas.size); assertEquals(0.0, p.casa!!.reglasDe("2027-01").viaMonto, 0.0)
         tocar("Volver", "Cómo se calcula", "Redondeo", "Minuto exacto"); hay("¿Desde cuándo rige?")
     }
 
     @Test fun `cada numero de las reglas respeta la fecha elegida y lo dice`() {
-        val (_, p) = par(); p.configurar { it.conReglas("2027-01", "x") { r -> r.copy(via = 12.0) } }; abrir(p); tocar("Ajustes", "Cómo se calcula", "Ver enero"); val dic = p.casa!!.reglasDe("2026-12")
+        val (_, p) = par(); p.configurar { it.conReglas("2027-01", "x") { r -> r.copy(via = 12.0) } }; abrir(p); tocar("Ajustes", "Cómo se calcula", "Cambia en enero", "Cambiar algo de enero"); val dic = p.casa!!.reglasDe("2026-12")
         fun cargar(vararg ir: String) { tocar(*ir); tocar("7"); hay("esde enero"); tocar("Guardar"); if (textos().any { it == "Guardar igual" }) tocar("Guardar igual"); noHay("¿Desde cuándo rige?") }
         cargar("Antigüedad", "Por año cumplido"); tocar("Volver"); cargar("Viáticos", "Porcentaje"); tocar("Volver")
         cargar("Recargos", "Feriado trabajado"); cargar("Hora extra\n"); cargar("Domingo"); cargar("Extra después"); tocar("Antigüedad y viáticos sobre"); noHay("¿Desde cuándo rige?"); tocar("Volver")
@@ -143,6 +143,33 @@ class QaTest : Base() {
         tocar("Suma por única vez, enero"); tocar("7"); tocar("Guardar"); assertEquals(mapOf("2027-01" to 7.0), p.casa!!.unicas.filterValues { it != 0.0 })
         val ene = p.casa!!.reglasDe("2027-01"); assertEquals(dic, p.casa!!.reglasDe("2026-12"))
         assertEquals(bitacora.calculo.Reglas(dic.ingreso, 7.0, dic.viaTipo, 7.0, dic.viaMonto, bitacora.calculo.Redondeo.EXACTO, 7.0, 7.0, 7.0, 7.0, !dic.baseRec, 7.0, 7.0, 7.0), ene)
+    }
+
+    /** Ocho meses con días, dos de ellos cerrados. */
+    private fun conHistoria(): Pair<Vinculo, Vinculo> {
+        val (t, p) = par(); p.configurar { it.copy(v = it.v + 1, veMonto = true, desde = "2026-05-01") }
+        (5..12).forEach { m -> (1..(m - 3)).forEach { d -> t.dia("2026-%02d-%02d".format(m, d), "08:00", "12:00") } }; pasar(t, p)
+        p.configurar { it.con("x") { copy(cierres = cierres + ("2026-10" to bitacora.calculo.Cierre(bitacora.calculo.Cuentas(this, p.nodo.libro).liquidar("2026-10"), "2026-11-02"))) } }; pasar(p, t); return t to p
+    }
+
+    @Test fun `mes a mes se ve como fue cada mes`() {
+        val (t, p) = conHistoria()
+        for (x in listOf(t, p)) {
+            abrir(x); tocar("Mes", "Mes a mes"); hay("Diciembre", "hasta hoy", "Julio"); noHay("Junio"); tocar("Anteriores"); hay("Junio", "Mayo"); noHay("Julio"); tocar("Últimos", "Octubre")
+            hay("Cerrado el 02/11/2026", "Días trabajados", "28 h", "Valor de la hora", "Total", "más que septiembre", "Septiembre", "Noviembre"); tocar("Noviembre"); hay("Sin cerrar todavía"); tocar("Diciembre"); hay("Lo que va hasta hoy"); noHay("que noviembre")
+            tocar("Noviembre", "Ver los días"); hay("oviembre", "Tocá un día")
+        }
+        tocar("Mes a mes", "Octubre", "De dónde sale"); hay("Octubre, cerrado"); tocar("Volver"); hay("Cerrado el")
+    }
+
+    @Test fun `mes a mes, quien no ve montos ve solo horas`() {
+        val (t, _) = conHistoria(); t.nodo.casa!!.let { c -> val (_, p2) = Datos.vinculos(ctx).filter { it !== t }.let { l -> t to l.first() }; p2.configurar { it.copy(v = c.v + 5, veMonto = false) }; pasar(p2, t) }
+        abrir(t); tocar("Mes", "Mes a mes"); hay("Noviembre", "32 h"); noHay("$"); tocar("Noviembre"); hay("4 h más que octubre"); noHay("$")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h568dp-xhdpi") fun `mes a mes entra con letra grande`() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f); Letra.elegir(ctx, Letra.GRANDE)
+        try { val (t, p) = conHistoria(); for (x in listOf(t, p)) { abrir(x); tocar("Mes", "Mes anterior", "Mes a mes", "Anteriores", "Últimos", "Octubre", "Noviembre", "Ver los días") } } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
     }
 
     @Test fun `al terminar con un dia de otro mes se vuelve a ese mes`() {
@@ -163,7 +190,7 @@ class QaTest : Base() {
 
     @Test @Config(qualifiers = "w360dp-h568dp-xhdpi") fun `los cambios programados entran con letra grande`() {
         org.robolectric.RuntimeEnvironment.setFontScale(1.5f); Letra.elegir(ctx, Letra.GRANDE)
-        try { val (_, p) = par(); p.configurar { it.conValor("2027-01-01", 9000.0, "x").conReglas("2027-01", "x") { r -> r.copy(via = 12.0) } }; abrir(p); tocar("Ajustes", "Valor hora", "Volver", "Cómo se calcula", "Ver enero", "Recargos", "Volver", "Aguinaldo")
+        try { val (_, p) = par(); p.configurar { it.conValor("2027-01-01", 9000.0, "x").conReglas("2027-01", "x") { r -> r.copy(via = 12.0) } }; abrir(p); tocar("Ajustes", "Valor hora", "Volver", "Cómo se calcula", "Cambia en enero", "Cambiar algo de enero", "Recargos", "Volver", "Aguinaldo")
             val (t, q) = par(); q.configurar { it.copy(v = it.v + 1, veMonto = true) }; pasar(q, t); q.configurar { it.conValor("2027-01-01", 9000.0, "Desde el 01/01, la hora vale $ 9.000. Cargado a mano.") }; pasar(q, t)
             abrir(t); tocar("Ajustes", "Cómo se calcula mi pago"); hay("Desde el 01/01"); tocar("Volver", "Mes", "Mes anterior", "Viernes 13", "Trabajé", "Guardar", "Guardar"); hay("Mi noviembre")
         } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }

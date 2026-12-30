@@ -13,6 +13,8 @@ object Textos {
     /** «Lunes 14». */
     fun largo(fecha: String): String = LocalDate.parse(fecha).let { DIAS[it.dayOfWeek.value - 1] + " " + it.dayOfMonth }
     fun bajo(fecha: String): String = largo(fecha).lowercase()
+    /** «31/12/2026». */
+    fun numeroDeDia(fecha: String): String = fecha.split('-').reversed().joinToString("/")
     fun mes(fecha: String): String = MESES[fecha.substring(5, 7).toInt() - 1]
 
     fun hora(minutos: Int): String = "%02d:%02d".format(minutos / 60, minutos % 60)

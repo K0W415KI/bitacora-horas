@@ -29,8 +29,10 @@ class Ajustes(private val a: MainActivity) {
     private val v get() = a.v
     private val casa: Casa get() = v.casa!!
     private val mes get() = Reloj.mes()
-    /** El mes que se está mirando en «Cómo se calcula»: el actual, o el siguiente si se eligió que un cambio rija desde ahí. */
+    /** El mes que se está mirando en las reglas: el actual, o el siguiente si se eligió que un cambio rija desde ahí. */
     private var vista = ""
+    /** Se están cambiando varias reglas del mes siguiente: la lista se queda ahí hasta volver. */
+    private var programando = false
     private val ver: String get() = if (vista > mes) vista else mes
     private val r: Reglas get() = casa.reglasDe(ver)
     private fun cuando(t: String) = if (ver == mes) t else "Así queda desde ${nombre(ver)}. $t".trim()
@@ -39,7 +41,7 @@ class Ajustes(private val a: MainActivity) {
     private fun nombre(m: String) = Textos.mes("$m-01")
 
     fun menu() {
-        vista = ""; val col = a.hojaDe(Lugar.AJUSTES)
+        vista = ""; programando = false; val col = a.hojaDe(Lugar.AJUSTES)
         a.repartir(col, listOf(
             k.ajuste("A quiénes les pago", Datos.vinculos(a).count { it.rol == bitacora.nucleo.Rol.RECIBE }.let { if (it == 1) "agregar otra" else "$it" }) { a.elegir(rol = bitacora.nucleo.Rol.RECIBE, volver = ::menu) },
             k.ajuste("Valor hora", Textos.plata(casa.valorEn(Reloj.hoy()), 2)) { valor() },
@@ -54,7 +56,8 @@ class Ajustes(private val a: MainActivity) {
 
     /** Lo que se toca una vez y casi nunca más: las reglas con las que se saca la cuenta. */
     private fun calculo() {
-        val col = a.hoja("Cómo se calcula", cuando("Viene con lo que fija la ley."), ::menu)
+        if (!programando) vista = "" // siempre lo de hoy: lo programado se mira aparte
+        val col = if (programando) a.hoja("Desde ${nombre(ver)}", "Tocá lo que quieras cambiar. Se aplica solo.", ::programado) else a.hoja("Cómo se calcula", "Es lo que rige hoy, en ${nombre(mes)}.", ::menu)
         listOf(
             k.ajuste("Antigüedad", n(Calculo.aniosAl(r.ingreso, Cuentas.fin(ver)) * r.antPct) + "%") { antiguedad() },
             k.ajuste("Viáticos", if (r.viaTipo == Viatico.PORCENTAJE) n(r.via) + "%" else Textos.plata(r.viaMonto) + " por día") { viaticos() },
@@ -64,9 +67,25 @@ class Ajustes(private val a: MainActivity) {
             k.ajuste("Aguinaldo y sumas", "${n(r.sacPct)}% del mejor mes") { aguinaldo() },
         ).forEachIndexed { i, x -> if (i == 0) x.layoutParams = k.ancho(24); col.addView(x) }
         val sig = Cuentas.siguiente(mes)
-        // Con cambios programados se puede ir de un mes al otro. Va junto a «Volver»: otro renglón no entra en un teléfono chico.
-        if (ver == mes && casa.reglas.keys.none { it > mes }) a.pie(col) else a.pie(col, k.fila(k.boton("Volver", Estilo.TONAL) { menu() },
-            if (ver != mes) k.boton("Ver ${nombre(mes)}", Estilo.TONAL) { vista = ""; calculo() } else k.boton("Ver ${nombre(sig)}", Estilo.TONAL) { vista = sig; calculo() }), volver = false)
+        // Va junto a «Volver»: otro renglón no entra en un teléfono chico.
+        if (programando || cambios().isEmpty()) a.pie(col) else a.pie(col, k.fila(k.boton("Volver", Estilo.TONAL) { menu() }, k.boton("Cambia en ${nombre(sig)}", Estilo.TONAL) { programado() }), volver = false)
+    }
+
+    /** Lo que va a ser distinto el mes que viene: qué, cómo es hoy y cómo va a ser. */
+    private fun cambios(): List<Triple<String, String, String>> {
+        fun si(x: Boolean) = if (x) "sí" else "no"
+        fun todo(r: Reglas) = listOf("Fecha de ingreso" to fecha(r.ingreso), "Antigüedad por año" to n(r.antPct) + "%", "Viáticos" to if (r.viaTipo == Viatico.PORCENTAJE) n(r.via) + "%" else Textos.plata(r.viaMonto) + " por día",
+            "Feriado trabajado" to n(r.recFer) + "%", "Hora extra" to n(r.ext) + "%", "Domingo y sábado tarde" to n(r.recDom) + "%", "Extra después de" to n(r.tope) + " h", "Antigüedad y viáticos sobre los recargos" to si(r.baseRec),
+            "Feriado no trabajado" to n(r.pagaFer) + "%", "Enfermedad" to n(r.pagaEnf) + "%", "Redondeo" to REDONDEOS.getValue(r.redondeo), "Aguinaldo" to n(r.sacPct) + "%")
+        val sig = todo(casa.reglasDe(Cuentas.siguiente(mes))); return todo(casa.reglasDe(mes)).zip(sig).filter { (x, y) -> x.second != y.second }.map { (x, y) -> Triple(x.first, x.second, y.second) }
+    }
+    private fun programado() {
+        val sig = Cuentas.siguiente(mes); vista = ""; programando = false; val l = cambios(); if (l.isEmpty()) { calculo(); return }
+        val col = a.hoja("Cambia en ${nombre(sig)}", "Se aplica solo el 1 de ${nombre(sig)}. Hasta entonces se usa lo de hoy.", ::calculo)
+        l.take(5).forEachIndexed { i, (que, hoy, va) -> col.addView(k.dato(que, "$hoy → $va").apply { contentDescription = "$que: hoy $hoy, desde ${nombre(sig)} $va"; if (i == 0) layoutParams = k.ancho(24) }) }
+        if (l.size > 5) col.addView(k.texto("Y ${l.size - 5} más.", 15f, color = Paleta.suave))
+        a.pie(col, k.boton("Cambiar algo de ${nombre(sig)}", Estilo.TONAL) { vista = sig; programando = true; calculo() },
+            k.boton("Quitar estos cambios", Estilo.PELIGRO) { v.configurar { c -> c.con("Se quitaron los cambios de reglas desde ${nombre(sig)}.") { copy(reglas = reglas.filterKeys { it <= mes }) } }; calculo() })
     }
     private fun buzonPrendido() = casa.buzon && v.nodo.estado.buzonMio
 

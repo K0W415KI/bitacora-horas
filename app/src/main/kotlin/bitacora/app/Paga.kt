@@ -141,7 +141,7 @@ class Paga(private val a: MainActivity) {
 
     // De dónde sale, día por día
 
-    private fun detalle(volver: () -> Unit = { a.inicio() }) {
+    fun detalle(volver: () -> Unit = { a.inicio() }) {
         val casa = v.casa!!; val q = v.cuentas!!; val m = mes; val c = casa.cierres[m]; val l = c?.l ?: q.liquidar(m); val r = casa.reglasDe(m); val aj = c?.llevado ?: q.ajustesPendientes(m)
         val col = a.hoja("De dónde sale", "${nombre(m).replaceFirstChar { it.uppercase() }}, ${if (c != null) "cerrado" else "estimado"}", volver)
         fun p(n: String, x: Double, siempre: Boolean = false) { if (siempre || x != 0.0) col.addView(k.dato(n, Textos.plata(x, 2))) }
@@ -160,7 +160,7 @@ class Paga(private val a: MainActivity) {
     fun dias(m: String) {
         mesVisto = if (m == Reloj.mes()) "" else m; val q = v.cuentas!!; val falta = faltan(m); val cerrado = m in v.casa!!.cierres
         a.trabaja.calendario(nombre(m).replaceFirstChar { it.uppercase() } + if (m.take(4) != Reloj.hoy().take(4)) " ${m.take(4)}" else "", Textos.horas((v.casa!!.cierres[m]?.l ?: q.liquidar(m)).horas) + " · " + Textos.plata(q.total(m)), m, falta, false, ::dias, ::marcaDe,
-            listOf(k.opcion("De dónde sale", "") { detalle { dias(m) } }, if (cerrado) k.opcion("Recibo de sueldo", "") { recibo(m) } else k.opcion("Cerrar ${nombre(m)}", "") { cerrar() })) { unDia(it) }
+            listOf(k.opcion("Mes a mes", "") { a.historia.lista { dias(m) } }, if (cerrado) k.opcion("Recibo de sueldo", "") { recibo(m) } else k.opcion("Cerrar ${nombre(m)}", "") { cerrar() })) { unDia(it) }
     }
 
     private fun unDia(f: String) {

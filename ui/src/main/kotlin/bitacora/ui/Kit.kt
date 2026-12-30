@@ -117,6 +117,12 @@ class Kit(private val a: Activity) {
     fun fondo(color: Int, radio: Int = 16, borde: Int? = null, onda: Int = 0x33000000): Drawable =
         RippleDrawable(ColorStateList.valueOf(onda), forma(color, radio, borde), forma(Color.WHITE, radio))
 
+    /** El fondo de un renglón que además es una barra: se llena hasta [parte], de 0 a 1. */
+    fun barraDeFondo(parte: Float): Drawable {
+        val lleno = android.graphics.drawable.ClipDrawable(forma(Paleta.tonal, 14), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL).apply { level = (parte * 10000).toInt() }
+        return RippleDrawable(ColorStateList.valueOf(if (Paleta.oscuro) 0x33FFFFFF else 0x33000000), android.graphics.drawable.LayerDrawable(arrayOf(forma(Paleta.panel, 14), lleno)), forma(Color.WHITE, 14))
+    }
+
     fun boton(s: CharSequence, estilo: Estilo = Estilo.PRINCIPAL, alTocar: () -> Unit): Button = Button(a).apply {
         text = s; textSize = 17f; isAllCaps = false; typeface = letra(500); minHeight = dp(56); minimumHeight = dp(56); setPadding(dp(12), dp(4), dp(12), dp(4)); stateListAnimator = null; includeFontPadding = false
         when (estilo) {

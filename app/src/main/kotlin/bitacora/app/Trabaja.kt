@@ -244,12 +244,12 @@ class Trabaja(private val a: MainActivity) {
         })
         if (aviso.isNotEmpty()) {
             col.addView(k.texto(aviso, 16f, 600, Paleta.petroleo, 8).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-            if (yo && a.deshacer.isNotEmpty() && c.sePuedeDeshacer) col.addView(k.enlace(a.deshacer, Paleta.petroleo) { a.hacer { synchronized(v.nodo) { c.deshacer(Reloj.ms()) } } })
         } else col.addView(k.texto(if (yo) "Tocá un día para anotarlo o corregirlo." else "Tocá un día para ver el detalle.", 15f, color = Paleta.suave, arriba = 8).apply { gravity = Gravity.CENTER; tag = Kit.OPCIONAL })
         val trabajados = dias.values.count { it.tipo == Tipo.TRABAJO }; val faltan = (falta.filter { it.startsWith(mes) } + dias.values.filter { !Calculo.completo(it) && it.fecha < hoy }.map { it.fecha }).toSet().size
         col.addView(k.dato("Días trabajados", "$trabajados").apply { layoutParams = k.ancho(16); tag = Kit.OPCIONAL })
         col.addView(k.dato(if (yo) "Días por completar" else "Días para revisar", if (faltan == 0) "ninguno" else "$faltan").apply { tag = Kit.OPCIONAL })
-        if (acciones.isNotEmpty()) col.addView(k.fila(*acciones.toTypedArray(), arriba = 16))
+        val abajo = if (yo && aviso.isNotEmpty() && a.deshacer.isNotEmpty() && c.sePuedeDeshacer) listOf(k.opcion(a.deshacer, "") { a.hacer { synchronized(v.nodo) { c.deshacer(Reloj.ms()) } } }) + acciones else acciones
+        if (abajo.isNotEmpty()) col.addView(k.fila(*abajo.toTypedArray(), arriba = 16))
     }
 
     /** Un casillero del calendario: el número y, debajo, cuántas horas o qué pasó. */
@@ -269,7 +269,7 @@ class Trabaja(private val a: MainActivity) {
 
     private fun faltan(mes: String): Set<String> = (v.cuentas?.let { it.vacios(mes, Reloj.hoy()) + it.sinContestar(v.nodo.estado.respuestas) } ?: emptyList()).toSet()
     fun miMes(mes: String) {
-        calendario("Mi ${nombre(mes)}", resumenDelMes(mes), mes, faltan(mes), true, ::miMes, { Textos.detalle(it) }) { f -> if (c.dia(f) == null) queAnotamos(f) { miMes(mes) } else corregir(f) }
+        calendario("Mi ${nombre(mes)}", resumenDelMes(mes), mes, faltan(mes), true, ::miMes, { Textos.detalle(it) }, listOf(k.opcion("Mes a mes", "") { a.historia.lista { miMes(mes) } })) { f -> if (c.dia(f) == null) queAnotamos(f) { miMes(mes) } else corregir(f) }
     }
     private fun nombre(m: String) = Textos.mes("$m-01") + if (m.take(4) != Reloj.hoy().take(4)) " ${m.take(4)}" else ""
 

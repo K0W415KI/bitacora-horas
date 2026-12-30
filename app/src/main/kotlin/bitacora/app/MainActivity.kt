@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     val ajustes by lazy { Ajustes(this) }
     val app by lazy { LaApp(this) }
     val inicio by lazy { Inicio(this) }
+    val historia by lazy { Historia(this) }
     val pasos by lazy { Pasos(this) }
 
     /** Lo último que se hizo. Dura dos minutos y es de una casa sola: después vuelve a verse cómo está todo. */
